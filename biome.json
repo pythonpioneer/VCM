@@ -1,0 +1,215 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.6/schema.json",
+	"vcs": {
+		"enabled": true,
+		"clientKind": "git",
+		"useIgnoreFile": true
+	},
+	"files": {
+		"ignoreUnknown": false,
+		"includes": [
+			"**",
+			"!**/node_modules",
+			"!**/dist",
+			"!**/build",
+			"!**/.next",
+			"!**/coverage",
+			"!**/*.d.ts",
+			"!**/generated",
+			"!**/public"
+		]
+	},
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab",
+		"indentWidth": 4,
+		"lineWidth": 100,
+		"lineEnding": "lf",
+		"bracketSpacing": true
+	},
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
+		}
+	},
+	"javascript": {
+		"formatter": {
+			"quoteStyle": "single",
+			"semicolons": "always",
+			"trailingCommas": "all",
+			"arrowParentheses": "always",
+			"quoteProperties": "asNeeded"
+		}
+	},
+	"json": {
+		"formatter": {
+			"indentStyle": "tab",
+			"trailingCommas": "none",
+			"indentWidth": 4
+		}
+	},
+	"yaml": {
+		"formatter": {
+			"indentWidth": 2
+		}
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"a11y": "on",
+			"correctness": {
+				"noUnusedVariables": "error",
+				"noUnusedImports": "error",
+				"noUnusedFunctionParameters": "error",
+				"noUnusedPrivateClassMembers": "error",
+				"noSelfAssign": "error",
+				"noUndeclaredVariables": "error",
+				"noUnreachable": "error",
+				"useIsNan": "error",
+				"useParseIntRadix": "warn",
+				"useValidTypeof": "error"
+			},
+			"suspicious": {
+				"noConsole": {
+					"level": "warn",
+					"options": {
+						"allow": ["warn", "error"]
+					}
+				},
+				"noExplicitAny": "error",
+				"noDebugger": "error",
+				"noAssignInExpressions": "error",
+				"noEmptyBlockStatements": "error",
+				"noGlobalIsNan": "error",
+				"noShadow": "warn",
+				"noUnusedExpressions": "error",
+				"noUselessEscapeInString": "warn",
+				"noVar": "error",
+				"noWith": "error",
+				"noFocusedTests": "error",
+				"noSkippedTests": "warn",
+				"noIdenticalTestTitle": "error"
+			},
+			"style": {
+				"noNonNullAssertion": "error",
+				"noUselessElse": "warn",
+				"useConst": "error",
+				"useImportType": "error",
+				"useNumberNamespace": "error",
+				"useTemplate": "error",
+				"useSingleVarDeclarator": "error",
+				"useAtIndex": "error",
+				"useForOf": "warn",
+				"useAsConstAssertion": "warn",
+				"useGlobalThis": "warn"
+			},
+			"complexity": {
+				"noExtraBooleanCast": "warn",
+				"noUselessCatch": "error",
+				"noUselessConstructor": "warn",
+				"noUselessLoneBlockStatements": "warn",
+				"noUselessUndefined": "error",
+				"noVoid": "warn",
+				"useFlatMap": "warn",
+				"useLiteralKeys": "error",
+				"noForEach": "warn",
+				"noBannedTypes": "error",
+				"useOptionalChain": "warn"
+			},
+			"performance": {
+				"noAccumulatingSpread": "warn",
+				"noAwaitInLoops": "warn",
+				"noDelete": "error",
+				"noNamespaceImport": "error",
+				"useTopLevelRegex": "warn",
+				"noBarrelFile": "warn"
+			},
+			"nursery": {
+				"noArrayForEach": "warn",
+				"noFloatingPromises": "error",
+				"noMisusedPromises": "error",
+				"noUselessAwait": "warn",
+				"noUselessTypeAssertion": "warn",
+				"noUnsafeTypeAssertion": "warn",
+				"noNull": "warn",
+				"noUninvokedArrayCallback": "warn"
+			},
+			"security": {
+				"noGlobalEval": "error",
+				"noSecrets": "warn"
+			}
+		},
+		"domains": {
+			"types": "recommended"
+		}
+	},
+	"assist": {
+		"enabled": true,
+		"actions": {
+			"preset": "recommended",
+			"source": {
+				"organizeImports": "on"
+			}
+		}
+	},
+	"overrides": [
+		{
+			"includes": [
+				"**/*.test.{ts,tsx,js,jsx}",
+				"**/*.spec.{ts,tsx,js,jsx}",
+				"**/__tests__/**",
+				"**/*.bench.{ts,tsx,js}"
+			],
+			"linter": {
+				"rules": {
+					"suspicious": {
+						"noConsole": "off",
+						"noExplicitAny": "off",
+						"noDebugger": "off"
+					},
+					"style": {
+						"noNonNullAssertion": "off"
+					},
+					"nursery": {
+						"noArrayForEach": "off",
+						"noFloatingPromises": "off"
+					}
+				}
+			}
+		},
+		{
+			"includes": ["**/benchmarks/**", "**/scripts/**", "**/tools/**"],
+			"linter": {
+				"rules": {
+					"suspicious": {
+						"noConsole": "off",
+						"noExplicitAny": "off"
+					},
+					"style": {
+						"noNonNullAssertion": "off"
+					}
+				}
+			}
+		},
+		{
+			"includes": [
+				"**/*.config.{ts,js,mjs,cjs}",
+				"**/vite.config.*",
+				"**/vitest.config.*",
+				"**/turbo.json"
+			],
+			"linter": {
+				"rules": {
+					"correctness": {
+						"noUnusedVariables": "off",
+						"noUnusedImports": "off"
+					},
+					"suspicious": {
+						"noExplicitAny": "off"
+					}
+				}
+			}
+		}
+	]
+}

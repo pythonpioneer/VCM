@@ -1,0 +1,30 @@
+{
+	"name": "@vcm/database",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"description": "Database schema, migrations, and Prisma client for VCM",
+	"exports": {
+		"./client": "./src/client.ts",
+		"./operations/health": "./src/operations/health.ts"
+	},
+	"scripts": {
+		"db:generate": "prisma generate",
+		"db:migrate": "prisma migrate dev",
+		"db:migrate:deploy": "prisma migrate deploy",
+		"db:studio": "prisma studio",
+		"db:validate": "prisma validate",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@prisma/adapter-pg": "7.10.1",
+		"@prisma/client": "7.10.1",
+		"pg": "8.23.1"
+	},
+	"devDependencies": {
+		"@vcm/config": "workspace:*",
+		"@types/pg": "8.23.1",
+		"dotenv": "16.6.1",
+		"prisma": "7.10.1"
+	}
+}

@@ -1,0 +1,39 @@
+{
+	"name": "@vcm/api",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"description": "vcm backend api",
+	"imports": {
+		"#/*": "./src/*"
+	},
+	"scripts": {
+		"dev": "node --env-file-if-exists=.env --watch src/server.ts",
+		"start": "node src/server.ts",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"test:ci": "vitest run --reporter=dot",
+		"test:coverage": "vitest run --coverage",
+		"typecheck": "tsc --noEmit"
+	},
+	"devDependencies": {
+		"@vcm/config": "workspace:*",
+		"@vitest/coverage-v8": "5.1.2",
+		"pino-pretty": "13.2.0",
+		"vitest": "5.1.2"
+	},
+	"dependencies": {
+		"@fastify/cors": "11.4.3",
+		"@fastify/helmet": "13.2.0",
+		"@fastify/swagger": "9.9.5",
+		"@fastify/swagger-ui": "6.1.5",
+		"@fastify/type-provider-typebox": "5.2.0",
+		"@scalar/fastify-api-reference": "1.86.0",
+		"@vcm/database": "workspace:*",
+		"@vcm/shared": "workspace:*",
+		"@sinclair/typebox": "0.34.52",
+		"close-with-grace": "2.5.0",
+		"fastify": "5.12.8",
+		"pino": "10.4.0"
+	}
+}
