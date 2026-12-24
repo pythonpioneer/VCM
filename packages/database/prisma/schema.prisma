@@ -11,3 +11,40 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+model Employee {
+  id           String       @id @default(uuid()) @db.Uuid
+  employeeCode String       @unique
+  name         String
+  email        String       @unique
+  passwordHash String
+  phone        String?
+  qrCode       String       @unique @default(uuid()) @db.Uuid
+  role         EmployeeRole
+  locationId   String?      @db.Uuid
+  isActive     Boolean      @default(true)
+
+  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @db.Timestamptz(3)
+
+  location     Location?    @relation(fields: [locationId], references: [id], onDelete: Restrict)
+
+  @@index([locationId])
+  @@map("employees")
+}
+
+enum EmployeeRole {
+  ADMIN
+  OPERATIONS_MANAGER
+  WAREHOUSE_EMPLOYEE
+  RUNNER
+  WORKSHOP_EMPLOYEE
+  SHOWROOM_EMPLOYEE
+}
+
+model Location {
+  id        String     @id @default(uuid()) @db.Uuid
+  employees Employee[]
+
+  @@map("locations")
+}
