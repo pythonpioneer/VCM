@@ -5,7 +5,8 @@ Vehicle inventory, custody and lifecycle management.
 This is a pnpm + Turborepo monorepo:
 
 - `apps/api` — Fastify API (health probes, database plugin, Swagger docs)
-- `apps/web` — Next.js frontend
+- `apps/web` — React + Vite web app
+- `apps/mobile` — React Native + Expo mobile app (Expo Router)
 - `packages/database` — Prisma schema and client
 - `packages/shared` — shared types/contracts
 - `packages/config` — shared TypeScript configs
@@ -66,7 +67,7 @@ cp apps/api/.env.example apps/api/.env
 
 ## 4. Run the app
 
-Run everything (API + web):
+Run everything (API + web + mobile):
 
 ```bash
 pnpm dev
@@ -77,20 +78,22 @@ Or run a single app:
 ```bash
 pnpm --filter @vcm/api dev
 pnpm --filter @vcm/web dev
+pnpm --filter @vcm/mobile start
 ```
 
 - API: http://localhost:8000
 - API docs (development only): http://localhost:8000/docs and http://localhost:8000/swagger
 - Web: http://localhost:3000
+- Mobile: Expo dev server (press `i` for iOS simulator, `a` for Android emulator, or scan the QR with Expo Go)
 
 ## API endpoints
 
-| Method | Path       | Purpose                          |
-| ------ | ---------- | -------------------------------- |
-| GET    | `/live`    | Liveness probe                   |
-| GET    | `/health`  | Readiness probe (checks DB)      |
-| GET    | `/ready`   | Readiness probe (checks DB)      |
-| GET    | `/startup` | Startup probe (checks DB)        |
+| Method | Path       | Purpose                     |
+| ------ | ---------- | --------------------------- |
+| GET    | `/live`    | Liveness probe              |
+| GET    | `/health`  | Readiness probe (checks DB) |
+| GET    | `/ready`   | Readiness probe (checks DB) |
+| GET    | `/startup` | Startup probe (checks DB)   |
 
 ## Database (Prisma)
 

@@ -145,9 +145,6 @@ dist
 #tap files
 .tap/
 
-# more next stuff
-next-env.d.ts
-
 # descriptive files
 *.desc.*
 
