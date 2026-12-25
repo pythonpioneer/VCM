@@ -1,11 +1,7 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
+import { listEmployeesController } from './employee.controllers.ts';
 import { employeeListOptions } from './employee.options.ts';
-import { type EmployeeListItem, listEmployees } from './employee.service.ts';
-
-async function listEmployeesHandler(request: FastifyRequest): Promise<EmployeeListItem[]> {
-	return listEmployees(request.server.database);
-}
 
 export default function employeeRoutes(app: FastifyInstance) {
-	app.get('/employees', { schema: employeeListOptions }, listEmployeesHandler);
+	app.get('/employees', { schema: employeeListOptions }, listEmployeesController);
 }

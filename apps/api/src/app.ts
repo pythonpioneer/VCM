@@ -14,6 +14,7 @@ import databasePlugin from '#/lib/db/database.plugin.ts';
 import { createDatabaseService, type DatabaseService } from '#/lib/db/database.ts';
 import registerErrorHandler from '#/lib/errors/error-handler.ts';
 import loggerInstance from '#/lib/logger/logger.ts';
+import authModule from '#/modules/auth/index.ts';
 import employeeModule from '#/modules/employee/index.ts';
 import healthModule from '#/modules/health/index.ts';
 
@@ -67,6 +68,8 @@ export default async function buildApp(options?: IOptions) {
 	// Health probes are infrastructure endpoints, so they live at the root
 	// rather than under a versioned API prefix.
 	await app.register(healthModule);
+
+	await app.register(authModule);
 
 	await app.register(employeeModule);
 

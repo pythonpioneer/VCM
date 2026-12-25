@@ -126,15 +126,16 @@ All dummy employees share the password from `SEED_EMPLOYEE_PASSWORD`, stored as 
 
 ## API endpoints
 
-| Method | Path         | Purpose                                                            |
-| ------ | ------------ | ------------------------------------------------------------------ |
-| GET    | `/live`      | Liveness probe                                                     |
-| GET    | `/health`    | Readiness probe (checks DB)                                        |
-| GET    | `/ready`     | Readiness probe (checks DB)                                        |
-| GET    | `/startup`   | Startup probe (checks DB)                                          |
-| GET    | `/employees` | Lists employees ordered by code without `passwordHash` or `qrCode` |
+| Method | Path         | Purpose                                                                |
+| ------ | ------------ | ---------------------------------------------------------------------- |
+| GET    | `/live`      | Liveness probe                                                         |
+| GET    | `/health`    | Readiness probe (checks DB)                                            |
+| GET    | `/ready`     | Readiness probe (checks DB)                                            |
+| GET    | `/startup`   | Startup probe (checks DB)                                              |
+| GET    | `/employees` | Lists employees ordered by code without `passwordHash` or `qrCode`     |
+| POST   | `/login`     | Development stub: logs redacted login input and returns `{ received }` |
 
-Authentication is not implemented yet, so `/employees` is currently unauthenticated. Keep it limited to local development until authentication and authorization are added.
+Authentication is not implemented yet: `/login` only logs redacted input, and `/employees` is unauthenticated. Keep these endpoints limited to local development until authentication and authorization are added.
 
 ## Database (Prisma)
 

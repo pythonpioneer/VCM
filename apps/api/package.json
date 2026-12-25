@@ -10,7 +10,7 @@
 	"scripts": {
 		"dev": "node --env-file-if-exists=.env --watch src/server.ts",
 		"start": "node src/server.ts",
-		"test": "vitest run",
+		"test": "vitest run --reporter=tree",
 		"test:watch": "vitest",
 		"test:ci": "vitest run --reporter=dot",
 		"test:coverage": "vitest run --coverage",
