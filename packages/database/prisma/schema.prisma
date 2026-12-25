@@ -43,8 +43,24 @@ enum EmployeeRole {
 }
 
 model Location {
-  id        String     @id @default(uuid()) @db.Uuid
+  id        String       @id @default(uuid()) @db.Uuid
+  code      String       @unique
+  name      String
+  type      LocationType
+  isActive  Boolean      @default(true)
+  createdAt DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @db.Timestamptz(3)
   employees Employee[]
 
+  @@index([type])
   @@map("locations")
+}
+
+enum LocationType {
+  PROCUREMENT_POINT
+  YARD
+  WAREHOUSE
+  WORKSHOP
+  STORE
+  CUSTOMER
 }

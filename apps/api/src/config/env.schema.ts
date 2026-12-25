@@ -44,6 +44,16 @@ export const logSamplingRateValidationSchema = Type.Number({
 	default: 1,
 });
 
+// Optional local-only seeding of dummy locations/employees at API startup.
+export const seedDummyEmployeesValidationSchema = Type.Boolean({
+	default: false,
+});
+
+// Shared dummy employee password, required when seeding is enabled.
+export const seedEmployeePasswordValidationSchema = Type.String({
+	minLength: 12,
+});
+
 // schema to validate env vars
 export const envSchema = Type.Object({
 	NODE_ENV: envVarValidationSchema,
@@ -54,6 +64,8 @@ export const envSchema = Type.Object({
 	LOG_LEVEL: logLevelValidationSchema,
 	LOG_SAMPLE_RATE: logSamplingRateValidationSchema,
 	DATABASE_URL: Type.String({ minLength: 1 }),
+	SEED_DUMMY_EMPLOYEES: seedDummyEmployeesValidationSchema,
+	SEED_EMPLOYEE_PASSWORD: Type.Optional(seedEmployeePasswordValidationSchema),
 });
 
 export type Env = StaticDecode<typeof envSchema>;

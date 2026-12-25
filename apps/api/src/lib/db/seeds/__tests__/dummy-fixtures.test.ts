@@ -1,0 +1,83 @@
+import { type EmployeeRole, LocationType } from '@vcm/database/client';
+import { describe, expect, it } from 'vitest';
+import { DUMMY_EMPLOYEES } from '../dummy-employees.fixtures.ts';
+import { DUMMY_LOCATIONS } from '../dummy-locations.fixtures.ts';
+
+const EXPECTED_ROLE_COUNTS: Record<EmployeeRole, number> = {
+	ADMIN: 1,
+	OPERATIONS_MANAGER: 2,
+	WAREHOUSE_EMPLOYEE: 2,
+	WORKSHOP_EMPLOYEE: 2,
+	SHOWROOM_EMPLOYEE: 2,
+	RUNNER: 4,
+};
+
+describe('dummy seed fixtures', () => {
+	it('keeps location codes unique and covers operational location types', () => {
+		const codes = DUMMY_LOCATIONS.map((location) => location.code);
+		expect(new Set(codes).size).toBe(codes.length);
+		expect(DUMMY_LOCATIONS).toHaveLength(7);
+
+		const types = new Set(DUMMY_LOCATIONS.map((location) => location.type));
+		expect(types).toEqual(
+			new Set([
+				LocationType.PROCUREMENT_POINT,
+				LocationType.YARD,
+				LocationType.WAREHOUSE,
+				LocationType.WORKSHOP,
+				LocationType.STORE,
+			]),
+		);
+	});
+
+	it('keeps employee codes and emails unique', () => {
+		const codes = DUMMY_EMPLOYEES.map((employee) => employee.employeeCode);
+		const emails = DUMMY_EMPLOYEES.map((employee) => employee.email);
+
+		expect(new Set(codes).size).toBe(codes.length);
+		expect(new Set(emails).size).toBe(emails.length);
+	});
+
+	it('only references seeded dummy locations', () => {
+		const locationCodes = new Set(DUMMY_LOCATIONS.map((location) => location.code));
+
+		for (const employee of DUMMY_EMPLOYEES) {
+			if (employee.locationCode !== undefined) {
+				expect(locationCodes.has(employee.locationCode), employee.employeeCode).toBe(true);
+			}
+		}
+	});
+
+	it('matches the expected role distribution and location assignments', () => {
+		const counts: Record<EmployeeRole, number> = {
+			ADMIN: 0,
+			OPERATIONS_MANAGER: 0,
+			WAREHOUSE_EMPLOYEE: 0,
+			RUNNER: 0,
+			WORKSHOP_EMPLOYEE: 0,
+			SHOWROOM_EMPLOYEE: 0,
+		};
+
+		for (const employee of DUMMY_EMPLOYEES) {
+			counts[employee.role] += 1;
+		}
+
+		expect(DUMMY_EMPLOYEES).toHaveLength(13);
+		expect(counts).toEqual(EXPECTED_ROLE_COUNTS);
+
+		const locationByCode: ReadonlyMap<string, string | undefined> = new Map(
+			DUMMY_EMPLOYEES.map((employee) => [employee.employeeCode, employee.locationCode]),
+		);
+		expect(locationByCode.get('ADM-001')).toBeUndefined();
+		expect(locationByCode.get('OM-001')).toBeUndefined();
+		expect(locationByCode.get('WH-001')).toBe('WH-GGN');
+		expect(locationByCode.get('WH-002')).toBe('WH-NCR');
+		expect(locationByCode.get('WS-001')).toBe('WS-GGN');
+		expect(locationByCode.get('WS-002')).toBe('WS-GGN');
+		expect(locationByCode.get('SH-001')).toBe('ST-GGN');
+		expect(locationByCode.get('SH-002')).toBe('ST-NCR');
+		for (const runnerCode of ['RN-001', 'RN-002', 'RN-003', 'RN-004']) {
+			expect(locationByCode.get(runnerCode)).toBeUndefined();
+		}
+	});
+});
