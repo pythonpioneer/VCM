@@ -56,10 +56,10 @@ LOG_LEVEL=info
 LOG_SAMPLE_RATE=1
 DATABASE_URL=postgresql://vcm:vcm@localhost:5432/vcm
 SEED_DUMMY_EMPLOYEES=true
-SEED_EMPLOYEE_PASSWORD=<dev-only-password-min-12-chars>
+SEED_EMPLOYEE_PASSWORD=<dev-only-password-min-7-chars>
 ```
 
-`SEED_DUMMY_EMPLOYEES` is optional (default `false`) and only permitted when `NODE_ENV=development`. `SEED_EMPLOYEE_PASSWORD` is required when seeding is enabled and must be at least 12 characters; the local `.env` contains a dev-only value.
+`SEED_DUMMY_EMPLOYEES` is optional (default `false`) and only permitted when `NODE_ENV=development`. `SEED_EMPLOYEE_PASSWORD` is required when seeding is enabled and must be at least 7 characters; the local `.env` contains a dev-only value.
 
 If `.env` is missing, copy it from the example and adjust:
 
@@ -126,12 +126,15 @@ All dummy employees share the password from `SEED_EMPLOYEE_PASSWORD`, stored as 
 
 ## API endpoints
 
-| Method | Path       | Purpose                     |
-| ------ | ---------- | --------------------------- |
-| GET    | `/live`    | Liveness probe              |
-| GET    | `/health`  | Readiness probe (checks DB) |
-| GET    | `/ready`   | Readiness probe (checks DB) |
-| GET    | `/startup` | Startup probe (checks DB)   |
+| Method | Path         | Purpose                                                            |
+| ------ | ------------ | ------------------------------------------------------------------ |
+| GET    | `/live`      | Liveness probe                                                     |
+| GET    | `/health`    | Readiness probe (checks DB)                                        |
+| GET    | `/ready`     | Readiness probe (checks DB)                                        |
+| GET    | `/startup`   | Startup probe (checks DB)                                          |
+| GET    | `/employees` | Lists employees ordered by code without `passwordHash` or `qrCode` |
+
+Authentication is not implemented yet, so `/employees` is currently unauthenticated. Keep it limited to local development until authentication and authorization are added.
 
 ## Database (Prisma)
 

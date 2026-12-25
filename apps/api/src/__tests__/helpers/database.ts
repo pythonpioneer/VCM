@@ -1,15 +1,28 @@
 import { ServiceStatus } from '#/constants/healthStatus.ts';
 import type { DatabaseService } from '#/lib/db/database.ts';
 
-export function createFakeDatabaseService(options?: {
+export interface EmployeeFindManyQuery {
+	select?: Record<string, boolean>;
+	orderBy?: { employeeCode?: 'asc' | 'desc' };
+}
+
+export type EmployeeFindMany = (query: EmployeeFindManyQuery) => Promise<unknown[]>;
+
+export interface FakeDatabaseOptions {
 	status?: ServiceStatus;
 	onCheckHealth?: () => Promise<void> | void;
-}): DatabaseService & { closeCalls: number; checkHealthCalls: number } {
+	employeeFindMany?: EmployeeFindMany;
+}
+
+export function createFakeDatabaseService(
+	options?: FakeDatabaseOptions,
+): DatabaseService & { closeCalls: number; checkHealthCalls: number } {
 	let closeCalls = 0;
 	let checkHealthCalls = 0;
 	const status = options?.status ?? ServiceStatus.UP;
-	// biome-ignore lint/nursery/noUnsafeTypeAssertion: test double only needs the DatabaseService client slot.
-	const client = Object.create(null) as unknown as DatabaseService['client'];
+	const employee = options?.employeeFindMany ? { findMany: options.employeeFindMany } : undefined;
+	// biome-ignore lint/nursery/noUnsafeTypeAssertion: test double only provides the Prisma delegates used by tests.
+	const client = { employee } as unknown as DatabaseService['client'];
 
 	return {
 		client,

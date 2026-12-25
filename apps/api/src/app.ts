@@ -14,6 +14,7 @@ import databasePlugin from '#/lib/db/database.plugin.ts';
 import { createDatabaseService, type DatabaseService } from '#/lib/db/database.ts';
 import registerErrorHandler from '#/lib/errors/error-handler.ts';
 import loggerInstance from '#/lib/logger/logger.ts';
+import employeeModule from '#/modules/employee/index.ts';
 import healthModule from '#/modules/health/index.ts';
 
 export default async function buildApp(options?: IOptions) {
@@ -65,8 +66,9 @@ export default async function buildApp(options?: IOptions) {
 
 	// Health probes are infrastructure endpoints, so they live at the root
 	// rather than under a versioned API prefix.
-	// biome-ignore lint/nursery/noMisusedPromises: Fastify's overloaded register() flags async plugins as misused promises (false positive).
 	await app.register(healthModule);
+
+	await app.register(employeeModule);
 
 	return app;
 }
