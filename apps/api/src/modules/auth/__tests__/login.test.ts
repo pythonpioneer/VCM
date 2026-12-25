@@ -48,6 +48,25 @@ describe('auth routes', () => {
 		}
 	});
 
+	it('rejects invalid login fields with 400', async () => {
+		const app = await buildApp({ database: createFakeDatabaseService() });
+
+		try {
+			const response = await app.inject({
+				method: 'POST',
+				url: '/login',
+				payload: {
+					email: 'not-an-email',
+					password: 'short',
+				},
+			});
+
+			expect(response.statusCode).toBe(400);
+		} finally {
+			await app.close();
+		}
+	});
+
 	it('returns not found for the removed register route', async () => {
 		const app = await buildApp({ database: createFakeDatabaseService() });
 

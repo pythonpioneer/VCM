@@ -149,6 +149,14 @@ pnpm --filter @vcm/database db:studio
 
 `db:migrate` creates/applies development migrations; use `db:migrate:deploy` for an existing migration history. Prisma CLI commands read `DATABASE_URL` from the environment or `packages/database/.env`.
 
+## Validation schemas
+
+Reusable field validators live in `packages/shared/validationSchema/fields.schema.ts` and are imported as `@vcm/shared/validationSchema/fields`. Module schemas must compose these fields instead of re-declaring field rules.
+
+- Add new reusable fields or field constraints to `fields.schema.ts` and reuse them across modules.
+- Keep module-local schemas for enums, relations, and composition (for example `EmployeeRole`).
+- Coordinate password policy changes in `fields.password` with auth and seed configuration.
+
 ## Quality checks
 
 ```bash

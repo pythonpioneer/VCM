@@ -1,28 +1,36 @@
-import type { FastifyInstance } from 'fastify';
+import type { Static } from '@sinclair/typebox';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { StatusCode } from '#/constants/statusCode.ts';
+import { loginBodySchema, loginResponseSchema } from './auth.schemas.ts';
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+type LoginBody = Static<typeof loginBodySchema>;
 
-// Keep credentials out of logs while still recording the submitted fields.
-function getLoggableLoginInput(body: unknown): Record<string, unknown> {
-	if (!isRecord(body)) {
-		return { bodyType: typeof body };
-	}
-
+// Keep credentials out of logs while still recording the validated fields.
+function getLoggableLoginInput(body: LoginBody): Record<string, unknown> {
 	const { password, ...input } = body;
 	return {
 		...input,
-		passwordProvided: typeof password === 'string' && password.length > 0,
+		passwordProvided: password.length > 0,
 	};
 }
 
 export default function authRoutes(app: FastifyInstance) {
-	app.post('/login', async (request) => {
-		request.log.info(
-			{ loginInput: getLoggableLoginInput(request.body) },
-			'Login input received',
-		);
-		return { received: true };
-	});
+	app.post(
+		'/login',
+		{
+			schema: {
+				body: loginBodySchema,
+				response: {
+					[StatusCode.OK]: loginResponseSchema,
+				},
+			},
+		},
+		async (request: FastifyRequest<{ Body: LoginBody }>) => {
+			request.log.info(
+				{ loginInput: getLoggableLoginInput(request.body) },
+				'Login input received',
+			);
+			return { received: true };
+		},
+	);
 }

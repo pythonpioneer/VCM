@@ -262,6 +262,7 @@ Adapt this structure to the repository's existing conventions.
 - Keep database operations in repositories or data-access functions where useful.
 - Avoid creating repository classes or abstractions without a concrete benefit.
 - Validate incoming requests at runtime.
+- Compose reusable field validators from `packages/shared/validationSchema/fields.schema.ts` (imported via `@vcm/shared/validationSchema/fields`) instead of re-declaring field rules; add any missing reusable field there first.
 - Use explicit response schemas where supported.
 - Return consistent, meaningful HTTP errors.
 - Do not expose stack traces or internal implementation details in production responses.
