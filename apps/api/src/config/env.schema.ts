@@ -51,7 +51,7 @@ export const seedDummyEmployeesValidationSchema = Type.Boolean({
 
 // Shared dummy employee password, required when seeding is enabled.
 export const seedEmployeePasswordValidationSchema = Type.String({
-	minLength: 12,
+	minLength: 7,
 });
 
 // schema to validate env vars
