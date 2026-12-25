@@ -10,6 +10,7 @@ const EXPECTED_ROLE_COUNTS: Record<EmployeeRole, number> = {
 	WORKSHOP_EMPLOYEE: 2,
 	SHOWROOM_EMPLOYEE: 2,
 	RUNNER: 4,
+	VIEWER: 0,
 };
 
 describe('dummy seed fixtures', () => {
@@ -56,6 +57,7 @@ describe('dummy seed fixtures', () => {
 			RUNNER: 0,
 			WORKSHOP_EMPLOYEE: 0,
 			SHOWROOM_EMPLOYEE: 0,
+			VIEWER: 0,
 		};
 
 		for (const employee of DUMMY_EMPLOYEES) {

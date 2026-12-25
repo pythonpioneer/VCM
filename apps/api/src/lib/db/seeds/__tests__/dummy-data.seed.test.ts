@@ -5,6 +5,7 @@ import type {
 	LocationCreateManyInput,
 	LocationType,
 } from '@vcm/database/client';
+import { EmployeeRole as EmployeeRoleEnum } from '@vcm/database/client';
 import { describe, expect, it } from 'vitest';
 import { verifyPassword } from '#/lib/auth/password.ts';
 import { seedDummyData } from '../dummy-data.seed.ts';
@@ -111,7 +112,8 @@ function createFakeSeedClient(): FakeSeedClient {
 						email: item.email,
 						passwordHash: item.passwordHash,
 						qrCode: item.qrCode ?? '',
-						role: item.role,
+						// Prisma makes role optional when schema provides a default; mirror schema default.
+						role: item.role ?? EmployeeRoleEnum.VIEWER,
 						locationId: item.locationId ?? undefined,
 						isActive: item.isActive ?? true,
 					});
