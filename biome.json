@@ -122,7 +122,7 @@
 				"noAwaitInLoops": "warn",
 				"noDelete": "error",
 				"noNamespaceImport": "error",
-				"useTopLevelRegex": "warn",
+				"useTopLevelRegex": "warn"
 			},
 			"nursery": {
 				"noArrayForEach": "warn",
