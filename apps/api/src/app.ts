@@ -14,6 +14,7 @@ import databasePlugin from '#/lib/db/database.plugin.ts';
 import { createDatabaseService, type DatabaseService } from '#/lib/db/database.ts';
 import registerErrorHandler from '#/lib/errors/error-handler.ts';
 import loggerInstance from '#/lib/logger/logger.ts';
+import { decorateAuthRequest } from '#/modules/auth/auth.guard.ts';
 import authModule from '#/modules/auth/index.ts';
 import employeeModule from '#/modules/employee/index.ts';
 import healthModule from '#/modules/health/index.ts';
@@ -85,6 +86,10 @@ export default async function buildApp(options?: IOptions) {
 	}
 
 	registerErrorHandler(app);
+
+	// Auth is attached to every request so route-level guards can populate
+	// request.auth from a verified access token without redecorating.
+	decorateAuthRequest(app);
 
 	await app.register(
 		databasePlugin,

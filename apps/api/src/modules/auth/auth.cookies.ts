@@ -5,6 +5,8 @@ import type { AuthTokens } from './auth.service.ts';
 export const ACCESS_TOKEN_COOKIE = 'vcm_access_token';
 export const REFRESH_TOKEN_COOKIE = 'vcm_refresh_token';
 
+const BEARER_TOKEN_PATTERN = /^Bearer\s+(\S+)$/i;
+
 function isSecureCookie(): boolean {
 	return env.NODE_ENV === 'production' || env.NODE_ENV === 'stage';
 }
@@ -84,5 +86,21 @@ export function getRefreshTokenFromRequest(request: FastifyRequest): string | un
 
 	const cookies = parseCookies(request.headers.cookie);
 	const token = cookies.get(REFRESH_TOKEN_COOKIE);
+	return token === undefined || token.trim().length === 0 ? undefined : token.trim();
+}
+
+// Reads the stateless access token from the standard native/API bearer header
+// first, then falls back to the HttpOnly cookie used by browser clients. When
+// an Authorization header is present it is treated as authoritative so a
+// malformed header cannot silently downgrade to cookie authentication.
+export function getAccessTokenFromRequest(request: FastifyRequest): string | undefined {
+	const authorization = request.headers.authorization;
+	if (authorization !== undefined) {
+		const match = BEARER_TOKEN_PATTERN.exec(authorization.trim());
+		return match?.[1];
+	}
+
+	const cookies = parseCookies(request.headers.cookie);
+	const token = cookies.get(ACCESS_TOKEN_COOKIE);
 	return token === undefined || token.trim().length === 0 ? undefined : token.trim();
 }
