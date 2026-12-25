@@ -1,5 +1,5 @@
 import buildApp from '#/app.ts';
-import { env } from '#/config/env.ts';
+import { env } from '#/config/env/env.ts';
 import { seedDummyData } from '#/lib/db/seeds/dummy-data.seed.ts';
 import fatal from '#/lib/errors/fatal.ts';
 import registerSignalHandler from '#/lib/lifecycle/signals.ts';

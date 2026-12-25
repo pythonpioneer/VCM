@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { env } from '#/config/env.ts';
+import { env } from '#/config/env/env.ts';
 import type { AuthTokens } from './auth.service.ts';
 
 export const ACCESS_TOKEN_COOKIE = 'vcm_access_token';

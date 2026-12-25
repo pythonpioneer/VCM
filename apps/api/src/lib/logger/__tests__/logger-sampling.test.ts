@@ -9,7 +9,7 @@ const baseEnv = {
 };
 
 async function loadLoggerOptions(overrides: Record<string, unknown>) {
-	vi.doMock('#/config/env.ts', () => ({
+	vi.doMock('#/config/env/env.ts', () => ({
 		env: {
 			...baseEnv,
 			...overrides,
@@ -23,7 +23,7 @@ describe('logger sampling', () => {
 	beforeEach(() => {
 		vi.resetModules();
 		vi.doUnmock('pino');
-		vi.doUnmock('#/config/env.ts');
+		vi.doUnmock('#/config/env/env.ts');
 	});
 
 	it('should drop low-level logs when the sample rate is zero', async () => {
@@ -97,7 +97,7 @@ describe('logger sampling', () => {
 
 			return { default: pinoMock };
 		});
-		vi.doMock('#/config/env.ts', () => ({
+		vi.doMock('#/config/env/env.ts', () => ({
 			env: {
 				...baseEnv,
 				NODE_ENV: 'development',

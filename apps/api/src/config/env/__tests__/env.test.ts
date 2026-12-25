@@ -35,7 +35,7 @@ describe('env config', () => {
 		process.env.NODE_ENV = 'not-a-real-env';
 
 		const { default: fatal } = await import('#/lib/errors/fatal.ts');
-		await import('#/config/env.ts');
+		await import('#/config/env/env.ts');
 
 		const mockedFatal = vi.mocked(fatal);
 		expect(mockedFatal).toHaveBeenCalledTimes(1);
@@ -67,7 +67,7 @@ describe('env config', () => {
 		});
 
 		const { default: fatal } = await import('#/lib/errors/fatal.ts');
-		await import('#/config/env.ts');
+		await import('#/config/env/env.ts');
 
 		const mockedFatal = vi.mocked(fatal);
 		expect(mockedFatal).toHaveBeenCalledTimes(1);
@@ -80,7 +80,7 @@ describe('env config', () => {
 		process.env.NODE_ENV = 'development';
 
 		const { default: fatal } = await import('#/lib/errors/fatal.ts');
-		const { env } = await import('#/config/env.ts');
+		const { env } = await import('#/config/env/env.ts');
 
 		expect(env.SEED_DUMMY_EMPLOYEES).toBe(false);
 		expect(env.SEED_EMPLOYEE_PASSWORD).toBeUndefined();
@@ -93,7 +93,7 @@ describe('env config', () => {
 		process.env.SEED_EMPLOYEE_PASSWORD = 'dev-only-password-123';
 
 		const { default: fatal } = await import('#/lib/errors/fatal.ts');
-		const { env } = await import('#/config/env.ts');
+		const { env } = await import('#/config/env/env.ts');
 
 		expect(env.SEED_DUMMY_EMPLOYEES).toBe(true);
 		expect(env.SEED_EMPLOYEE_PASSWORD).toBe('dev-only-password-123');
@@ -108,7 +108,7 @@ describe('env config', () => {
 			process.env.SEED_EMPLOYEE_PASSWORD = 'dev-only-password-123';
 
 			const { default: fatal } = await import('#/lib/errors/fatal.ts');
-			await import('#/config/env.ts');
+			await import('#/config/env/env.ts');
 
 			const mockedFatal = vi.mocked(fatal);
 			expect(mockedFatal).toHaveBeenCalledTimes(1);
@@ -123,7 +123,7 @@ describe('env config', () => {
 		process.env.SEED_DUMMY_EMPLOYEES = 'true';
 
 		const { default: fatal } = await import('#/lib/errors/fatal.ts');
-		await import('#/config/env.ts');
+		await import('#/config/env/env.ts');
 
 		const mockedFatal = vi.mocked(fatal);
 		expect(mockedFatal).toHaveBeenCalledTimes(1);
@@ -138,7 +138,7 @@ describe('env config', () => {
 		process.env.SEED_EMPLOYEE_PASSWORD = 'short';
 
 		const { default: fatal } = await import('#/lib/errors/fatal.ts');
-		await import('#/config/env.ts');
+		await import('#/config/env/env.ts');
 
 		const mockedFatal = vi.mocked(fatal);
 		expect(mockedFatal).toHaveBeenCalledTimes(1);
@@ -152,7 +152,7 @@ describe('env config', () => {
 		delete process.env.JWT_ACCESS_SECRET;
 
 		const { default: fatal } = await import('#/lib/errors/fatal.ts');
-		await import('#/config/env.ts');
+		await import('#/config/env/env.ts');
 
 		const mockedFatal = vi.mocked(fatal);
 		expect(mockedFatal).toHaveBeenCalledTimes(1);
@@ -167,7 +167,7 @@ describe('env config', () => {
 		process.env.JWT_ACCESS_SECRET = 'too-short';
 
 		const { default: fatal } = await import('#/lib/errors/fatal.ts');
-		await import('#/config/env.ts');
+		await import('#/config/env/env.ts');
 
 		const mockedFatal = vi.mocked(fatal);
 		expect(mockedFatal).toHaveBeenCalledTimes(1);

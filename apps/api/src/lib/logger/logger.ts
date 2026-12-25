@@ -3,7 +3,7 @@ import { hostname } from 'node:os';
 
 import pino from 'pino';
 
-import { env } from '#/config/env.ts';
+import { env } from '#/config/env/env.ts';
 
 export interface LogContext {
 	reqId?: string;

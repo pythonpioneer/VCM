@@ -1,6 +1,6 @@
 import { EmployeeRole } from '@vcm/database/client';
 import { describe, expect, it, vi } from 'vitest';
-import { env } from '#/config/env.ts';
+import { env } from '#/config/env/env.ts';
 import { signAccessToken } from '#/lib/auth/jwt.ts';
 import {
 	createFakeDatabaseService,

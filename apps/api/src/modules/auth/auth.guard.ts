@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { env } from '#/config/env.ts';
+import { env } from '#/config/env/env.ts';
 import { StatusCode } from '#/constants/statusCode.ts';
 import { verifyAccessToken } from '#/lib/auth/jwt.ts';
 import { HttpError } from '#/lib/errors/http-error.ts';

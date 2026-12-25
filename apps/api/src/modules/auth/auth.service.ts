@@ -1,6 +1,6 @@
 import { Value } from '@sinclair/typebox/value';
 import { fields } from '@vcm/shared/validationSchema/fields';
-import { env } from '#/config/env.ts';
+import { env } from '#/config/env/env.ts';
 import { signAccessToken } from '#/lib/auth/jwt.ts';
 import { verifyPassword } from '#/lib/auth/password.ts';
 import { generateRefreshToken, hashRefreshToken } from '#/lib/auth/tokens.ts';

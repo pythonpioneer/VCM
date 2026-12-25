@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { env } from '#/config/env.ts';
+import { env } from '#/config/env/env.ts';
 import { verifyAccessToken } from '#/lib/auth/jwt.ts';
 import { hashRefreshToken } from '#/lib/auth/tokens.ts';
 import {
