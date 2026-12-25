@@ -1,4 +1,5 @@
 import { type StaticDecode, Type } from '@sinclair/typebox';
+import { fields } from '@vcm/shared/validationSchema/fields';
 
 export const NodeEnv = {
 	Development: 'development',
@@ -50,8 +51,22 @@ export const seedDummyEmployeesValidationSchema = Type.Boolean({
 });
 
 // Shared dummy employee password, required when seeding is enabled.
-export const seedEmployeePasswordValidationSchema = Type.String({
-	minLength: 7,
+export const seedEmployeePasswordValidationSchema = fields.password;
+
+export const jwtAccessSecretValidationSchema = Type.String({
+	minLength: 32,
+});
+
+export const accessTokenTtlValidationSchema = Type.Number({
+	minimum: 60,
+	maximum: 86_400,
+	default: 900,
+});
+
+export const refreshTokenTtlValidationSchema = Type.Number({
+	minimum: 300,
+	maximum: 2_592_000,
+	default: 604_800,
 });
 
 // schema to validate env vars
@@ -64,6 +79,9 @@ export const envSchema = Type.Object({
 	LOG_LEVEL: logLevelValidationSchema,
 	LOG_SAMPLE_RATE: logSamplingRateValidationSchema,
 	DATABASE_URL: Type.String({ minLength: 1 }),
+	JWT_ACCESS_SECRET: jwtAccessSecretValidationSchema,
+	ACCESS_TOKEN_TTL_SECONDS: accessTokenTtlValidationSchema,
+	REFRESH_TOKEN_TTL_SECONDS: refreshTokenTtlValidationSchema,
 	SEED_DUMMY_EMPLOYEES: seedDummyEmployeesValidationSchema,
 	SEED_EMPLOYEE_PASSWORD: Type.Optional(seedEmployeePasswordValidationSchema),
 });

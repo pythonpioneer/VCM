@@ -26,4 +26,39 @@ describe('app in development', () => {
 			await app.close();
 		}
 	});
+
+	it('documents the refresh token cookie and optional JSON body on auth routes', async () => {
+		const app = await buildApp();
+
+		try {
+			const swagger = await app.inject({ method: 'GET', url: '/swagger/json' });
+			const document = swagger.json<{
+				paths: Record<
+					string,
+					{
+						post?: {
+							requestBody?: { required?: boolean };
+							parameters?: Array<{ in?: string; name?: string; required?: boolean }>;
+						};
+					}
+				>;
+			}>();
+
+			for (const path of ['/auth/refresh', '/auth/logout']) {
+				const operation = document.paths[path]?.post;
+				expect(operation?.requestBody?.required).toBe(false);
+				expect(operation?.parameters).toEqual(
+					expect.arrayContaining([
+						expect.objectContaining({
+							in: 'cookie',
+							name: 'vcm_refresh_token',
+							required: false,
+						}),
+					]),
+				);
+			}
+		} finally {
+			await app.close();
+		}
+	});
 });

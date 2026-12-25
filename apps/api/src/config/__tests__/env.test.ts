@@ -14,6 +14,7 @@ describe('env config', () => {
 	const originalNodeEnv = process.env.NODE_ENV;
 	const originalSeedDummyEmployees = process.env.SEED_DUMMY_EMPLOYEES;
 	const originalSeedEmployeePassword = process.env.SEED_EMPLOYEE_PASSWORD;
+	const originalJwtAccessSecret = process.env.JWT_ACCESS_SECRET;
 
 	beforeEach(() => {
 		vi.resetModules();
@@ -27,6 +28,7 @@ describe('env config', () => {
 		restoreEnv('NODE_ENV', originalNodeEnv);
 		restoreEnv('SEED_DUMMY_EMPLOYEES', originalSeedDummyEmployees);
 		restoreEnv('SEED_EMPLOYEE_PASSWORD', originalSeedEmployeePassword);
+		restoreEnv('JWT_ACCESS_SECRET', originalJwtAccessSecret);
 	});
 
 	it('should terminate via fatal when environment configuration is invalid', async () => {
@@ -130,7 +132,7 @@ describe('env config', () => {
 		expect(details?.some((detail) => detail.includes('SEED_EMPLOYEE_PASSWORD'))).toBe(true);
 	});
 
-	it('rejects a seed password shorter than 12 characters', async () => {
+	it('rejects a seed password shorter than 8 characters', async () => {
 		process.env.NODE_ENV = 'development';
 		process.env.SEED_DUMMY_EMPLOYEES = 'true';
 		process.env.SEED_EMPLOYEE_PASSWORD = 'short';
@@ -143,5 +145,35 @@ describe('env config', () => {
 		const [message, details] = mockedFatal.mock.calls[0] ?? [];
 		expect(message).toBe('Invalid environment configuration');
 		expect(details?.some((detail) => detail.includes('SEED_EMPLOYEE_PASSWORD'))).toBe(true);
+	});
+
+	it('rejects a missing JWT access secret', async () => {
+		process.env.NODE_ENV = 'development';
+		delete process.env.JWT_ACCESS_SECRET;
+
+		const { default: fatal } = await import('#/lib/errors/fatal.ts');
+		await import('#/config/env.ts');
+
+		const mockedFatal = vi.mocked(fatal);
+		expect(mockedFatal).toHaveBeenCalledTimes(1);
+		const [message, details] = mockedFatal.mock.calls[0] ?? [];
+		expect(message).toBe('Invalid environment configuration');
+		expect(details?.some((detail) => detail.includes('JWT_ACCESS_SECRET'))).toBe(true);
+		restoreEnv('JWT_ACCESS_SECRET', originalJwtAccessSecret);
+	});
+
+	it('rejects a too-short JWT access secret', async () => {
+		process.env.NODE_ENV = 'development';
+		process.env.JWT_ACCESS_SECRET = 'too-short';
+
+		const { default: fatal } = await import('#/lib/errors/fatal.ts');
+		await import('#/config/env.ts');
+
+		const mockedFatal = vi.mocked(fatal);
+		expect(mockedFatal).toHaveBeenCalledTimes(1);
+		const [message, details] = mockedFatal.mock.calls[0] ?? [];
+		expect(message).toBe('Invalid environment configuration');
+		expect(details?.some((detail) => detail.includes('JWT_ACCESS_SECRET'))).toBe(true);
+		restoreEnv('JWT_ACCESS_SECRET', originalJwtAccessSecret);
 	});
 });

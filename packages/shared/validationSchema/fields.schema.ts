@@ -18,6 +18,16 @@ export const fields = {
 		maxLength: 100,
 	}),
 
+	loginIdentifier: Type.String({
+		minLength: 1,
+		maxLength: 254,
+	}),
+
+	token: Type.String({
+		minLength: 32,
+		maxLength: 512,
+	}),
+
 	email: Type.String({
 		format: 'email',
 		maxLength: 254,

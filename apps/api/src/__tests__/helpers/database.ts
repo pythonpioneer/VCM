@@ -8,10 +8,41 @@ export interface EmployeeFindManyQuery {
 
 export type EmployeeFindMany = (query: EmployeeFindManyQuery) => Promise<unknown[]>;
 
+export interface EmployeeFindFirstQuery {
+	where?: { OR?: Array<Record<string, unknown>> };
+	select?: Record<string, boolean>;
+}
+
+export type EmployeeFindFirst = (query: EmployeeFindFirstQuery) => Promise<unknown>;
+
+export interface RefreshTokenCreateArgs {
+	data: { employeeId: string; tokenHash: string; expiresAt: Date };
+	select?: Record<string, boolean>;
+}
+
+export interface RefreshTokenFindUniqueArgs {
+	where: { tokenHash: string };
+	select?: unknown;
+}
+
+export interface RefreshTokenUpdateManyArgs {
+	where: {
+		id?: string;
+		employeeId?: string;
+		tokenHash?: string;
+		revokedAt?: null;
+	};
+	data: { revokedAt: Date };
+}
+
 export interface FakeDatabaseOptions {
 	status?: ServiceStatus;
 	onCheckHealth?: () => Promise<void> | void;
 	employeeFindMany?: EmployeeFindMany;
+	employeeFindFirst?: EmployeeFindFirst;
+	refreshTokenCreate?: (args: RefreshTokenCreateArgs) => Promise<unknown>;
+	refreshTokenFindUnique?: (args: RefreshTokenFindUniqueArgs) => Promise<unknown>;
+	refreshTokenUpdateMany?: (args: RefreshTokenUpdateManyArgs) => Promise<{ count: number }>;
 }
 
 export function createFakeDatabaseService(
@@ -20,9 +51,34 @@ export function createFakeDatabaseService(
 	let closeCalls = 0;
 	let checkHealthCalls = 0;
 	const status = options?.status ?? ServiceStatus.UP;
-	const employee = options?.employeeFindMany ? { findMany: options.employeeFindMany } : undefined;
+	const employee = {
+		...(options?.employeeFindMany === undefined ? {} : { findMany: options.employeeFindMany }),
+		...(options?.employeeFindFirst === undefined
+			? {}
+			: { findFirst: options.employeeFindFirst }),
+	};
+	const refreshToken = {
+		...(options?.refreshTokenCreate === undefined
+			? {}
+			: { create: options.refreshTokenCreate }),
+		...(options?.refreshTokenFindUnique === undefined
+			? {}
+			: { findUnique: options.refreshTokenFindUnique }),
+		...(options?.refreshTokenUpdateMany === undefined
+			? {}
+			: { updateMany: options.refreshTokenUpdateMany }),
+	};
 	// biome-ignore lint/nursery/noUnsafeTypeAssertion: test double only provides the Prisma delegates used by tests.
-	const client = { employee } as unknown as DatabaseService['client'];
+	const client = {
+		employee,
+		refreshToken,
+		$transaction: async (callback: unknown) => {
+			if (typeof callback !== 'function') {
+				throw new Error('Fake database only supports callback transactions');
+			}
+			return callback(client);
+		},
+	} as unknown as DatabaseService['client'];
 
 	return {
 		client,

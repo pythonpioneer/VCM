@@ -813,3 +813,20 @@ A polished, reliable end-to-end workflow is preferred over a feature-heavy but i
 - If background execution is necessary, record the PID and provide a reliable cleanup mechanism.
 
 > If rules clashes then choose the project's configuration files above `AGENTS.md`.
+
+
+# Important rules
+
+- Write whatever you do in a file (agents/agents.actions.desc.md).
+- After each and every prompt.
+- in this format:
+
+```
+## 1. <title>
+
+<description in paragraphs>
+or 
+<description in bullet points or both> 
+```
+> max: 50-60 words
+> if multiple major decisions involve then also write those with different title.

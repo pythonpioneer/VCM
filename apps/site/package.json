@@ -1,0 +1,32 @@
+{
+	"name": "@vcm/site",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"description": "VCM public website, documentation, articles, and mobile app download",
+	"scripts": {
+		"dev": "node ./scripts/start-next.mjs dev",
+		"build": "next build",
+		"start": "node ./scripts/start-next.mjs start",
+		"test": "vitest run --reporter=tree",
+		"test:watch": "vitest",
+		"test:ci": "vitest run --reporter=dot",
+		"typecheck": "next typegen && tsc --noEmit"
+	},
+	"dependencies": {
+		"next": "16.5.3",
+		"react": "19.3.1",
+		"react-dom": "19.3.1"
+	},
+	"devDependencies": {
+		"@tailwindcss/postcss": "4.3.5",
+		"@types/node": "26.6.6",
+		"@types/react": "19.3.4",
+		"@types/react-dom": "19.3.0",
+		"@vcm/config": "workspace:*",
+		"postcss": "8.5.35",
+		"tailwindcss": "4.3.5",
+		"typescript": "7.0.2",
+		"vitest": "5.1.2"
+	}
+}

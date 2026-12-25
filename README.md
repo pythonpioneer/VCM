@@ -6,6 +6,7 @@ This is a pnpm + Turborepo monorepo:
 
 - `apps/api` — Fastify API (health probes, database plugin, Swagger docs)
 - `apps/web` — React + Vite web app
+- `apps/site` — Next.js public website (landing, docs, articles, mobile app download)
 - `apps/mobile` — React Native + Expo mobile app (Expo Router)
 - `packages/database` — Prisma schema and client
 - `packages/shared` — shared types/contracts
@@ -81,7 +82,7 @@ If the generated Prisma client is missing, run `pnpm --filter @vcm/database db:g
 
 ## 5. Run the app
 
-Run everything (API + web + mobile):
+Run everything (API + web + site + mobile):
 
 ```bash
 pnpm dev
@@ -92,13 +93,48 @@ Or run a single app:
 ```bash
 pnpm --filter @vcm/api dev
 pnpm --filter @vcm/web dev
+pnpm --filter @vcm/site dev
 pnpm --filter @vcm/mobile start
 ```
 
 - API: http://localhost:8000
 - API docs (development only): http://localhost:8000/docs and http://localhost:8000/swagger
-- Web: http://localhost:3000
-- Mobile: Expo dev server (press `i` for iOS simulator, `a` for Android emulator, or scan the QR with Expo Go)
+- Site (Next.js): http://localhost:3000
+- Web (Vite): http://localhost:3001
+- Mobile: Expo dev server on http://localhost:3002 (press `i` for iOS simulator, `a` for Android emulator, or scan the QR with Expo Go)
+
+### Development ports
+
+Each app reads its local port from its own `.env` file (ignored by git):
+
+| App    | `.env` file        | Default port |
+| ------ | ------------------ | ------------ |
+| API    | `apps/api/.env`    | `8000`       |
+| Site   | `apps/site/.env`   | `3000`       |
+| Web    | `apps/web/.env`    | `3001`       |
+| Mobile | `apps/mobile/.env` | `3002`       |
+
+If an app's `.env` is missing, copy its example file:
+
+```bash
+cp apps/site/.env.example apps/site/.env
+cp apps/web/.env.example apps/web/.env
+cp apps/mobile/.env.example apps/mobile/.env
+```
+
+`.env.example` files contain placeholders only; never commit `.env` files with secrets. Changing `PORT` in an app's `.env` changes the port used by its dev and start/preview scripts.
+
+### Site mobile-app download
+
+`apps/site` is a standalone public website and does not call the backend API. Its download page publishes the React Native Android build when one is available.
+
+Place the APK at `apps/site/public/downloads/vcm-mobile.apk`, or set `MOBILE_APP_DOWNLOAD_URL` in `apps/site/.env` (or `.env.local`) to an absolute HTTPS URL:
+
+```dotenv
+MOBILE_APP_DOWNLOAD_URL=https://downloads.example.com/vcm-mobile.apk
+```
+
+When neither is present, the download page shows an availability notice instead of a broken link.
 
 ## Dummy data seeding (development only)
 
@@ -166,7 +202,7 @@ pnpm check
 pnpm lint
 ```
 
-`pnpm test` runs the API's Vitest suite (no running Postgres required; DB calls are mocked).
+`pnpm test` runs the API and site Vitest suites (no running Postgres required; DB calls are mocked).
 
 ## Stopping services
 

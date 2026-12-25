@@ -17,6 +17,8 @@ export default defineConfig({
 			NODE_ENV: 'test',
 			// biome-ignore lint/security/noSecrets: local test-only connection string for in-process tests.
 			DATABASE_URL: testDatabaseUrl,
+			// biome-ignore lint/security/noSecrets: test-only signing key for in-process auth tests.
+			JWT_ACCESS_SECRET: 'test-only-jwt-access-secret-at-least-32-chars',
 		},
 		clearMocks: true,
 		restoreMocks: true,

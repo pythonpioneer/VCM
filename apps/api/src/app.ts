@@ -44,6 +44,34 @@ export default async function buildApp(options?: IOptions) {
 				version: '1.0.0',
 			},
 		},
+		// @fastify/swagger marks every declared body as required. A nullable body
+		// schema means the body is optional (for example cookie-only auth calls),
+		// so mirror that intent in the generated OpenAPI document.
+		transformObject: (documentObject) => {
+			if ('openapiObject' in documentObject && documentObject.openapiObject.paths) {
+				for (const pathItem of Object.values(documentObject.openapiObject.paths)) {
+					if (pathItem === undefined || !('post' in pathItem)) {
+						continue;
+					}
+					const requestBody = pathItem.post?.requestBody;
+					if (requestBody === undefined || !('content' in requestBody)) {
+						continue;
+					}
+					const mediaType = requestBody.content['application/json'];
+					if (
+						mediaType?.schema !== undefined &&
+						'nullable' in mediaType.schema &&
+						mediaType.schema.nullable === true
+					) {
+						requestBody.required = false;
+					}
+				}
+			}
+
+			return 'openapiObject' in documentObject
+				? documentObject.openapiObject
+				: documentObject.swaggerObject;
+		},
 	});
 
 	if (env.NODE_ENV === NodeEnv.Development || env.NODE_ENV === NodeEnv.Stage) {
@@ -69,7 +97,7 @@ export default async function buildApp(options?: IOptions) {
 	// rather than under a versioned API prefix.
 	await app.register(healthModule);
 
-	await app.register(authModule);
+	await app.register(authModule, { prefix: '/auth' });
 
 	await app.register(employeeModule);
 

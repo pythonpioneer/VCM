@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+@theme {
+	--color-brand: #d23657;
+	--color-brand-strong: #b52a48;
+	--color-brand-tint: #d237571f;
+	--color-ink: #222222;
+	--color-ink-light: #444444;
+	--color-muted: #767676;
+	--color-line: #e6d9db;
+	--color-line-soft: #f0e2e4;
+	--color-surface: #fff8f8;
+	--color-surface-soft: #fdf0f2;
+	--color-surface-tint: #fff3f5;
+	--color-tertiary: #fae9ec;
+	--color-link: #3478f5;
+	--color-success: #52c41a;
+	--color-error: #f23a3a;
+	--color-mint: #b6ebd6;
+	--color-warning-bg: #fff7e6;
+	--color-warning-border: #ffe1a8;
+	--color-warning-text: #8a4a00;
+
+	--font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+	--font-display: var(--font-poppins), var(--font-inter), ui-sans-serif, sans-serif;
+
+	--radius-card: 16px;
+	--radius-card-sm: 12px;
+	--radius-pill: 999px;
+
+	--shadow-card: 0 12px 32px -20px rgba(34, 34, 34, 0.28);
+	--shadow-float: 0 28px 60px -28px rgba(210, 54, 87, 0.38);
+}
+
+@layer base {
+	:root {
+		color-scheme: only light;
+	}
+
+	html {
+		background-color: #fff8f8;
+	}
+
+	body {
+		margin: 0;
+		min-height: 100vh;
+		font-family: var(--font-sans);
+		font-size: 14px;
+		line-height: 1.2;
+		background-color: #fff8f8;
+		background-image:
+			radial-gradient(70rem 32rem at 92% -8%, rgba(210, 54, 87, 0.07), transparent 62%),
+			radial-gradient(55rem 28rem at -10% 22%, rgba(210, 54, 87, 0.05), transparent 60%);
+		color: var(--color-ink);
+		-webkit-font-smoothing: antialiased;
+	}
+
+	::selection {
+		background-color: var(--color-brand-tint);
+		color: var(--color-ink);
+	}
+}
+
+@layer components {
+	.btn-primary {
+		@apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand;
+	}
+
+	.btn-secondary {
+		@apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-ink-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink;
+	}
+
+	.btn-outline {
+		@apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-surface px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-tertiary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand;
+	}
+
+	.eyebrow {
+		@apply text-xs font-semibold uppercase tracking-[0.18em] text-brand;
+	}
+
+	.card {
+		@apply rounded-2xl border border-line bg-surface shadow-card;
+	}
+}

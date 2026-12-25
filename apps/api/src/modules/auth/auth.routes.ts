@@ -1,36 +1,11 @@
-import type { Static } from '@sinclair/typebox';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { StatusCode } from '#/constants/statusCode.ts';
-import { loginBodySchema, loginResponseSchema } from './auth.schemas.ts';
-
-type LoginBody = Static<typeof loginBodySchema>;
-
-// Keep credentials out of logs while still recording the validated fields.
-function getLoggableLoginInput(body: LoginBody): Record<string, unknown> {
-	const { password, ...input } = body;
-	return {
-		...input,
-		passwordProvided: password.length > 0,
-	};
-}
+import type { FastifyInstance } from 'fastify';
+import { loginController, logoutController, refreshController } from './auth.controllers.ts';
+import { loginOptions, logoutOptions, refreshOptions } from './auth.options.ts';
 
 export default function authRoutes(app: FastifyInstance) {
-	app.post(
-		'/login',
-		{
-			schema: {
-				body: loginBodySchema,
-				response: {
-					[StatusCode.OK]: loginResponseSchema,
-				},
-			},
-		},
-		async (request: FastifyRequest<{ Body: LoginBody }>) => {
-			request.log.info(
-				{ loginInput: getLoggableLoginInput(request.body) },
-				'Login input received',
-			);
-			return { received: true };
-		},
-	);
+	app.post('/login', { schema: loginOptions }, loginController);
+
+	app.post('/refresh', { schema: refreshOptions }, refreshController);
+
+	app.post('/logout', { schema: logoutOptions }, logoutController);
 }
