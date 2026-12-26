@@ -85,11 +85,11 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
 			<div className="space-y-2">
 				<h1
 					id={`${formId}-title`}
-					className="text-2xl font-semibold tracking-tight text-slate-50"
+					className="text-2xl font-semibold tracking-tight text-[var(--text)]"
 				>
 					Sign in to your account
 				</h1>
-				<p className="text-sm leading-6 text-slate-400">
+				<p className="text-sm leading-6 text-[var(--text-subtle)]">
 					Enter your credentials to access the VCM workspace.
 				</p>
 			</div>
@@ -97,7 +97,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
 			{submitError !== undefined && (
 				<div
 					role="alert"
-					className="rounded-xl border border-red-400/20 bg-red-500/10 px-4 py-3 text-sm leading-5 text-red-200"
+					className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm leading-5 text-[var(--danger-text)]"
 				>
 					{submitError}
 				</div>
@@ -106,7 +106,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
 			<div className="space-y-1.5">
 				<label
 					htmlFor={`${formId}-identifier`}
-					className="block text-sm font-medium text-slate-300"
+					className="block text-sm font-medium text-[var(--text-muted)]"
 				>
 					Email, employee code, or phone
 				</label>
@@ -128,10 +128,10 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
 					aria-describedby={
 						fieldErrors.identifier !== undefined ? identifierErrorId : undefined
 					}
-					className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 shadow-sm outline-none transition focus:border-sky-400/60 focus:ring-4 focus:ring-sky-500/10 disabled:cursor-not-allowed disabled:opacity-60"
+					className="w-full rounded-xl border border-[var(--border)] bg-[var(--input)] px-4 py-3 text-sm text-[var(--text)] placeholder:text-[var(--text)]0 shadow-sm outline-none transition focus:border-sky-500/50 dark:focus:border-sky-400/60 focus:ring-4 focus:ring-sky-500/10 disabled:cursor-not-allowed disabled:opacity-60"
 				/>
 				{fieldErrors.identifier !== undefined && (
-					<p id={identifierErrorId} className="text-sm text-red-300">
+					<p id={identifierErrorId} className="text-sm text-[var(--danger-text)]">
 						{fieldErrors.identifier}
 					</p>
 				)}
@@ -140,7 +140,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
 			<div className="space-y-1.5">
 				<label
 					htmlFor={`${formId}-password`}
-					className="block text-sm font-medium text-slate-300"
+					className="block text-sm font-medium text-[var(--text-muted)]"
 				>
 					Password
 				</label>
@@ -162,20 +162,20 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
 						aria-describedby={
 							fieldErrors.password !== undefined ? passwordErrorId : undefined
 						}
-						className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-4 py-3 pr-16 text-sm text-slate-100 placeholder:text-slate-500 shadow-sm outline-none transition focus:border-sky-400/60 focus:ring-4 focus:ring-sky-500/10 disabled:cursor-not-allowed disabled:opacity-60"
+						className="w-full rounded-xl border border-[var(--border)] bg-[var(--input)] px-4 py-3 pr-16 text-sm text-[var(--text)] placeholder:text-[var(--text)]0 shadow-sm outline-none transition focus:border-sky-500/50 dark:focus:border-sky-400/60 focus:ring-4 focus:ring-sky-500/10 disabled:cursor-not-allowed disabled:opacity-60"
 					/>
 					<button
 						type="button"
 						onClick={() => setShowPassword((visible) => !visible)}
 						disabled={login.isPending}
 						aria-label={showPassword ? 'Hide password' : 'Show password'}
-						className="absolute inset-y-1.5 right-1.5 rounded-lg px-3 text-xs font-semibold text-slate-300 transition hover:bg-white/5 hover:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500/30 disabled:cursor-not-allowed disabled:opacity-60"
+						className="absolute inset-y-1.5 right-1.5 rounded-lg px-3 text-xs font-semibold text-[var(--text-muted)] transition hover:bg-[var(--bg-soft)] hover:text-[var(--text)] focus:outline-none focus:ring-2 focus:ring-sky-500/30 disabled:cursor-not-allowed disabled:opacity-60"
 					>
 						{showPassword ? 'Hide' : 'Show'}
 					</button>
 				</div>
 				{fieldErrors.password !== undefined && (
-					<p id={passwordErrorId} className="text-sm text-red-300">
+					<p id={passwordErrorId} className="text-sm text-[var(--danger-text)]">
 						{fieldErrors.password}
 					</p>
 				)}
@@ -185,18 +185,18 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
 				type="submit"
 				disabled={login.isPending}
 				aria-busy={login.isPending}
-				className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-400 px-4 py-3 text-sm font-semibold text-slate-950 shadow-lg shadow-sky-500/20 transition hover:bg-sky-300 focus:outline-none focus:ring-4 focus:ring-sky-500/20 disabled:cursor-not-allowed disabled:opacity-60"
+				className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-[var(--accent-text)] shadow-lg shadow-sky-500/15 transition hover:bg-[var(--accent-hover)] focus:outline-none focus:ring-4 focus:ring-sky-500/20 disabled:cursor-not-allowed disabled:opacity-60"
 			>
 				{login.isPending && (
 					<span
 						aria-hidden="true"
-						className="h-4 w-4 animate-spin rounded-full border-2 border-slate-950/20 border-t-slate-950"
+						className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--accent-text)]/20 border-t-[var(--accent-text)]"
 					/>
 				)}
 				{login.isPending ? 'Signing in…' : 'Sign in'}
 			</button>
 
-			<p className="border-t border-white/10 pt-5 text-center text-xs leading-5 text-slate-500">
+			<p className="border-t border-[var(--border)] pt-5 text-center text-xs leading-5 text-[var(--text)]0">
 				Access is limited to authorized VCM employees.
 			</p>
 		</form>
