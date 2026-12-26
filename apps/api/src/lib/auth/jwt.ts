@@ -1,3 +1,4 @@
+import { env } from '#/config/env/env.ts';
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 
 export interface AccessTokenClaims {
@@ -121,7 +122,7 @@ export function signAccessToken(
 
 export function verifyAccessToken(
 	token: string,
-	secret: string,
+	secret: string = env.JWT_ACCESS_SECRET,
 	options?: VerifyAccessTokenOptions,
 ): AccessTokenPayload {
 	const parts = token.split('.');

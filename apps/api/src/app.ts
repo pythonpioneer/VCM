@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import fastifyCookie from '@fastify/cookie';
 import fastifyCors from '@fastify/cors';
 import fastifyHelmet from '@fastify/helmet';
 import fastifySwagger from '@fastify/swagger';
@@ -14,7 +15,6 @@ import databasePlugin from '#/lib/db/database.plugin.ts';
 import { createDatabaseService, type DatabaseService } from '#/lib/db/database.ts';
 import registerErrorHandler from '#/lib/errors/error-handler.ts';
 import loggerInstance from '#/lib/logger/logger.ts';
-import { decorateAuthRequest } from '#/modules/auth/auth.guard.ts';
 import authModule from '#/modules/auth/index.ts';
 import employeeModule from '#/modules/employee/index.ts';
 import healthModule from '#/modules/health/index.ts';
@@ -35,6 +35,9 @@ export default async function buildApp(options?: IOptions) {
 	await app.register(fastifyHelmet, {
 		global: false,
 	});
+
+	// Parse cookies globally so auth routes and guards can read request.cookies.
+	await app.register(fastifyCookie);
 
 	// enable swagger for documentations
 	await app.register(fastifySwagger, {
@@ -86,10 +89,6 @@ export default async function buildApp(options?: IOptions) {
 	}
 
 	registerErrorHandler(app);
-
-	// Auth is attached to every request so route-level guards can populate
-	// request.auth from a verified access token without redecorating.
-	decorateAuthRequest(app);
 
 	await app.register(
 		databasePlugin,

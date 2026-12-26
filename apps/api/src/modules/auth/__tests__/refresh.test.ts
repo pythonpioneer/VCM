@@ -42,7 +42,7 @@ describe('refresh route', () => {
 				method: 'POST',
 				url: REFRESH_URL,
 				headers: {
-					cookie: `vcm_refresh_token=${OLD_REFRESH_TOKEN}`,
+					cookie: `theme=dark; vcm_refresh_token=${OLD_REFRESH_TOKEN}`,
 				},
 			});
 

@@ -11,49 +11,13 @@ function isSecureCookie(): boolean {
 	return env.NODE_ENV === 'production' || env.NODE_ENV === 'stage';
 }
 
-function serializeCookie(
-	name: string,
-	value: string,
-	maxAgeSeconds: number,
-	expires?: string,
-): string {
-	const parts = [
-		`${name}=${encodeURIComponent(value)}`,
-		'Path=/',
-		'HttpOnly',
-		'SameSite=Lax',
-		`Max-Age=${maxAgeSeconds}`,
-	];
-	if (expires !== undefined) {
-		parts.push(`Expires=${expires}`);
-	}
-	if (isSecureCookie()) {
-		parts.push('Secure');
-	}
-	return parts.join('; ');
-}
-
-function parseCookies(header: string | undefined): Map<string, string> {
-	const cookies = new Map<string, string>();
-	if (header === undefined) {
-		return cookies;
-	}
-
-	for (const pair of header.split(';')) {
-		const separatorIndex = pair.indexOf('=');
-		if (separatorIndex <= 0) {
-			continue;
-		}
-		const name = pair.slice(0, separatorIndex).trim();
-		const rawValue = pair.slice(separatorIndex + 1).trim();
-		try {
-			cookies.set(name, decodeURIComponent(rawValue));
-		} catch {
-			cookies.set(name, rawValue);
-		}
-	}
-
-	return cookies;
+function baseCookieOptions() {
+	return {
+		path: '/',
+		httpOnly: true,
+		sameSite: 'lax' as const,
+		secure: isSecureCookie(),
+	};
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -61,18 +25,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function setAuthCookies(reply: FastifyReply, tokens: AuthTokens): void {
-	reply.header('Set-Cookie', [
-		serializeCookie(ACCESS_TOKEN_COOKIE, tokens.accessToken, tokens.expiresIn),
-		serializeCookie(REFRESH_TOKEN_COOKIE, tokens.refreshToken, env.REFRESH_TOKEN_TTL_SECONDS),
-	]);
+	reply.setCookie(ACCESS_TOKEN_COOKIE, tokens.accessToken, {
+		...baseCookieOptions(),
+		maxAge: tokens.expiresIn,
+	});
+	reply.setCookie(REFRESH_TOKEN_COOKIE, tokens.refreshToken, {
+		...baseCookieOptions(),
+		maxAge: env.REFRESH_TOKEN_TTL_SECONDS,
+	});
 }
 
 export function clearAuthCookies(reply: FastifyReply): void {
-	const expiredAt = 'Thu, 01 Jan 1970 00:00:00 GMT';
-	reply.header('Set-Cookie', [
-		serializeCookie(ACCESS_TOKEN_COOKIE, '', 0, expiredAt),
-		serializeCookie(REFRESH_TOKEN_COOKIE, '', 0, expiredAt),
-	]);
+	const options = { ...baseCookieOptions(), maxAge: 0 };
+	reply.clearCookie(ACCESS_TOKEN_COOKIE, options);
+	reply.clearCookie(REFRESH_TOKEN_COOKIE, options);
 }
 
 export function getRefreshTokenFromRequest(request: FastifyRequest): string | undefined {
@@ -84,8 +50,7 @@ export function getRefreshTokenFromRequest(request: FastifyRequest): string | un
 		}
 	}
 
-	const cookies = parseCookies(request.headers.cookie);
-	const token = cookies.get(REFRESH_TOKEN_COOKIE);
+	const token = request.cookies[REFRESH_TOKEN_COOKIE];
 	return token === undefined || token.trim().length === 0 ? undefined : token.trim();
 }
 
@@ -100,7 +65,6 @@ export function getAccessTokenFromRequest(request: FastifyRequest): string | und
 		return match?.[1];
 	}
 
-	const cookies = parseCookies(request.headers.cookie);
-	const token = cookies.get(ACCESS_TOKEN_COOKIE);
+	const token = request.cookies[ACCESS_TOKEN_COOKIE];
 	return token === undefined || token.trim().length === 0 ? undefined : token.trim();
 }

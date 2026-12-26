@@ -131,7 +131,6 @@
 				"noUselessAwait": "warn",
 				"noUselessTypeAssertion": "warn",
 				"noUnsafeTypeAssertion": "warn",
-				"noNull": "warn",
 				"noUninvokedArrayCallback": "warn"
 			},
 			"security": {

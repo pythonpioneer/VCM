@@ -25,3 +25,11 @@ export const rolePermissions = {
 
 	[EmployeeRole.VIEWER]: [Permission.EMPLOYEE_READ_SELF],
 } satisfies Record<EmployeeRole, readonly Permission[]>;
+
+export function hasPermission(role: EmployeeRole, permission: Permission): boolean {
+	return (rolePermissions[role] as readonly Permission[]).includes(permission);
+}
+
+export function getPermissions(role: EmployeeRole): readonly Permission[] {
+	return rolePermissions[role];
+}

@@ -96,9 +96,12 @@ describe('login route', () => {
 
 			const cookies = getSetCookies(response.headers);
 			expect(cookies).toHaveLength(2);
-			expect(cookies.some((cookie) => cookie.startsWith('vcm_access_token='))).toBe(true);
-			expect(cookies.some((cookie) => cookie.startsWith('vcm_refresh_token='))).toBe(true);
+			const accessCookie = cookies.find((cookie) => cookie.startsWith('vcm_access_token='));
+			const refreshCookie = cookies.find((cookie) => cookie.startsWith('vcm_refresh_token='));
+			expect(accessCookie).toContain(`Max-Age=${env.ACCESS_TOKEN_TTL_SECONDS}`);
+			expect(refreshCookie).toContain(`Max-Age=${env.REFRESH_TOKEN_TTL_SECONDS}`);
 			for (const cookie of cookies) {
+				expect(cookie).toContain('Path=/');
 				expect(cookie).toContain('HttpOnly');
 				expect(cookie).toContain('SameSite=Lax');
 			}
