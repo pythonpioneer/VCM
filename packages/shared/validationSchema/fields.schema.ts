@@ -44,6 +44,21 @@ export const fields = {
 
 	location: Type.String(),
 
+	locationCode: Type.String({
+		minLength: 1,
+		maxLength: 100,
+	}),
+
+	locationName: Type.String({
+		minLength: 1,
+		maxLength: 200,
+	}),
+
+	search: Type.String({
+		minLength: 1,
+		maxLength: 254,
+	}),
+
 	locationId: uuid,
 
 	nullableLocationId: Type.Union([uuid, Type.Null()]),

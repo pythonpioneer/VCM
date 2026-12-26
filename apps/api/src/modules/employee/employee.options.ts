@@ -3,6 +3,7 @@ import { StatusCode } from '#/constants/statusCode.ts';
 import {
 	employeeCreateBodySchema,
 	employeeListItemSchema,
+	employeeListQuerySchema,
 	employeeListResponseSchema,
 } from './employee.schemas.ts';
 
@@ -10,12 +11,18 @@ export const employeeListOptions: FastifySchema = {
 	tags: ['Employees'],
 	summary: 'List employees',
 	description:
-		'Returns all employee records without critical information. Password hashes and ' +
-		'employee QR codes are excluded. Results are ordered by employee code.',
+		'Returns employee records without critical information and the total number of ' +
+		'matching employees. Password hashes and employee QR codes are excluded. Supports ' +
+		'case-insensitive name/email search and location code/name filters, combined with ' +
+		'AND. Results are ordered by employee code.',
+	querystring: employeeListQuerySchema,
 	response: {
 		[StatusCode.OK]: {
 			description: 'Employee records without critical credential or QR fields.',
 			...employeeListResponseSchema,
+		},
+		[StatusCode.BAD_REQUEST]: {
+			description: 'Invalid query parameters.',
 		},
 	},
 };

@@ -17,7 +17,16 @@ export const employeeListItemSchema = Type.Object({
 	updatedAt: fields.timestamp,
 });
 
-export const employeeListResponseSchema = Type.Array(employeeListItemSchema);
+export const employeeListResponseSchema = Type.Object({
+	employees: Type.Array(employeeListItemSchema),
+	total: Type.Integer({ minimum: 0 }),
+});
+
+export const employeeListQuerySchema = Type.Object({
+	search: Type.Optional(fields.search),
+	locationCode: Type.Optional(fields.locationCode),
+	locationName: Type.Optional(fields.locationName),
+});
 
 export const employeeCreateBodySchema = Type.Object({
 	employeeCode: fields.employeeCode,

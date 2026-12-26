@@ -2,11 +2,12 @@ import type { Static } from '@sinclair/typebox';
 import type { EmployeeRole } from '@vcm/database/client';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { StatusCode } from '#/constants/statusCode.ts';
-import { type EmployeeRecord, findAllEmployees } from './employee.repo.ts';
-import type { employeeCreateBodySchema } from './employee.schemas.ts';
-import { createEmployee } from './employee.service.ts';
+import type { EmployeeRecord } from './employee.repo.ts';
+import type { employeeCreateBodySchema, employeeListQuerySchema } from './employee.schemas.ts';
+import { createEmployee, listEmployees } from './employee.service.ts';
 
 export type CreateEmployeeBody = Static<typeof employeeCreateBodySchema>;
+export type ListEmployeesQuery = Static<typeof employeeListQuerySchema>;
 
 export interface EmployeeListItem {
 	id: string;
@@ -19,6 +20,11 @@ export interface EmployeeListItem {
 	isActive: boolean;
 	createdAt: string;
 	updatedAt: string;
+}
+
+export interface EmployeeListResponse {
+	employees: EmployeeListItem[];
+	total: number;
 }
 
 // Explicitly map the public response so future sensitive Employee columns
@@ -39,10 +45,13 @@ function toEmployeeListItem(employee: EmployeeRecord): EmployeeListItem {
 }
 
 export async function listEmployeesController(
-	request: FastifyRequest,
-): Promise<EmployeeListItem[]> {
-	const employees = await findAllEmployees(request.server.database);
-	return employees.map(toEmployeeListItem);
+	request: FastifyRequest<{ Querystring: ListEmployeesQuery }>,
+): Promise<EmployeeListResponse> {
+	const result = await listEmployees(request.server.database, request.query);
+	return {
+		employees: result.employees.map(toEmployeeListItem),
+		total: result.total,
+	};
 }
 
 export async function createEmployeeController(

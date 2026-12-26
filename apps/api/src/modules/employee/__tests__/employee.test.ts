@@ -5,6 +5,7 @@ import { signAccessToken } from '#/lib/auth/jwt.ts';
 import { verifyPassword } from '#/lib/auth/password.ts';
 import {
 	createFakeDatabaseService,
+	type EmployeeCount,
 	type EmployeeCreate,
 	type EmployeeFindMany,
 	type LocationFindUnique,
@@ -66,29 +67,29 @@ function bearerHeaders(token: string): { authorization: string } {
 }
 
 describe('employee routes', () => {
-	it('returns employees for any authenticated role without critical information', async () => {
+	it('returns employees for roles with read-any permission without critical information', async () => {
 		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
-		const database = createFakeDatabaseService({ employeeFindMany });
+		const employeeCount = vi.fn<EmployeeCount>(async () => 1);
+		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
 		const app = await buildApp({ database });
 
 		try {
 			const response = await app.inject({
 				method: 'GET',
 				url: '/employees',
-				headers: bearerHeaders(
-					createAccessToken({ role: EmployeeRole.WAREHOUSE_EMPLOYEE }),
-				),
+				headers: bearerHeaders(createAccessToken({ role: EmployeeRole.ADMIN })),
 			});
 
 			expect(response.statusCode).toBe(200);
 			expect(String(response.headers['content-type'])).toMatch(JSON_CONTENT_TYPE);
-			expect(response.json()).toEqual([publicEmployee]);
+			expect(response.json()).toEqual({ employees: [publicEmployee], total: 1 });
 			expect(response.body).not.toContain('passwordHash');
 			expect(response.body).not.toContain('qrCode');
 			expect(response.body).not.toContain(employeeRow.passwordHash);
 			expect(response.body).not.toContain(employeeRow.qrCode);
 
 			expect(employeeFindMany).toHaveBeenCalledTimes(1);
+			expect(employeeCount).toHaveBeenCalledWith({ where: {} });
 			expect(employeeFindMany.mock.calls[0]?.[0].orderBy).toEqual({
 				employeeCode: 'asc',
 			});
@@ -111,7 +112,8 @@ describe('employee routes', () => {
 
 	it('accepts the access token from the HttpOnly cookie', async () => {
 		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => []);
-		const database = createFakeDatabaseService({ employeeFindMany });
+		const employeeCount = vi.fn<EmployeeCount>(async () => 0);
+		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
 		const app = await buildApp({ database });
 
 		try {
@@ -119,12 +121,14 @@ describe('employee routes', () => {
 				method: 'GET',
 				url: '/employees',
 				headers: {
-					cookie: `vcm_access_token=${encodeURIComponent(createAccessToken())}`,
+					cookie: `vcm_access_token=${encodeURIComponent(
+						createAccessToken({ role: EmployeeRole.ADMIN }),
+					)}`,
 				},
 			});
 
 			expect(response.statusCode).toBe(200);
-			expect(response.json()).toEqual([]);
+			expect(response.json()).toEqual({ employees: [], total: 0 });
 		} finally {
 			await app.close();
 		}
@@ -132,18 +136,130 @@ describe('employee routes', () => {
 
 	it('returns an empty list when there are no employees', async () => {
 		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => []);
-		const database = createFakeDatabaseService({ employeeFindMany });
+		const employeeCount = vi.fn<EmployeeCount>(async () => 0);
+		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
 		const app = await buildApp({ database });
 
 		try {
 			const response = await app.inject({
 				method: 'GET',
 				url: '/employees',
-				headers: bearerHeaders(createAccessToken()),
+				headers: bearerHeaders(createAccessToken({ role: EmployeeRole.ADMIN })),
 			});
 
 			expect(response.statusCode).toBe(200);
-			expect(response.json()).toEqual([]);
+			expect(response.json()).toEqual({ employees: [], total: 0 });
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('searches employees by name or email', async () => {
+		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
+		const employeeCount = vi.fn<EmployeeCount>(async () => 1);
+		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
+		const app = await buildApp({ database });
+
+		try {
+			const response = await app.inject({
+				method: 'GET',
+				url: '/employees?search=rajesh',
+				headers: bearerHeaders(createAccessToken({ role: EmployeeRole.ADMIN })),
+			});
+
+			expect(response.statusCode).toBe(200);
+			expect(response.json()).toEqual({ employees: [publicEmployee], total: 1 });
+			const expectedWhere = {
+				OR: [
+					{ name: { contains: 'rajesh', mode: 'insensitive' } },
+					{ email: { contains: 'rajesh', mode: 'insensitive' } },
+				],
+			};
+			expect(employeeFindMany.mock.calls[0]?.[0].where).toEqual(expectedWhere);
+			expect(employeeCount).toHaveBeenCalledWith({ where: expectedWhere });
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('filters employees by location code and name', async () => {
+		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
+		const employeeCount = vi.fn<EmployeeCount>(async () => 1);
+		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
+		const app = await buildApp({ database });
+
+		try {
+			const response = await app.inject({
+				method: 'GET',
+				url: '/employees?locationCode=wh-ggn&locationName=gurgaon',
+				headers: bearerHeaders(createAccessToken({ role: EmployeeRole.ADMIN })),
+			});
+
+			expect(response.statusCode).toBe(200);
+			expect(response.json()).toEqual({ employees: [publicEmployee], total: 1 });
+			const expectedWhere = {
+				location: {
+					is: {
+						code: { equals: 'wh-ggn', mode: 'insensitive' },
+						name: { contains: 'gurgaon', mode: 'insensitive' },
+					},
+				},
+			};
+			expect(employeeFindMany.mock.calls[0]?.[0].where).toEqual(expectedWhere);
+			expect(employeeCount).toHaveBeenCalledWith({ where: expectedWhere });
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('combines search with location filters and trims query values', async () => {
+		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
+		const employeeCount = vi.fn<EmployeeCount>(async () => 3);
+		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
+		const app = await buildApp({ database });
+
+		try {
+			const response = await app.inject({
+				method: 'GET',
+				url: '/employees',
+				query: { search: ' Rajesh ', locationCode: ' WH-GGN ' },
+				headers: bearerHeaders(createAccessToken({ role: EmployeeRole.ADMIN })),
+			});
+
+			expect(response.statusCode).toBe(200);
+			expect(response.json()).toEqual({ employees: [publicEmployee], total: 3 });
+			expect(employeeFindMany.mock.calls[0]?.[0].where).toEqual({
+				OR: [
+					{ name: { contains: 'Rajesh', mode: 'insensitive' } },
+					{ email: { contains: 'Rajesh', mode: 'insensitive' } },
+				],
+				location: {
+					is: {
+						code: { equals: 'WH-GGN', mode: 'insensitive' },
+					},
+				},
+			});
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('returns 400 for an invalid list query', async () => {
+		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
+		const employeeCount = vi.fn<EmployeeCount>(async () => 1);
+		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
+		const app = await buildApp({ database });
+
+		try {
+			const response = await app.inject({
+				method: 'GET',
+				url: `/employees?search=${'a'.repeat(255)}`,
+				headers: bearerHeaders(createAccessToken({ role: EmployeeRole.ADMIN })),
+			});
+
+			expect(response.statusCode).toBe(400);
+			expect(employeeFindMany).not.toHaveBeenCalled();
+			expect(employeeCount).not.toHaveBeenCalled();
 		} finally {
 			await app.close();
 		}

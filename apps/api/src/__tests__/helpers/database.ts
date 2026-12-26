@@ -3,11 +3,18 @@ import { ServiceStatus } from '#/constants/healthStatus.ts';
 import type { DatabaseService } from '#/lib/db/database.ts';
 
 export interface EmployeeFindManyQuery {
+	where?: Record<string, unknown>;
 	select?: Record<string, boolean>;
 	orderBy?: { employeeCode?: 'asc' | 'desc' };
 }
 
 export type EmployeeFindMany = (query: EmployeeFindManyQuery) => Promise<unknown[]>;
+
+export interface EmployeeCountQuery {
+	where?: Record<string, unknown>;
+}
+
+export type EmployeeCount = (query: EmployeeCountQuery) => Promise<number>;
 
 export interface EmployeeFindFirstQuery {
 	where?: { OR?: Array<Record<string, unknown>> };
@@ -62,6 +69,7 @@ export interface FakeDatabaseOptions {
 	status?: ServiceStatus;
 	onCheckHealth?: () => Promise<void> | void;
 	employeeFindMany?: EmployeeFindMany;
+	employeeCount?: EmployeeCount;
 	employeeFindFirst?: EmployeeFindFirst;
 	employeeCreate?: EmployeeCreate;
 	locationFindUnique?: LocationFindUnique;
@@ -78,6 +86,7 @@ export function createFakeDatabaseService(
 	const status = options?.status ?? ServiceStatus.UP;
 	const employee = {
 		...(options?.employeeFindMany === undefined ? {} : { findMany: options.employeeFindMany }),
+		...(options?.employeeCount === undefined ? {} : { count: options.employeeCount }),
 		...(options?.employeeFindFirst === undefined
 			? {}
 			: { findFirst: options.employeeFindFirst }),

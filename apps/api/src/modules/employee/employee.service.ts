@@ -3,7 +3,39 @@ import { StatusCode } from '#/constants/statusCode.ts';
 import { hashPassword } from '#/lib/auth/password.ts';
 import type { DatabaseService } from '#/lib/db/database.ts';
 import { HttpError } from '#/lib/errors/http-error.ts';
-import { createEmployeeRecord, type EmployeeRecord, findLocationById } from './employee.repo.ts';
+import {
+	createEmployeeRecord,
+	type EmployeeListResult,
+	type EmployeeRecord,
+	findAllEmployees,
+	findLocationById,
+} from './employee.repo.ts';
+
+export interface ListEmployeesInput {
+	search?: string;
+	locationCode?: string;
+	locationName?: string;
+}
+
+function normalizeFilter(value: string | undefined): string | undefined {
+	if (value === undefined) {
+		return undefined;
+	}
+
+	const trimmed = value.trim();
+	return trimmed.length === 0 ? undefined : trimmed;
+}
+
+export async function listEmployees(
+	database: DatabaseService,
+	input: ListEmployeesInput,
+): Promise<EmployeeListResult> {
+	return findAllEmployees(database, {
+		search: normalizeFilter(input.search),
+		locationCode: normalizeFilter(input.locationCode),
+		locationName: normalizeFilter(input.locationName),
+	});
+}
 
 export interface CreateEmployeeInput {
 	employeeCode: string;

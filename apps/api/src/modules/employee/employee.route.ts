@@ -3,12 +3,13 @@ import { Permission } from '#/config/rbac/permissions.ts';
 import {
 	type CreateEmployeeBody,
 	createEmployeeController,
+	type ListEmployeesQuery,
 	listEmployeesController,
 } from './employee.controllers.ts';
 import { employeeCreateOptions, employeeListOptions } from './employee.options.ts';
 
 export default function employeeRoutes(app: FastifyInstance) {
-	app.get(
+	app.get<{ Querystring: ListEmployeesQuery }>(
 		'/employees',
 		{
 			schema: employeeListOptions,

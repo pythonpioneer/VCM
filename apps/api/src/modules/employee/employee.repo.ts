@@ -29,6 +29,17 @@ export interface LocationStatusRecord {
 	isActive: boolean;
 }
 
+export interface EmployeeListFilters {
+	search?: string;
+	locationCode?: string;
+	locationName?: string;
+}
+
+export interface EmployeeListResult {
+	employees: EmployeeRecord[];
+	total: number;
+}
+
 const employeePublicSelect = {
 	id: true,
 	employeeCode: true,
@@ -46,11 +57,42 @@ const employeePublicSelect = {
  * Fetches employees for the public list query.
  * Selects only non-critical columns so password hashes and QR codes never leave Postgres.
  */
-export async function findAllEmployees(database: DatabaseService): Promise<EmployeeRecord[]> {
-	return database.client.employee.findMany({
-		select: employeePublicSelect,
-		orderBy: { employeeCode: 'asc' },
-	});
+export async function findAllEmployees(
+	database: DatabaseService,
+	filters?: EmployeeListFilters,
+): Promise<EmployeeListResult> {
+	const { search, locationCode, locationName } = filters ?? {};
+	const locationFilter = {
+		...(locationCode === undefined
+			? {}
+			: { code: { equals: locationCode, mode: 'insensitive' as const } }),
+		...(locationName === undefined
+			? {}
+			: { name: { contains: locationName, mode: 'insensitive' as const } }),
+	};
+	const hasLocationFilter = locationCode !== undefined || locationName !== undefined;
+	const where = {
+		...(search === undefined
+			? {}
+			: {
+					OR: [
+						{ name: { contains: search, mode: 'insensitive' as const } },
+						{ email: { contains: search, mode: 'insensitive' as const } },
+					],
+				}),
+		...(hasLocationFilter ? { location: { is: locationFilter } } : {}),
+	};
+
+	const [employees, total] = await Promise.all([
+		database.client.employee.findMany({
+			where,
+			select: employeePublicSelect,
+			orderBy: { employeeCode: 'asc' },
+		}),
+		database.client.employee.count({ where }),
+	]);
+
+	return { employees, total };
 }
 
 export async function findLocationById(
