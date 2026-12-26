@@ -1,2 +1,2 @@
-export * from './permissions.js';
-export * from './role-permissions.js';
+export * from './permissions.ts';
+export * from './role-permissions.ts';

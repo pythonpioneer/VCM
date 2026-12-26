@@ -1,33 +1,124 @@
 import { EmployeeRole } from '@vcm/database/client';
-import { Permission } from './permissions.js';
+import { Permission } from './permissions.ts';
 
-export const rolePermissions = {
+export const rolePermissions: Record<EmployeeRole, readonly Permission[]> = {
 	[EmployeeRole.ADMIN]: [
+		// Employee
 		Permission.EMPLOYEE_READ_SELF,
 		Permission.EMPLOYEE_READ_ANY,
 		Permission.EMPLOYEE_CREATE,
 		Permission.EMPLOYEE_UPDATE_ANY,
 		Permission.EMPLOYEE_DEACTIVATE,
+
+		// Vehicle
+		Permission.VEHICLE_CREATE,
+		Permission.VEHICLE_READ_ANY,
+		Permission.VEHICLE_READ_LOCATION,
+		Permission.VEHICLE_UPDATE,
+		Permission.VEHICLE_READ_HISTORY,
+
+		// Custody
+		Permission.CUSTODY_TRANSFER,
+		Permission.CUSTODY_ACCEPT,
+		Permission.CUSTODY_READ_ANY,
+		Permission.CUSTODY_READ_LOCATION,
+
+		// Location
+		Permission.LOCATION_READ_ANY,
+		Permission.LOCATION_CREATE,
+		Permission.LOCATION_UPDATE,
 	],
 
 	[EmployeeRole.OPERATIONS_MANAGER]: [
+		// Employee
 		Permission.EMPLOYEE_READ_SELF,
 		Permission.EMPLOYEE_READ_ANY,
+
+		// Vehicle
+		Permission.VEHICLE_CREATE,
+		Permission.VEHICLE_READ_ANY,
+		Permission.VEHICLE_READ_LOCATION,
+		Permission.VEHICLE_UPDATE,
+		Permission.VEHICLE_READ_HISTORY,
+
+		// Custody
+		Permission.CUSTODY_TRANSFER,
+		Permission.CUSTODY_ACCEPT,
+		Permission.CUSTODY_READ_ANY,
+		Permission.CUSTODY_READ_LOCATION,
+
+		// Location
+		Permission.LOCATION_READ_ANY,
+		Permission.LOCATION_CREATE,
+		Permission.LOCATION_UPDATE,
 	],
 
-	[EmployeeRole.WAREHOUSE_EMPLOYEE]: [Permission.EMPLOYEE_READ_SELF],
+	[EmployeeRole.WAREHOUSE_EMPLOYEE]: [
+		Permission.EMPLOYEE_READ_SELF,
 
-	[EmployeeRole.RUNNER]: [Permission.EMPLOYEE_READ_SELF],
+		Permission.VEHICLE_READ_LOCATION,
+		Permission.VEHICLE_READ_HISTORY,
 
-	[EmployeeRole.WORKSHOP_EMPLOYEE]: [Permission.EMPLOYEE_READ_SELF],
+		Permission.CUSTODY_TRANSFER,
+		Permission.CUSTODY_ACCEPT,
+		Permission.CUSTODY_READ_LOCATION,
 
-	[EmployeeRole.SHOWROOM_EMPLOYEE]: [Permission.EMPLOYEE_READ_SELF],
+		Permission.LOCATION_READ_ANY,
+	],
 
-	[EmployeeRole.VIEWER]: [Permission.EMPLOYEE_READ_SELF],
-} satisfies Record<EmployeeRole, readonly Permission[]>;
+	[EmployeeRole.RUNNER]: [
+		Permission.EMPLOYEE_READ_SELF,
+
+		Permission.VEHICLE_READ_LOCATION,
+		Permission.VEHICLE_READ_HISTORY,
+
+		Permission.CUSTODY_TRANSFER,
+		Permission.CUSTODY_ACCEPT,
+		Permission.CUSTODY_READ_LOCATION,
+
+		Permission.LOCATION_READ_ANY,
+	],
+
+	[EmployeeRole.WORKSHOP_EMPLOYEE]: [
+		Permission.EMPLOYEE_READ_SELF,
+
+		Permission.VEHICLE_READ_LOCATION,
+		Permission.VEHICLE_READ_HISTORY,
+
+		Permission.CUSTODY_TRANSFER,
+		Permission.CUSTODY_ACCEPT,
+		Permission.CUSTODY_READ_LOCATION,
+
+		Permission.LOCATION_READ_ANY,
+	],
+
+	[EmployeeRole.SHOWROOM_EMPLOYEE]: [
+		Permission.EMPLOYEE_READ_SELF,
+
+		Permission.VEHICLE_READ_LOCATION,
+		Permission.VEHICLE_READ_HISTORY,
+
+		Permission.CUSTODY_TRANSFER,
+		Permission.CUSTODY_ACCEPT,
+		Permission.CUSTODY_READ_LOCATION,
+
+		Permission.LOCATION_READ_ANY,
+	],
+
+	[EmployeeRole.VIEWER]: [
+		Permission.EMPLOYEE_READ_SELF,
+
+		Permission.VEHICLE_READ_LOCATION,
+		Permission.VEHICLE_READ_HISTORY,
+
+		Permission.CUSTODY_READ_LOCATION,
+
+		Permission.LOCATION_READ_ANY,
+	],
+};
 
 export function hasPermission(role: EmployeeRole, permission: Permission): boolean {
-	return (rolePermissions[role] as readonly Permission[]).includes(permission);
+	return rolePermissions[role].includes(permission);
 }
 
 export function getPermissions(role: EmployeeRole): readonly Permission[] {

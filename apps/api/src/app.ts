@@ -19,6 +19,7 @@ import authModule from '#/modules/auth/index.ts';
 import employeeModule from '#/modules/employee/index.ts';
 import healthModule from '#/modules/health/index.ts';
 import { authenticatePlugin } from './plugins/auth/authenticate.plugin.ts';
+import { authorizePlugin } from './plugins/rbac/authorize.plugin.ts';
 
 export default async function buildApp(options?: IOptions) {
 	const app = Fastify({
@@ -98,13 +99,12 @@ export default async function buildApp(options?: IOptions) {
 			: { createDatabase: () => createDatabaseService(env.DATABASE_URL) },
 	);
 	await app.register(authenticatePlugin);
+	await app.register(authorizePlugin);
 
 	// Health probes are infrastructure endpoints, so they live at the root
 	// rather than under a versioned API prefix.
 	await app.register(healthModule);
-
 	await app.register(authModule, { prefix: '/auth' });
-
 	await app.register(employeeModule);
 
 	return app;

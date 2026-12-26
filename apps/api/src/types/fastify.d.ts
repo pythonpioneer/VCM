@@ -1,6 +1,7 @@
+import type { Permission } from "#/config/rbac/permissions.ts";
 import type { EmployeeRole } from "@vcm/database/client";
 import "fastify";
-import type { FastifyRequest, FastifyReply } from "fastify";
+import type { FastifyRequest, FastifyReply, preHandlerHookHandler } from "fastify";
 
 export interface AuthContext {
     employeeId: string;
@@ -17,5 +18,7 @@ declare module "fastify" {
             request: FastifyRequest,
             reply: FastifyReply
         ): Promise<void>;
+
+        authorize(permissions: Permission[]): preHandlerHookHandler;
     }
 }

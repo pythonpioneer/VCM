@@ -155,7 +155,7 @@ describe('employee routes', () => {
 			const response = await app.inject({ method: 'GET', url: '/employees' });
 
 			expect(response.statusCode).toBe(401);
-			expect(response.json()).toMatchObject({ message: 'Authentication required' });
+			expect(response.json()).toMatchObject({ message: 'Access token is required' });
 			expect(employeeFindMany).not.toHaveBeenCalled();
 		} finally {
 			await app.close();
