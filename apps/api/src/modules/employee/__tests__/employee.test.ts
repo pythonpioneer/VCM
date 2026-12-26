@@ -217,4 +217,29 @@ describe('employee routes', () => {
 			await app.close();
 		}
 	});
+
+	it('rejects access tokens with an unknown role', async () => {
+		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
+		const database = createFakeDatabaseService({ employeeFindMany });
+		const app = await buildApp({ database });
+
+		try {
+			const response = await app.inject({
+				method: 'GET',
+				url: '/employees',
+				headers: bearerHeaders(
+					signAccessToken(
+						{ sub: employeeRow.id, role: 'UNKNOWN_ROLE' },
+						{ secret: env.JWT_ACCESS_SECRET, ttlSeconds: 900 },
+					).token,
+				),
+			});
+
+			expect(response.statusCode).toBe(401);
+			expect(response.json()).toMatchObject({ message: 'Invalid access token' });
+			expect(employeeFindMany).not.toHaveBeenCalled();
+		} finally {
+			await app.close();
+		}
+	});
 });

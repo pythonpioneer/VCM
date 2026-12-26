@@ -130,7 +130,6 @@
 				"noMisusedPromises": "error",
 				"noUselessAwait": "warn",
 				"noUselessTypeAssertion": "warn",
-				"noUnsafeTypeAssertion": "warn",
 				"noUninvokedArrayCallback": "warn"
 			},
 			"security": {
