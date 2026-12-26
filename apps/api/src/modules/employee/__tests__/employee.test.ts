@@ -2,9 +2,12 @@ import { EmployeeRole } from '@vcm/database/client';
 import { describe, expect, it, vi } from 'vitest';
 import { env } from '#/config/env/env.ts';
 import { signAccessToken } from '#/lib/auth/jwt.ts';
+import { verifyPassword } from '#/lib/auth/password.ts';
 import {
 	createFakeDatabaseService,
+	type EmployeeCreate,
 	type EmployeeFindMany,
+	type LocationFindUnique,
 } from '../../../__tests__/helpers/database.ts';
 
 const { default: buildApp } = await import('#/app.ts');
@@ -238,6 +241,234 @@ describe('employee routes', () => {
 			expect(response.statusCode).toBe(401);
 			expect(response.json()).toMatchObject({ message: 'Invalid access token' });
 			expect(employeeFindMany).not.toHaveBeenCalled();
+		} finally {
+			await app.close();
+		}
+	});
+});
+
+describe('create employee route', () => {
+	const locationId = '44444444-4444-4444-8444-444444444444';
+	const password = 'test-password-123';
+	// biome-ignore lint/security/noSecrets: fictional test phone number.
+	const phone = '+919876543211';
+	const createdEmployee = {
+		id: '33333333-3333-4333-8333-333333333333',
+		employeeCode: 'WH-099',
+		name: 'New Employee',
+		email: 'new.employee@vcm.test',
+		phone,
+		role: EmployeeRole.WAREHOUSE_EMPLOYEE,
+		locationId,
+		isActive: true,
+		createdAt: new Date('2026-12-26T00:00:00.000Z'),
+		updatedAt: new Date('2026-12-26T00:00:00.000Z'),
+	};
+	const createPayload = {
+		employeeCode: 'WH-099',
+		name: 'New Employee',
+		email: 'new.employee@vcm.test',
+		password,
+		role: EmployeeRole.WAREHOUSE_EMPLOYEE,
+		locationId,
+	};
+
+	it('creates an employee for an admin and returns the public projection', async () => {
+		const employeeCreate = vi.fn<EmployeeCreate>(async () => createdEmployee);
+		const locationFindUnique = vi.fn<LocationFindUnique>(async () => ({
+			id: locationId,
+			isActive: true,
+		}));
+		const database = createFakeDatabaseService({ employeeCreate, locationFindUnique });
+		const app = await buildApp({ database });
+
+		try {
+			const response = await app.inject({
+				method: 'POST',
+				url: '/employees',
+				headers: bearerHeaders(createAccessToken({ role: EmployeeRole.ADMIN })),
+				payload: {
+					...createPayload,
+					employeeCode: '  WH-099  ',
+					name: '  New Employee  ',
+					email: 'NEW.EMPLOYEE@VCM.TEST',
+					phone: ` ${phone} `,
+				},
+			});
+
+			expect(response.statusCode).toBe(201);
+			expect(response.json()).toEqual({
+				...createdEmployee,
+				createdAt: '2026-12-26T00:00:00.000Z',
+				updatedAt: '2026-12-26T00:00:00.000Z',
+			});
+			expect(response.body).not.toContain('passwordHash');
+			expect(response.body).not.toContain('qrCode');
+			expect(locationFindUnique).toHaveBeenCalledWith({
+				where: { id: locationId },
+				select: { id: true, isActive: true },
+			});
+
+			const createArgs = employeeCreate.mock.calls[0]?.[0];
+			expect(createArgs?.data).toMatchObject({
+				employeeCode: 'WH-099',
+				name: 'New Employee',
+				email: 'new.employee@vcm.test',
+				phone,
+				role: EmployeeRole.WAREHOUSE_EMPLOYEE,
+				locationId,
+			});
+			expect(createArgs?.data.passwordHash).not.toBe(password);
+			await expect(
+				verifyPassword(password, createArgs?.data.passwordHash ?? ''),
+			).resolves.toBe(true);
+			expect(createArgs?.select).toEqual({
+				id: true,
+				employeeCode: true,
+				name: true,
+				email: true,
+				phone: true,
+				role: true,
+				locationId: true,
+				isActive: true,
+				createdAt: true,
+				updatedAt: true,
+			});
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('returns 403 for a non-admin employee', async () => {
+		const employeeCreate = vi.fn<EmployeeCreate>(async () => createdEmployee);
+		const database = createFakeDatabaseService({ employeeCreate });
+		const app = await buildApp({ database });
+
+		try {
+			const response = await app.inject({
+				method: 'POST',
+				url: '/employees',
+				headers: bearerHeaders(
+					createAccessToken({ role: EmployeeRole.OPERATIONS_MANAGER }),
+				),
+				payload: createPayload,
+			});
+
+			expect(response.statusCode).toBe(403);
+			expect(response.json()).toMatchObject({ message: 'Insufficient permissions' });
+			expect(employeeCreate).not.toHaveBeenCalled();
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('returns 401 when unauthenticated', async () => {
+		const employeeCreate = vi.fn<EmployeeCreate>(async () => createdEmployee);
+		const database = createFakeDatabaseService({ employeeCreate });
+		const app = await buildApp({ database });
+
+		try {
+			const response = await app.inject({
+				method: 'POST',
+				url: '/employees',
+				payload: createPayload,
+			});
+
+			expect(response.statusCode).toBe(401);
+			expect(employeeCreate).not.toHaveBeenCalled();
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('returns 400 for an invalid create payload', async () => {
+		const employeeCreate = vi.fn<EmployeeCreate>(async () => createdEmployee);
+		const database = createFakeDatabaseService({ employeeCreate });
+		const app = await buildApp({ database });
+
+		try {
+			const response = await app.inject({
+				method: 'POST',
+				url: '/employees',
+				headers: bearerHeaders(createAccessToken({ role: EmployeeRole.ADMIN })),
+				payload: {
+					employeeCode: 'WH-099',
+					name: 'New Employee',
+					email: 'not-an-email',
+					password: 'short',
+					role: 'UNKNOWN_ROLE',
+					locationId: 'not-a-uuid',
+				},
+			});
+
+			expect(response.statusCode).toBe(400);
+			expect(employeeCreate).not.toHaveBeenCalled();
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('returns 400 when the location does not exist or is inactive', async () => {
+		const employeeCreate = vi.fn<EmployeeCreate>(async () => createdEmployee);
+		const locationFindUnique = vi.fn<LocationFindUnique>();
+		locationFindUnique
+			.mockResolvedValueOnce(null)
+			.mockResolvedValueOnce({ id: locationId, isActive: false });
+		const database = createFakeDatabaseService({ employeeCreate, locationFindUnique });
+		const app = await buildApp({ database });
+
+		try {
+			const headers = bearerHeaders(createAccessToken({ role: EmployeeRole.ADMIN }));
+			const missingLocationResponse = await app.inject({
+				method: 'POST',
+				url: '/employees',
+				headers,
+				payload: createPayload,
+			});
+			const inactiveLocationResponse = await app.inject({
+				method: 'POST',
+				url: '/employees',
+				headers,
+				payload: createPayload,
+			});
+
+			for (const response of [missingLocationResponse, inactiveLocationResponse]) {
+				expect(response.statusCode).toBe(400);
+				expect(response.json()).toMatchObject({
+					message: 'Location not found or inactive',
+				});
+			}
+			expect(employeeCreate).not.toHaveBeenCalled();
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('returns 409 when the employee code or email already exists', async () => {
+		const employeeCreate = vi.fn<EmployeeCreate>(async () => {
+			const error = new Error('Unique constraint failed');
+			Object.assign(error, { code: 'P2002' });
+			throw error;
+		});
+		const locationFindUnique = vi.fn<LocationFindUnique>(async () => ({
+			id: locationId,
+			isActive: true,
+		}));
+		const database = createFakeDatabaseService({ employeeCreate, locationFindUnique });
+		const app = await buildApp({ database });
+
+		try {
+			const response = await app.inject({
+				method: 'POST',
+				url: '/employees',
+				headers: bearerHeaders(createAccessToken({ role: EmployeeRole.ADMIN })),
+				payload: createPayload,
+			});
+
+			expect(response.statusCode).toBe(409);
+			expect(response.json()).toMatchObject({
+				message: 'Employee code or email already exists',
+			});
 		} finally {
 			await app.close();
 		}

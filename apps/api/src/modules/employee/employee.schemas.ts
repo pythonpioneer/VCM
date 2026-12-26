@@ -18,3 +18,13 @@ export const employeeListItemSchema = Type.Object({
 });
 
 export const employeeListResponseSchema = Type.Array(employeeListItemSchema);
+
+export const employeeCreateBodySchema = Type.Object({
+	employeeCode: fields.employeeCode,
+	name: fields.employeeName,
+	email: fields.email,
+	password: fields.password,
+	phone: Type.Optional(fields.nullablePhone),
+	role: Type.Enum(EmployeeRole),
+	locationId: fields.locationId,
+});

@@ -1,7 +1,11 @@
 import type { FastifyInstance } from 'fastify';
-import { listEmployeesController } from './employee.controllers.ts';
-import { employeeListOptions } from './employee.options.ts';
 import { Permission } from '#/config/rbac/permissions.ts';
+import {
+	type CreateEmployeeBody,
+	createEmployeeController,
+	listEmployeesController,
+} from './employee.controllers.ts';
+import { employeeCreateOptions, employeeListOptions } from './employee.options.ts';
 
 export default function employeeRoutes(app: FastifyInstance) {
 	app.get(
@@ -11,5 +15,14 @@ export default function employeeRoutes(app: FastifyInstance) {
 			preHandler: [app.authenticate, app.authorize([Permission.EMPLOYEE_READ_ANY])],
 		},
 		listEmployeesController,
+	);
+
+	app.post<{ Body: CreateEmployeeBody }>(
+		'/employees',
+		{
+			schema: employeeCreateOptions,
+			preHandler: [app.authenticate, app.authorize([Permission.EMPLOYEE_CREATE])],
+		},
+		createEmployeeController,
 	);
 }

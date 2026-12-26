@@ -1,3 +1,4 @@
+import type { EmployeeRole } from '@vcm/database/client';
 import { ServiceStatus } from '#/constants/healthStatus.ts';
 import type { DatabaseService } from '#/lib/db/database.ts';
 
@@ -14,6 +15,28 @@ export interface EmployeeFindFirstQuery {
 }
 
 export type EmployeeFindFirst = (query: EmployeeFindFirstQuery) => Promise<unknown>;
+
+export interface EmployeeCreateArgs {
+	data: {
+		employeeCode: string;
+		name: string;
+		email: string;
+		passwordHash: string;
+		phone: string | null;
+		role: EmployeeRole;
+		locationId: string;
+	};
+	select?: Record<string, boolean>;
+}
+
+export type EmployeeCreate = (args: EmployeeCreateArgs) => Promise<unknown>;
+
+export interface LocationFindUniqueQuery {
+	where: { id: string };
+	select?: Record<string, boolean>;
+}
+
+export type LocationFindUnique = (query: LocationFindUniqueQuery) => Promise<unknown>;
 
 export interface RefreshTokenCreateArgs {
 	data: { employeeId: string; tokenHash: string; expiresAt: Date };
@@ -40,6 +63,8 @@ export interface FakeDatabaseOptions {
 	onCheckHealth?: () => Promise<void> | void;
 	employeeFindMany?: EmployeeFindMany;
 	employeeFindFirst?: EmployeeFindFirst;
+	employeeCreate?: EmployeeCreate;
+	locationFindUnique?: LocationFindUnique;
 	refreshTokenCreate?: (args: RefreshTokenCreateArgs) => Promise<unknown>;
 	refreshTokenFindUnique?: (args: RefreshTokenFindUniqueArgs) => Promise<unknown>;
 	refreshTokenUpdateMany?: (args: RefreshTokenUpdateManyArgs) => Promise<{ count: number }>;
@@ -56,6 +81,12 @@ export function createFakeDatabaseService(
 		...(options?.employeeFindFirst === undefined
 			? {}
 			: { findFirst: options.employeeFindFirst }),
+		...(options?.employeeCreate === undefined ? {} : { create: options.employeeCreate }),
+	};
+	const location = {
+		...(options?.locationFindUnique === undefined
+			? {}
+			: { findUnique: options.locationFindUnique }),
 	};
 	const refreshToken = {
 		...(options?.refreshTokenCreate === undefined
@@ -71,6 +102,7 @@ export function createFakeDatabaseService(
 	// biome-ignore lint/nursery/noUnsafeTypeAssertion: test double only provides the Prisma delegates used by tests.
 	const client = {
 		employee,
+		location,
 		refreshToken,
 		$transaction: async (callback: unknown) => {
 			if (typeof callback !== 'function') {
