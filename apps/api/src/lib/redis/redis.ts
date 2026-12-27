@@ -13,6 +13,7 @@ export interface RedisHealth {
 
 export interface RedisService {
 	client: RedisClient;
+	ensureConnected(): Promise<void>;
 	checkHealth(): Promise<RedisHealth>;
 	close(): Promise<void>;
 }
@@ -87,6 +88,7 @@ export function createRedisService(url: string, options?: CreateRedisServiceOpti
 
 	return {
 		client,
+		ensureConnected,
 		async checkHealth() {
 			try {
 				await ensureConnected();

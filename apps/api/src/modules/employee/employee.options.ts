@@ -14,7 +14,8 @@ export const employeeListOptions: FastifySchema = {
 		'Returns employee records without critical information and the total number of ' +
 		'matching employees. Password hashes and employee QR codes are excluded. Supports ' +
 		'case-insensitive name/email search and location code/name filters, combined with ' +
-		'AND. Results are ordered by employee code.',
+		'AND. Results are ordered by employee code and cached in Redis for 15 minutes per ' +
+		'normalized filter combination.',
 	querystring: employeeListQuerySchema,
 	response: {
 		[StatusCode.OK]: {

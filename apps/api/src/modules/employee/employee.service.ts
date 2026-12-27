@@ -3,6 +3,13 @@ import { StatusCode } from '#/constants/statusCode.ts';
 import { hashPassword } from '#/lib/auth/password.ts';
 import type { DatabaseService } from '#/lib/db/database.ts';
 import { HttpError } from '#/lib/errors/http-error.ts';
+import type { RedisService } from '#/lib/redis/redis.ts';
+import {
+	type EmployeeCacheLogger,
+	invalidateEmployeeListCache,
+	readEmployeeListCache,
+	writeEmployeeListCache,
+} from './employee.cache.ts';
 import {
 	createEmployeeRecord,
 	type EmployeeListResult,
@@ -29,13 +36,24 @@ function normalizeFilter(value: string | undefined): string | undefined {
 
 export async function listEmployees(
 	database: DatabaseService,
+	redis: RedisService,
+	logger: EmployeeCacheLogger,
 	input: ListEmployeesInput,
 ): Promise<EmployeeListResult> {
-	return findAllEmployees(database, {
+	const filters = {
 		search: normalizeFilter(input.search),
 		locationCode: normalizeFilter(input.locationCode),
 		locationName: normalizeFilter(input.locationName),
-	});
+	};
+
+	const cached = await readEmployeeListCache(redis, filters, logger);
+	if (cached !== null) {
+		return cached;
+	}
+
+	const result = await findAllEmployees(database, filters);
+	await writeEmployeeListCache(redis, filters, result, logger);
+	return result;
 }
 
 export async function getCurrentEmployee(
@@ -73,6 +91,8 @@ function getPrismaErrorCode(error: unknown): string | undefined {
 
 export async function createEmployee(
 	database: DatabaseService,
+	redis: RedisService,
+	logger: EmployeeCacheLogger,
 	input: CreateEmployeeInput,
 ): Promise<EmployeeRecord> {
 	const employeeCode = input.employeeCode.trim();
@@ -91,8 +111,9 @@ export async function createEmployee(
 
 	const passwordHash = await hashPassword(input.password);
 
+	let employee: EmployeeRecord;
 	try {
-		return await createEmployeeRecord(database, {
+		employee = await createEmployeeRecord(database, {
 			employeeCode,
 			name,
 			email,
@@ -114,4 +135,9 @@ export async function createEmployee(
 		}
 		throw error;
 	}
+
+	// Drop every cached filter combination after the new row is committed so the
+	// next list request repopulates from Postgres.
+	await invalidateEmployeeListCache(redis, logger);
+	return employee;
 }

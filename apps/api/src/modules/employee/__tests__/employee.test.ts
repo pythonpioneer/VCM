@@ -12,6 +12,7 @@ import {
 	type LocationFindUnique,
 } from '../../../__tests__/helpers/database.ts';
 import { createFakeRedisService } from '../../../__tests__/helpers/redis.ts';
+import { EMPLOYEE_LIST_CACHE_PREFIX, EMPLOYEE_LIST_CACHE_TTL_SECONDS } from '../employee.cache.ts';
 
 const { default: buildApp } = await import('#/app.ts');
 
@@ -107,6 +108,100 @@ describe('employee routes', () => {
 				createdAt: true,
 				updatedAt: true,
 			});
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('caches repeated employee list requests for 15 minutes', async () => {
+		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
+		const employeeCount = vi.fn<EmployeeCount>(async () => 1);
+		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
+		const redis = createFakeRedisService();
+		const app = await buildApp({ database, redis });
+
+		try {
+			const headers = bearerHeaders(createAccessToken({ role: EmployeeRole.ADMIN }));
+			const firstResponse = await app.inject({ method: 'GET', url: '/employees', headers });
+			const secondResponse = await app.inject({ method: 'GET', url: '/employees', headers });
+
+			expect(firstResponse.statusCode).toBe(200);
+			expect(secondResponse.statusCode).toBe(200);
+			expect(secondResponse.json()).toEqual(firstResponse.json());
+			expect(employeeFindMany).toHaveBeenCalledTimes(1);
+			expect(employeeCount).toHaveBeenCalledTimes(1);
+			expect(redis.store.size).toBe(1);
+			const cacheKey = [...redis.store.keys()][0];
+			expect(cacheKey?.startsWith(EMPLOYEE_LIST_CACHE_PREFIX)).toBe(true);
+			expect(redis.setCalls[0]?.options).toEqual({
+				expiration: { type: 'EX', value: EMPLOYEE_LIST_CACHE_TTL_SECONDS },
+			});
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('caches normalized filter combinations under separate keys', async () => {
+		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
+		const employeeCount = vi.fn<EmployeeCount>(async () => 1);
+		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
+		const redis = createFakeRedisService();
+		const app = await buildApp({ database, redis });
+
+		try {
+			const headers = bearerHeaders(createAccessToken({ role: EmployeeRole.ADMIN }));
+			const firstResponse = await app.inject({
+				method: 'GET',
+				url: '/employees',
+				query: { search: ' Rajesh ' },
+				headers,
+			});
+			const secondResponse = await app.inject({
+				method: 'GET',
+				url: '/employees',
+				query: { search: 'Rajesh' },
+				headers,
+			});
+			const filteredResponse = await app.inject({
+				method: 'GET',
+				url: '/employees',
+				query: { search: 'Rajesh', locationCode: 'WH-GGN' },
+				headers,
+			});
+
+			expect(firstResponse.statusCode).toBe(200);
+			expect(secondResponse.statusCode).toBe(200);
+			expect(filteredResponse.statusCode).toBe(200);
+			expect(employeeFindMany).toHaveBeenCalledTimes(2);
+			expect(employeeCount).toHaveBeenCalledTimes(2);
+			expect(redis.store.size).toBe(2);
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('falls back to the database when redis caching fails', async () => {
+		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
+		const employeeCount = vi.fn<EmployeeCount>(async () => 1);
+		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
+		const redis = createFakeRedisService({
+			getError: new Error('redis unavailable'),
+			setError: new Error('redis unavailable'),
+		});
+		const app = await buildApp({ database, redis });
+
+		try {
+			const response = await app.inject({
+				method: 'GET',
+				url: '/employees',
+				headers: bearerHeaders(createAccessToken({ role: EmployeeRole.ADMIN })),
+			});
+
+			expect(response.statusCode).toBe(200);
+			expect(response.json()).toEqual({ employees: [publicEmployee], total: 1 });
+			expect(employeeFindMany).toHaveBeenCalledTimes(1);
+			expect(redis.getCalls).toHaveLength(1);
+			expect(redis.setCalls).toHaveLength(1);
 		} finally {
 			await app.close();
 		}
@@ -452,6 +547,102 @@ describe('create employee route', () => {
 				createdAt: true,
 				updatedAt: true,
 			});
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('invalidates cached employee lists after creating an employee', async () => {
+		const employeeFindMany = vi
+			.fn<EmployeeFindMany>()
+			.mockResolvedValueOnce([employeeRow])
+			.mockResolvedValueOnce([employeeRow, createdEmployee]);
+		const employeeCount = vi
+			.fn<EmployeeCount>()
+			.mockResolvedValueOnce(1)
+			.mockResolvedValueOnce(2);
+		const employeeCreate = vi.fn<EmployeeCreate>(async () => createdEmployee);
+		const locationFindUnique = vi.fn<LocationFindUnique>(async () => ({
+			id: locationId,
+			isActive: true,
+		}));
+		const database = createFakeDatabaseService({
+			employeeFindMany,
+			employeeCount,
+			employeeCreate,
+			locationFindUnique,
+		});
+		const redis = createFakeRedisService();
+		const app = await buildApp({ database, redis });
+		const adminHeaders = bearerHeaders(createAccessToken({ role: EmployeeRole.ADMIN }));
+
+		try {
+			const initialResponse = await app.inject({
+				method: 'GET',
+				url: '/employees',
+				headers: adminHeaders,
+			});
+			expect(initialResponse.statusCode).toBe(200);
+			expect(initialResponse.json()).toEqual({ employees: [publicEmployee], total: 1 });
+			expect(redis.store.size).toBe(1);
+
+			const createResponse = await app.inject({
+				method: 'POST',
+				url: '/employees',
+				headers: adminHeaders,
+				payload: createPayload,
+			});
+			expect(createResponse.statusCode).toBe(201);
+			expect(redis.store.size).toBe(0);
+			expect(redis.deletedKeys).toHaveLength(1);
+			expect(redis.deletedKeys[0]?.startsWith(EMPLOYEE_LIST_CACHE_PREFIX)).toBe(true);
+
+			const refreshedResponse = await app.inject({
+				method: 'GET',
+				url: '/employees',
+				headers: adminHeaders,
+			});
+			expect(refreshedResponse.statusCode).toBe(200);
+			expect(refreshedResponse.json()).toEqual({
+				employees: [
+					publicEmployee,
+					{
+						...createdEmployee,
+						createdAt: '2026-12-26T00:00:00.000Z',
+						updatedAt: '2026-12-26T00:00:00.000Z',
+					},
+				],
+				total: 2,
+			});
+			expect(employeeFindMany).toHaveBeenCalledTimes(2);
+			expect(employeeCount).toHaveBeenCalledTimes(2);
+			expect(redis.store.size).toBe(1);
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('creates an employee even when cache invalidation fails', async () => {
+		const employeeCreate = vi.fn<EmployeeCreate>(async () => createdEmployee);
+		const locationFindUnique = vi.fn<LocationFindUnique>(async () => ({
+			id: locationId,
+			isActive: true,
+		}));
+		const database = createFakeDatabaseService({ employeeCreate, locationFindUnique });
+		const redis = createFakeRedisService({ scanError: new Error('scan unavailable') });
+		const app = await buildApp({ database, redis });
+
+		try {
+			const response = await app.inject({
+				method: 'POST',
+				url: '/employees',
+				headers: bearerHeaders(createAccessToken({ role: EmployeeRole.ADMIN })),
+				payload: createPayload,
+			});
+
+			expect(response.statusCode).toBe(201);
+			expect(employeeCreate).toHaveBeenCalledTimes(1);
+			expect(redis.ensureConnectedCalls).toBe(1);
 		} finally {
 			await app.close();
 		}

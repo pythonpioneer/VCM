@@ -48,7 +48,12 @@ function toEmployeeListItem(employee: EmployeeRecord): EmployeeListItem {
 export async function listEmployeesController(
 	request: FastifyRequest<{ Querystring: ListEmployeesQuery }>,
 ): Promise<EmployeeListResponse> {
-	const result = await listEmployees(request.server.database, request.query);
+	const result = await listEmployees(
+		request.server.database,
+		request.server.redis,
+		request.log,
+		request.query,
+	);
 	return {
 		employees: result.employees.map(toEmployeeListItem),
 		total: result.total,
@@ -59,7 +64,12 @@ export async function createEmployeeController(
 	request: FastifyRequest<{ Body: CreateEmployeeBody }>,
 	reply: FastifyReply,
 ): Promise<void> {
-	const employee = await createEmployee(request.server.database, request.body);
+	const employee = await createEmployee(
+		request.server.database,
+		request.server.redis,
+		request.log,
+		request.body,
+	);
 	reply.code(StatusCode.CREATED).send(toEmployeeListItem(employee));
 }
 

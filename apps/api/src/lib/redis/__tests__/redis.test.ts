@@ -93,6 +93,22 @@ describe('createRedisService', () => {
 		expect(client.ping).toHaveBeenCalledTimes(1);
 	});
 
+	it('ensures a connection for cache operations', async () => {
+		const service = createRedisService('redis://localhost:6379');
+
+		await service.ensureConnected();
+
+		expect(client.connect).toHaveBeenCalledTimes(1);
+		expect(client.ping).not.toHaveBeenCalled();
+	});
+
+	it('propagates ensureConnected failures for callers to handle', async () => {
+		client.connect.mockRejectedValueOnce(new Error('connection refused'));
+		const service = createRedisService('redis://localhost:6379');
+
+		await expect(service.ensureConnected()).rejects.toThrow('connection refused');
+	});
+
 	it('reuses an already ready client without reconnecting', async () => {
 		const service = createRedisService('redis://localhost:6379');
 

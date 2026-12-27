@@ -194,6 +194,10 @@ Protected endpoints require authentication and role permissions on the API; the 
 
 Login identifiers resolve deterministically: email (case-insensitive) takes precedence over employee code (case-insensitive), then exact phone. Employee code, email, and phone are each unique in PostgreSQL (`phone` permits multiple `NULL`s). When an identifier matches an inactive employee, login fails instead of falling through to another matching employee.
 
+### Employee list caching
+
+`GET /employees` uses Redis cache-aside with a 15-minute TTL per normalized filter combination (`search`, `locationCode`, `locationName`). Cache keys use the `employees:list:v1:` prefix. Creating an employee deletes all cached employee-list keys via `SCAN` + `DEL`, so the next request reloads from Postgres. Redis read/write/invalidation failures are logged and do not fail the request; stale entries are bounded by the TTL.
+
 ## Database (Prisma)
 
 The schema defines `Employee` and `Location` with committed Prisma migrations under `packages/database/prisma/migrations`. `Employee.phone` has a nullable unique index; applying the migration fails if existing rows contain duplicate phone numbers.
