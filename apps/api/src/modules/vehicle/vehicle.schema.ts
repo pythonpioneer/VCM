@@ -16,7 +16,13 @@ export const vehicleListItemSchema = Type.Object({
 	color: fields.nullableVehicleColor,
 	status: Type.Enum(VehicleStatus),
 	procurementLocationId: fields.uuid,
+	procurementLocationName: fields.locationName,
 	registeredById: fields.uuid,
+	registeredByPersonName: fields.employeeName,
+	currentLocationId: fields.nullableUuid,
+	currentLocationName: Type.Union([fields.locationName, Type.Null()]),
+	currentCustodianId: fields.nullableUuid,
+	currentCustodianName: Type.Union([fields.employeeName, Type.Null()]),
 	createdAt: fields.timestamp,
 	updatedAt: fields.timestamp,
 });

@@ -26,7 +26,13 @@ const vehicleRow = {
 	color: 'Black Silver',
 	status: VehicleStatus.PROCURED,
 	procurementLocationId: locationId,
+	procurementLocation: { name: 'Procurement Point - Gurgaon' },
 	registeredById: employeeId,
+	registeredBy: { name: 'Rajesh Menon' },
+	currentLocationId: locationId,
+	currentLocation: { name: 'Procurement Point - Gurgaon' },
+	currentCustodianId: employeeId,
+	currentCustodian: { name: 'Rajesh Menon' },
 	createdAt: new Date('2026-12-27T00:00:00.000Z'),
 	updatedAt: new Date('2026-12-27T00:05:00.000Z'),
 };
@@ -43,7 +49,13 @@ const publicVehicle = {
 	color: vehicleRow.color,
 	status: VehicleStatus.PROCURED,
 	procurementLocationId: locationId,
+	procurementLocationName: 'Procurement Point - Gurgaon',
 	registeredById: employeeId,
+	registeredByPersonName: 'Rajesh Menon',
+	currentLocationId: locationId,
+	currentLocationName: 'Procurement Point - Gurgaon',
+	currentCustodianId: employeeId,
+	currentCustodianName: 'Rajesh Menon',
 	createdAt: '2026-12-27T00:00:00.000Z',
 	updatedAt: '2026-12-27T00:05:00.000Z',
 };
@@ -82,6 +94,7 @@ describe('vehicle routes', () => {
 			expect(response.statusCode).toBe(200);
 			expect(response.json()).toEqual({ vehicles: [publicVehicle], total: 1 });
 			expect(vehicleFindMany).toHaveBeenCalledWith({
+				where: {},
 				select: {
 					id: true,
 					vehicleCode: true,
@@ -94,7 +107,13 @@ describe('vehicle routes', () => {
 					color: true,
 					status: true,
 					procurementLocationId: true,
+					procurementLocation: { select: { name: true } },
 					registeredById: true,
+					registeredBy: { select: { name: true } },
+					currentLocationId: true,
+					currentLocation: { select: { name: true } },
+					currentCustodianId: true,
+					currentCustodian: { select: { name: true } },
 					createdAt: true,
 					updatedAt: true,
 				},
@@ -300,7 +319,13 @@ it('returns vehicle details by id for an authorized employee', async () => {
 				color: true,
 				status: true,
 				procurementLocationId: true,
+				procurementLocation: { select: { name: true } },
 				registeredById: true,
+				registeredBy: { select: { name: true } },
+				currentLocationId: true,
+				currentLocation: { select: { name: true } },
+				currentCustodianId: true,
+				currentCustodian: { select: { name: true } },
 				createdAt: true,
 				updatedAt: true,
 				qrCode: true,
@@ -329,7 +354,7 @@ it('returns 404 when vehicle does not exist', async () => {
 	}
 });
 
-it('rejects vehicle detail for role without vehicle read-any permission', async () => {
+it('allows vehicle detail for role with vehicle read-location permission', async () => {
 	const vehicleFindUnique = vi.fn<VehicleFindUnique>(async () => detailVehicleRow);
 	const database = createFakeDatabaseService({ vehicleFindUnique } as never);
 	const app = await buildApp({ database, redis: createFakeRedisService() });
@@ -341,8 +366,9 @@ it('rejects vehicle detail for role without vehicle read-any permission', async 
 			headers: { authorization: `Bearer ${createAccessToken(EmployeeRole.VIEWER)}` },
 		});
 
-		expect(response.statusCode).toBe(403);
-		expect(vehicleFindUnique).not.toHaveBeenCalled();
+		expect(response.statusCode).toBe(200);
+		expect(response.json()).toEqual(publicDetailVehicle);
+		expect(vehicleFindUnique).toHaveBeenCalledTimes(1);
 	} finally {
 		await app.close();
 	}

@@ -14,7 +14,13 @@ export interface VehicleRecord {
 	color: string | null;
 	status: VehicleStatus;
 	procurementLocationId: string;
+	procurementLocationName: string;
 	registeredById: string;
+	registeredByPersonName: string;
+	currentLocationId: string | null;
+	currentLocationName: string | null;
+	currentCustodianId: string | null;
+	currentCustodianName: string | null;
 	createdAt: Date;
 	updatedAt: Date;
 }
@@ -54,7 +60,13 @@ const vehiclePublicSelect = {
 	color: true,
 	status: true,
 	procurementLocationId: true,
+	procurementLocation: { select: { name: true } },
 	registeredById: true,
+	registeredBy: { select: { name: true } },
+	currentLocationId: true,
+	currentLocation: { select: { name: true } },
+	currentCustodianId: true,
+	currentCustodian: { select: { name: true } },
 	createdAt: true,
 	updatedAt: true,
 } as const;
@@ -63,6 +75,65 @@ const vehicleDetailSelect = {
 	...vehiclePublicSelect,
 	qrCode: true,
 } as const;
+
+interface VehicleRow {
+	id: string;
+	vehicleCode: string;
+	chassisNumber: string;
+	engineNumber: string | null;
+	registrationNumber: string | null;
+	brand: string;
+	model: string;
+	variant: string | null;
+	color: string | null;
+	status: VehicleStatus;
+	procurementLocationId: string;
+	procurementLocation: { name: string };
+	registeredById: string;
+	registeredBy: { name: string };
+	currentLocationId: string | null;
+	currentLocation: { name: string } | null;
+	currentCustodianId: string | null;
+	currentCustodian: { name: string } | null;
+	createdAt: Date;
+	updatedAt: Date;
+}
+
+interface VehicleDetailRow extends VehicleRow {
+	qrCode: string;
+}
+
+function toVehicleRecord(row: VehicleRow): VehicleRecord {
+	return {
+		id: row.id,
+		vehicleCode: row.vehicleCode,
+		chassisNumber: row.chassisNumber,
+		engineNumber: row.engineNumber,
+		registrationNumber: row.registrationNumber,
+		brand: row.brand,
+		model: row.model,
+		variant: row.variant,
+		color: row.color,
+		status: row.status,
+		procurementLocationId: row.procurementLocationId,
+		procurementLocationName: row.procurementLocation.name,
+		registeredById: row.registeredById,
+		registeredByPersonName: row.registeredBy.name,
+		currentLocationId: row.currentLocationId,
+		currentLocationName: row.currentLocation?.name ?? null,
+		currentCustodianId: row.currentCustodianId,
+		currentCustodianName: row.currentCustodian?.name ?? null,
+		createdAt: row.createdAt,
+		updatedAt: row.updatedAt,
+	};
+}
+
+function toVehicleDetailRecord(row: VehicleDetailRow): VehicleDetailRecord {
+	return {
+		...toVehicleRecord(row),
+		qrCode: row.qrCode,
+	};
+}
 
 const vehicleQrCodeSelect = {
 	qrCode: true,
@@ -74,22 +145,24 @@ export async function findAllVehicles(
 ): Promise<VehicleListResult> {
 	const where = getVehicleScopeWhere(scope);
 
-	const vehicles = await database.client.vehicle.findMany({
+	const rows = await database.client.vehicle.findMany({
 		where,
+		select: vehiclePublicSelect,
 		orderBy: { createdAt: 'desc' },
 	});
 
-	return { vehicles, total: vehicles.length };
+	return { vehicles: rows.map(toVehicleRecord), total: rows.length };
 }
 
 export async function findVehicleById(
 	database: DatabaseService,
 	vehicleId: string,
 ): Promise<VehicleDetailRecord | null> {
-	return database.client.vehicle.findUnique({
+	const row = await database.client.vehicle.findUnique({
 		where: { id: vehicleId },
 		select: vehicleDetailSelect,
 	});
+	return row === null ? null : toVehicleDetailRecord(row);
 }
 
 export async function findVehicleQrCodeById(
@@ -106,7 +179,7 @@ export async function createVehicleRecord(
 	database: DatabaseService,
 	input: CreateVehicleRecordInput,
 ): Promise<VehicleDetailRecord> {
-	return database.client.vehicle.create({
+	const row = await database.client.vehicle.create({
 		data: {
 			vehicleCode: input.vehicleCode,
 			chassisNumber: input.chassisNumber,
@@ -119,9 +192,12 @@ export async function createVehicleRecord(
 			...(input.status === undefined ? {} : { status: input.status }),
 			procurementLocationId: input.procurementLocationId,
 			registeredById: input.registeredById,
+			currentLocationId: input.procurementLocationId,
+			currentCustodianId: input.registeredById,
 		},
 		select: vehicleDetailSelect,
 	});
+	return toVehicleDetailRecord(row);
 }
 
 function getVehicleScopeWhere(scope: VehicleAccessScope): Prisma.VehicleWhereInput {

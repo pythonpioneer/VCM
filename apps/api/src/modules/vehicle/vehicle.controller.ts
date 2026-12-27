@@ -3,6 +3,7 @@ import type { VehicleStatus } from '@vcm/database/client';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { StatusCode } from '#/constants/statusCode.ts';
 import { HttpError } from '#/lib/errors/http-error.ts';
+import { getVehicleAccessScope } from './vehicle.access.ts';
 import type { VehicleDetailRecord, VehicleRecord } from './vehicle.repo.ts';
 import type { vehicleCreateBodySchema, vehicleParamsSchema } from './vehicle.schema.ts';
 import {
@@ -11,7 +12,6 @@ import {
 	getVehicleQrCodeById,
 	listVehicles,
 } from './vehicle.service.ts';
-import { getVehicleAccessScope } from './vehicle.access.ts';
 
 export type CreateVehicleBody = Static<typeof vehicleCreateBodySchema>;
 export type VehicleParams = Static<typeof vehicleParamsSchema>;
@@ -28,7 +28,13 @@ export interface VehicleListItem {
 	color: string | null;
 	status: VehicleStatus;
 	procurementLocationId: string;
+	procurementLocationName: string;
 	registeredById: string;
+	registeredByPersonName: string;
+	currentLocationId: string | null;
+	currentLocationName: string | null;
+	currentCustodianId: string | null;
+	currentCustodianName: string | null;
 	createdAt: string;
 	updatedAt: string;
 }
@@ -55,7 +61,13 @@ function toVehicleListItem(vehicle: VehicleRecord): VehicleListItem {
 		color: vehicle.color,
 		status: vehicle.status,
 		procurementLocationId: vehicle.procurementLocationId,
+		procurementLocationName: vehicle.procurementLocationName,
 		registeredById: vehicle.registeredById,
+		registeredByPersonName: vehicle.registeredByPersonName,
+		currentLocationId: vehicle.currentLocationId,
+		currentLocationName: vehicle.currentLocationName,
+		currentCustodianId: vehicle.currentCustodianId,
+		currentCustodianName: vehicle.currentCustodianName,
 		createdAt: vehicle.createdAt.toISOString(),
 		updatedAt: vehicle.updatedAt.toISOString(),
 	};

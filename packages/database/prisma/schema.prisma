@@ -46,10 +46,10 @@ model Employee {
   createdAt    DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime     @updatedAt @db.Timestamptz(3)
 
-  location           Location?      @relation(fields: [locationId], references: [id], onDelete: Restrict)
-  refreshTokens      RefreshToken[]
-  registeredVehicles Vehicle[]      @relation("VehicleRegisteredBy")
-  custodiedVehicles Vehicle[] @relation("VehicleCurrentCustodian")
+  location               Location?      @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  refreshTokens          RefreshToken[]
+  registeredVehicles     Vehicle[]      @relation("VehicleRegisteredBy")
+  currentCustodyVehicles Vehicle[]      @relation("VehicleCurrentCustodian")
 
   @@index([locationId])
   @@map("employees")
