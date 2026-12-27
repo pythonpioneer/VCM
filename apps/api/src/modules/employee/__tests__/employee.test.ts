@@ -12,7 +12,12 @@ import {
 	type LocationFindUnique,
 } from '../../../__tests__/helpers/database.ts';
 import { createFakeRedisService } from '../../../__tests__/helpers/redis.ts';
-import { EMPLOYEE_LIST_CACHE_PREFIX, EMPLOYEE_LIST_CACHE_TTL_SECONDS } from '../employee.cache.ts';
+import {
+	EMPLOYEE_LIST_CACHE_PREFIX,
+	EMPLOYEE_LIST_CACHE_TTL_SECONDS,
+	EMPLOYEE_ME_CACHE_PREFIX,
+	EMPLOYEE_ME_CACHE_TTL_SECONDS,
+} from '../employee.cache.ts';
 
 const { default: buildApp } = await import('#/app.ts');
 
@@ -823,7 +828,70 @@ describe('current employee route', () => {
 		}
 	});
 
-	it('returns 401 when unauthenticated', async () => {
+	it('caches the current employee profile for 6 hours', async () => {
+		const employeeFindUnique = vi.fn<EmployeeFindUnique>(async () => employeeRow);
+		const database = createFakeDatabaseService({ employeeFindUnique });
+		const redis = createFakeRedisService();
+		const app = await buildApp({ database, redis });
+
+		try {
+			const headers = bearerHeaders(
+				createAccessToken({ role: EmployeeRole.WAREHOUSE_EMPLOYEE }),
+			);
+			const firstResponse = await app.inject({
+				method: 'GET',
+				url: '/employees/me',
+				headers,
+			});
+			const secondResponse = await app.inject({
+				method: 'GET',
+				url: '/employees/me',
+				headers,
+			});
+
+			expect(firstResponse.statusCode).toBe(200);
+			expect(secondResponse.statusCode).toBe(200);
+			expect(secondResponse.json()).toEqual(publicEmployee);
+			expect(employeeFindUnique).toHaveBeenCalledTimes(1);
+			expect(EMPLOYEE_ME_CACHE_TTL_SECONDS).toBe(21_600);
+			expect(redis.store.has(`${EMPLOYEE_ME_CACHE_PREFIX}${employeeRow.id}`)).toBe(true);
+			expect(redis.setCalls[0]?.options).toEqual({
+				expiration: { type: 'EX', value: 21_600 },
+			});
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('falls back to the database when redis profile caching fails', async () => {
+		const employeeFindUnique = vi.fn<EmployeeFindUnique>(async () => employeeRow);
+		const database = createFakeDatabaseService({ employeeFindUnique });
+		const redis = createFakeRedisService({
+			getError: new Error('redis unavailable'),
+			setError: new Error('redis unavailable'),
+		});
+		const app = await buildApp({ database, redis });
+
+		try {
+			const response = await app.inject({
+				method: 'GET',
+				url: '/employees/me',
+				headers: bearerHeaders(
+					createAccessToken({ role: EmployeeRole.WAREHOUSE_EMPLOYEE }),
+				),
+			});
+
+			expect(response.statusCode).toBe(200);
+			expect(response.json()).toEqual(publicEmployee);
+			expect(employeeFindUnique).toHaveBeenCalledTimes(1);
+			expect(redis.getCalls).toHaveLength(1);
+			expect(redis.setCalls).toHaveLength(1);
+		} finally {
+			await app.close();
+		}
+	});
+
+		it('returns 401 when unauthenticated', async () => {
 		const employeeFindUnique = vi.fn<EmployeeFindUnique>(async () => employeeRow);
 		const database = createFakeDatabaseService({ employeeFindUnique });
 		const app = await buildApp({ database, redis: createFakeRedisService() });

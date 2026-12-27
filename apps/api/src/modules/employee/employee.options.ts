@@ -33,7 +33,8 @@ export const employeeMeOptions: FastifySchema = {
 	summary: 'Get current employee',
 	description:
 		'Returns the authenticated employee record without critical information. Password ' +
-		'hashes and employee QR codes are excluded.',
+		'hashes and employee QR codes are excluded. The response is cached in Redis for 6 ' +
+		'hours per employee (TTL-only invalidation).',
 	response: {
 		[StatusCode.OK]: {
 			description: 'Authenticated employee without critical credential or QR fields.',

@@ -81,6 +81,11 @@ export async function getCurrentEmployeeController(
 		throw new HttpError(StatusCode.UNAUTHORIZED, 'Authentication required');
 	}
 
-	const employee = await getCurrentEmployee(request.server.database, employeeId);
+	const employee = await getCurrentEmployee(
+		request.server.database,
+		request.server.redis,
+		request.log,
+		employeeId,
+	);
 	return toEmployeeListItem(employee);
 }

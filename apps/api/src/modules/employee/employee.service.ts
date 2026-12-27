@@ -8,7 +8,9 @@ import {
 	type EmployeeCacheLogger,
 	invalidateEmployeeListCache,
 	readEmployeeListCache,
+	readEmployeeMeCache,
 	writeEmployeeListCache,
+	writeEmployeeMeCache,
 } from './employee.cache.ts';
 import {
 	createEmployeeRecord,
@@ -58,12 +60,24 @@ export async function listEmployees(
 
 export async function getCurrentEmployee(
 	database: DatabaseService,
+	redis: RedisService,
+	logger: EmployeeCacheLogger,
 	employeeId: string,
 ): Promise<EmployeeRecord> {
+	const cached = await readEmployeeMeCache(redis, employeeId, logger);
+	if (cached !== null) {
+		if (!cached.isActive) {
+			throw new HttpError(StatusCode.UNAUTHORIZED, 'Employee account not found or inactive');
+		}
+		return cached;
+	}
+
 	const employee = await findEmployeeById(database, employeeId);
 	if (employee === null || !employee.isActive) {
 		throw new HttpError(StatusCode.UNAUTHORIZED, 'Employee account not found or inactive');
 	}
+
+	await writeEmployeeMeCache(redis, employee, logger);
 	return employee;
 }
 

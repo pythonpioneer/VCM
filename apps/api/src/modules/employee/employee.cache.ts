@@ -5,6 +5,8 @@ import type { EmployeeListFilters, EmployeeListResult, EmployeeRecord } from './
 
 export const EMPLOYEE_LIST_CACHE_PREFIX = 'employees:list:v1:';
 export const EMPLOYEE_LIST_CACHE_TTL_SECONDS = 15 * 60;
+export const EMPLOYEE_ME_CACHE_PREFIX = 'employees:me:v1:';
+export const EMPLOYEE_ME_CACHE_TTL_SECONDS = 6 * 60 * 60;
 const INVALIDATION_BATCH_SIZE = 100;
 const EMPLOYEE_ROLE_VALUES = new Set<string>(Object.values(EmployeeRole));
 
@@ -112,6 +114,10 @@ export function buildEmployeeListCacheKey(filters: EmployeeListFilters): string 
 	return `${EMPLOYEE_LIST_CACHE_PREFIX}${digest}`;
 }
 
+export function buildEmployeeMeCacheKey(employeeId: string): string {
+	return `${EMPLOYEE_ME_CACHE_PREFIX}${employeeId}`;
+}
+
 export async function readEmployeeListCache(
 	redis: RedisService,
 	filters: EmployeeListFilters,
@@ -167,6 +173,63 @@ export async function writeEmployeeListCache(
 		// A cache write failure is non-fatal because the response is already
 		// available from the database.
 		logger.warn({ err: error }, 'Employee list cache write failed');
+	}
+}
+
+export async function readEmployeeMeCache(
+	redis: RedisService,
+	employeeId: string,
+	logger: EmployeeCacheLogger,
+): Promise<EmployeeRecord | null> {
+	const key = buildEmployeeMeCacheKey(employeeId);
+
+	try {
+		await redis.ensureConnected();
+		const cached = await redis.client.get(key);
+		if (cached === null) {
+			return null;
+		}
+
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(cached);
+		} catch {
+			logger.warn({ cacheKey: key }, 'Discarding malformed employee cache entry');
+			await redis.client.del(key);
+			return null;
+		}
+
+		const result = parseEmployeeRecord(parsed);
+		if (result === null || result.id !== employeeId) {
+			logger.warn({ cacheKey: key }, 'Discarding malformed employee cache entry');
+			await redis.client.del(key);
+			return null;
+		}
+
+		return result;
+	} catch (error) {
+		// Cache failures must never block an authenticated employee from loading
+		// their own profile when the database is available.
+		logger.warn({ err: error }, 'Employee cache read failed');
+		return null;
+	}
+}
+
+export async function writeEmployeeMeCache(
+	redis: RedisService,
+	employee: EmployeeRecord,
+	logger: EmployeeCacheLogger,
+): Promise<void> {
+	const key = buildEmployeeMeCacheKey(employee.id);
+
+	try {
+		await redis.ensureConnected();
+		await redis.client.set(key, JSON.stringify(employee), {
+			expiration: { type: 'EX', value: EMPLOYEE_ME_CACHE_TTL_SECONDS },
+		});
+	} catch (error) {
+		// The profile response is already available from the database.
+		logger.warn({ err: error }, 'Employee cache write failed');
 	}
 }
 

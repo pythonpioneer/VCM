@@ -194,9 +194,11 @@ Protected endpoints require authentication and role permissions on the API; the 
 
 Login identifiers resolve deterministically: email (case-insensitive) takes precedence over employee code (case-insensitive), then exact phone. Employee code, email, and phone are each unique in PostgreSQL (`phone` permits multiple `NULL`s). When an identifier matches an inactive employee, login fails instead of falling through to another matching employee.
 
-### Employee list caching
+### Employee caching
 
-`GET /employees` uses Redis cache-aside with a 15-minute TTL per normalized filter combination (`search`, `locationCode`, `locationName`). Cache keys use the `employees:list:v1:` prefix. Creating an employee deletes all cached employee-list keys via `SCAN` + `DEL`, so the next request reloads from Postgres. Redis read/write/invalidation failures are logged and do not fail the request; stale entries are bounded by the TTL.
+`GET /employees` uses Redis cache-aside with a 15-minute TTL per normalized filter combination (`search`, `locationCode`, `locationName`). Cache keys use the `employees:list:v1:` prefix. Creating an employee deletes all cached employee-list keys via `SCAN` + `DEL`, so the next request reloads from Postgres.
+
+`GET /employees/me` uses Redis cache-aside with a 6-hour TTL per employee (`employees:me:v1:<employeeId>`). It is TTL-only for now because employee profiles are not editable yet; future admin profile/deactivation updates must invalidate the affected key. Redis read/write failures are logged and do not fail the request; stale profile data is bounded by the TTL.
 
 ## Database (Prisma)
 

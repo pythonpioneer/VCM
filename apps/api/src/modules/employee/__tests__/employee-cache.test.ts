@@ -3,11 +3,16 @@ import { describe, expect, it, vi } from 'vitest';
 import { createFakeRedisService } from '../../../__tests__/helpers/redis.ts';
 import {
 	buildEmployeeListCacheKey,
+	buildEmployeeMeCacheKey,
 	EMPLOYEE_LIST_CACHE_PREFIX,
 	EMPLOYEE_LIST_CACHE_TTL_SECONDS,
+	EMPLOYEE_ME_CACHE_PREFIX,
+	EMPLOYEE_ME_CACHE_TTL_SECONDS,
 	invalidateEmployeeListCache,
 	readEmployeeListCache,
+	readEmployeeMeCache,
 	writeEmployeeListCache,
+	writeEmployeeMeCache,
 } from '../employee.cache.ts';
 import type { EmployeeListResult, EmployeeRecord } from '../employee.repo.ts';
 
@@ -188,6 +193,50 @@ describe('employee list cache', () => {
 		expect(logger.error).toHaveBeenCalledWith(
 			{ err: expect.any(Error) },
 			'Employee list cache invalidation failed',
+		);
+	});
+});
+
+describe('current employee cache', () => {
+	it('builds a per-employee cache key', () => {
+		expect(buildEmployeeMeCacheKey(employee.id)).toBe(
+			`${EMPLOYEE_ME_CACHE_PREFIX}${employee.id}`,
+		);
+	});
+
+	it('writes and reads the employee profile with a 6-hour TTL', async () => {
+		const redis = createFakeRedisService();
+		const logger = createLogger();
+
+		await writeEmployeeMeCache(redis, employee, logger);
+		const cached = await readEmployeeMeCache(redis, employee.id, logger);
+
+		expect(EMPLOYEE_ME_CACHE_TTL_SECONDS).toBe(21_600);
+		expect(redis.setCalls[0]?.options).toEqual({
+			expiration: { type: 'EX', value: 21_600 },
+		});
+		expect(cached).toEqual(employee);
+		expect(cached?.createdAt).toBeInstanceOf(Date);
+	});
+
+	it('returns null and discards a malformed employee profile entry', async () => {
+		const redis = createFakeRedisService();
+		const logger = createLogger();
+		const key = buildEmployeeMeCacheKey(employee.id);
+		redis.store.set(key, 'not-json');
+
+		await expect(readEmployeeMeCache(redis, employee.id, logger)).resolves.toBeNull();
+		expect(redis.store.has(key)).toBe(false);
+	});
+
+	it('falls back to a miss when redis profile read fails', async () => {
+		const redis = createFakeRedisService({ getError: new Error('redis unavailable') });
+		const logger = createLogger();
+
+		await expect(readEmployeeMeCache(redis, employee.id, logger)).resolves.toBeNull();
+		expect(logger.warn).toHaveBeenCalledWith(
+			{ err: expect.any(Error) },
+			'Employee cache read failed',
 		);
 	});
 });
