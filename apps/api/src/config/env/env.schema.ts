@@ -69,6 +69,26 @@ export const refreshTokenTtlValidationSchema = Type.Number({
 	default: 604_800,
 });
 
+export const redisConnectTimeoutMsValidationSchema = Type.Number({
+	minimum: 100,
+	maximum: 30_000,
+	default: 2000,
+});
+
+export const redisPingTimeoutMsValidationSchema = Type.Number({
+	minimum: 100,
+	maximum: 30_000,
+	default: 2000,
+});
+
+// Avoid repeated Redis connect attempts during outages; cache reads/writes
+// already fall back to the database.
+export const redisUnavailableCooldownMsValidationSchema = Type.Number({
+	minimum: 0,
+	maximum: 300_000,
+	default: 5000,
+});
+
 // schema to validate env vars
 export const envSchema = Type.Object({
 	NODE_ENV: envVarValidationSchema,
@@ -80,6 +100,9 @@ export const envSchema = Type.Object({
 	LOG_SAMPLE_RATE: logSamplingRateValidationSchema,
 	DATABASE_URL: Type.String({ minLength: 1 }),
 	REDIS_URL: Type.String({ minLength: 1 }),
+	REDIS_CONNECT_TIMEOUT_MS: redisConnectTimeoutMsValidationSchema,
+	REDIS_PING_TIMEOUT_MS: redisPingTimeoutMsValidationSchema,
+	REDIS_UNAVAILABLE_COOLDOWN_MS: redisUnavailableCooldownMsValidationSchema,
 	JWT_ACCESS_SECRET: jwtAccessSecretValidationSchema,
 	ACCESS_TOKEN_TTL_SECONDS: accessTokenTtlValidationSchema,
 	REFRESH_TOKEN_TTL_SECONDS: refreshTokenTtlValidationSchema,

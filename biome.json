@@ -110,7 +110,6 @@
 				"noUselessConstructor": "warn",
 				"noUselessLoneBlockStatements": "warn",
 				"noUselessUndefined": "error",
-				"noVoid": "warn",
 				"useFlatMap": "warn",
 				"useLiteralKeys": "error",
 				"noForEach": "warn",

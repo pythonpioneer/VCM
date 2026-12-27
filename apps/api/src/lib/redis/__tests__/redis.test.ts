@@ -60,6 +60,18 @@ describe('createRedisService', () => {
 		expect(service.client).toBe(client);
 	});
 
+	it('uses a configured connect timeout', () => {
+		createRedisService('redis://localhost:6379', { connectTimeoutMs: 750 });
+
+		expect(createClient).toHaveBeenCalledWith(
+			expect.objectContaining({
+				socket: expect.objectContaining({
+					connectTimeout: 750,
+				}),
+			}),
+		);
+	});
+
 	it('limits reconnect attempts before failing', () => {
 		createRedisService('redis://localhost:6379');
 		const config = createClient.mock.calls[0]?.[0] as {
@@ -126,14 +138,22 @@ describe('createRedisService', () => {
 		await expect(service.checkHealth()).resolves.toEqual({ status: ServiceStatus.DOWN });
 	});
 
-	it('retries connecting on a later health check after failure', async () => {
-		client.connect.mockRejectedValueOnce(new Error('connection refused'));
-		const service = createRedisService('redis://localhost:6379');
+	it('allows health checks to retry during cooldown', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+		try {
+			client.connect.mockRejectedValueOnce(new Error('connection refused'));
+			const service = createRedisService('redis://localhost:6379', { unavailableCooldownMs: 5000 });
 
-		await expect(service.checkHealth()).resolves.toEqual({ status: ServiceStatus.DOWN });
-		await expect(service.checkHealth()).resolves.toEqual({ status: ServiceStatus.UP });
+			await expect(service.ensureConnected()).rejects.toThrow('connection refused');
+			await expect(service.ensureConnected()).rejects.toThrow('Redis is temporarily unavailable');
+			expect(client.connect).toHaveBeenCalledTimes(1);
 
-		expect(client.connect).toHaveBeenCalledTimes(2);
+			await expect(service.checkHealth()).resolves.toEqual({ status: ServiceStatus.UP });
+			expect(client.connect).toHaveBeenCalledTimes(2);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('returns down when ping fails', async () => {
@@ -165,6 +185,64 @@ describe('createRedisService', () => {
 
 			const healthPromise = service.checkHealth();
 			await vi.advanceTimersByTimeAsync(2000);
+
+			await expect(healthPromise).resolves.toEqual({ status: ServiceStatus.DOWN });
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('cools down after a connect failure to avoid repeated connect attempts', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+		try {
+			client.connect.mockRejectedValueOnce(new Error('connection refused'));
+			const service = createRedisService('redis://localhost:6379', { unavailableCooldownMs: 5000 });
+
+			await expect(service.ensureConnected()).rejects.toThrow('connection refused');
+			await expect(service.ensureConnected()).rejects.toThrow('Redis is temporarily unavailable');
+
+			expect(client.connect).toHaveBeenCalledTimes(1);
+
+			await vi.advanceTimersByTimeAsync(5000);
+			await service.ensureConnected();
+
+			expect(client.connect).toHaveBeenCalledTimes(2);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('health checks bypass cooldown and can recover redis', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+		try {
+			client.connect.mockRejectedValueOnce(new Error('connection refused'));
+			const service = createRedisService('redis://localhost:6379', { unavailableCooldownMs: 5000 });
+
+			await expect(service.ensureConnected()).rejects.toThrow('connection refused');
+			await expect(service.checkHealth()).resolves.toEqual({ status: ServiceStatus.UP });
+			expect(client.connect).toHaveBeenCalledTimes(2);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('returns down when connect times out', async () => {
+		vi.useFakeTimers();
+		try {
+			client.connect.mockReturnValueOnce(
+				new Promise(() => {
+					// Simulate a connect that never resolves.
+				}),
+			);
+			const service = createRedisService('redis://localhost:6379', {
+				connectTimeoutMs: 200,
+				unavailableCooldownMs: 0,
+			});
+
+			const healthPromise = service.checkHealth();
+			await vi.advanceTimersByTimeAsync(200);
 
 			await expect(healthPromise).resolves.toEqual({ status: ServiceStatus.DOWN });
 		} finally {

@@ -107,6 +107,9 @@ export default async function buildApp(options?: IOptions) {
 			: {
 					createRedis: () =>
 						createRedisService(env.REDIS_URL, {
+							connectTimeoutMs: env.REDIS_CONNECT_TIMEOUT_MS,
+							pingTimeoutMs: env.REDIS_PING_TIMEOUT_MS,
+							unavailableCooldownMs: env.REDIS_UNAVAILABLE_COOLDOWN_MS,
 							onError: (error) => app.log.error({ err: error }, 'Redis client error'),
 						}),
 				},

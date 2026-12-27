@@ -126,7 +126,7 @@ export async function readEmployeeListCache(
 	const key = buildEmployeeListCacheKey(filters);
 
 	try {
-		await redis.ensureConnected();
+		await redis.ensureConnected({ block: false });
 		const cached = await redis.client.get(key);
 		if (cached === null) {
 			return null;
@@ -165,7 +165,7 @@ export async function writeEmployeeListCache(
 	const key = buildEmployeeListCacheKey(filters);
 
 	try {
-		await redis.ensureConnected();
+		await redis.ensureConnected({ block: false });
 		await redis.client.set(key, JSON.stringify(result), {
 			expiration: { type: 'EX', value: EMPLOYEE_LIST_CACHE_TTL_SECONDS },
 		});
@@ -184,7 +184,7 @@ export async function readEmployeeMeCache(
 	const key = buildEmployeeMeCacheKey(employeeId);
 
 	try {
-		await redis.ensureConnected();
+		await redis.ensureConnected({ block: false });
 		const cached = await redis.client.get(key);
 		if (cached === null) {
 			return null;
@@ -223,7 +223,7 @@ export async function writeEmployeeMeCache(
 	const key = buildEmployeeMeCacheKey(employee.id);
 
 	try {
-		await redis.ensureConnected();
+		await redis.ensureConnected({ block: false });
 		await redis.client.set(key, JSON.stringify(employee), {
 			expiration: { type: 'EX', value: EMPLOYEE_ME_CACHE_TTL_SECONDS },
 		});
@@ -238,7 +238,7 @@ export async function invalidateEmployeeListCache(
 	logger: EmployeeCacheLogger,
 ): Promise<void> {
 	try {
-		await redis.ensureConnected();
+		await redis.ensureConnected({ block: false });
 
 		let batch: string[] = [];
 		// SCAN avoids blocking Redis the way a KEYS sweep would on large caches.
