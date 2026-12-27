@@ -9,6 +9,7 @@ export const Permission = {
 	// Vehicle management
 	VEHICLE_CREATE: 'vehicle:create',
 	VEHICLE_READ_ANY: 'vehicle:read:any',
+	VEHICLE_READ: 'vehicle:read',
 	VEHICLE_READ_LOCATION: 'vehicle:read:location',
 	VEHICLE_UPDATE: 'vehicle:update',
 	VEHICLE_READ_HISTORY: 'vehicle:read:history',

@@ -12,6 +12,25 @@ datasource db {
   provider = "postgresql"
 }
 
+enum LocationType {
+  PROCUREMENT_POINT
+  YARD
+  WAREHOUSE
+  WORKSHOP
+  STORE
+  CUSTOMER
+}
+
+enum EmployeeRole {
+  ADMIN
+  OPERATIONS_MANAGER
+  WAREHOUSE_EMPLOYEE
+  RUNNER
+  WORKSHOP_EMPLOYEE
+  SHOWROOM_EMPLOYEE
+  VIEWER
+}
+
 model Employee {
   id           String       @id @default(uuid()) @db.Uuid
   employeeCode String       @unique
@@ -27,8 +46,9 @@ model Employee {
   createdAt    DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime     @updatedAt @db.Timestamptz(3)
 
-  location      Location?      @relation(fields: [locationId], references: [id], onDelete: Restrict)
-  refreshTokens RefreshToken[]
+  location           Location?      @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  refreshTokens      RefreshToken[]
+  registeredVehicles Vehicle[]      @relation("VehicleRegisteredBy")
 
   @@index([locationId])
   @@map("employees")
@@ -49,16 +69,6 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
-enum EmployeeRole {
-  ADMIN
-  OPERATIONS_MANAGER
-  WAREHOUSE_EMPLOYEE
-  RUNNER
-  WORKSHOP_EMPLOYEE
-  SHOWROOM_EMPLOYEE
-  VIEWER
-}
-
 model Location {
   id        String       @id @default(uuid()) @db.Uuid
   code      String       @unique
@@ -67,17 +77,47 @@ model Location {
   isActive  Boolean      @default(true)
   createdAt DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt DateTime     @updatedAt @db.Timestamptz(3)
-  employees Employee[]
+  employees            Employee[]
+  procuredVehicles     Vehicle[] @relation("VehicleProcurementLocation")
 
   @@index([type])
   @@map("locations")
 }
 
-enum LocationType {
-  PROCUREMENT_POINT
-  YARD
-  WAREHOUSE
-  WORKSHOP
-  STORE
-  CUSTOMER
+model Vehicle {
+  id                 String        @id @default(uuid()) @db.Uuid
+  vehicleCode        String        @unique
+  chassisNumber      String        @unique
+  engineNumber       String?       @unique
+  registrationNumber String?       @unique
+
+  brand              String
+  model              String
+  variant            String?
+  color              String?
+
+  qrCode             String        @unique @default(uuid()) @db.Uuid
+  status             VehicleStatus @default(PROCURED)
+
+  procurementLocationId String      @db.Uuid
+  registeredById       String      @db.Uuid
+
+  createdAt          DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime      @updatedAt @db.Timestamptz(3)
+
+  procurementLocation Location @relation("VehicleProcurementLocation", fields: [procurementLocationId], references: [id], onDelete: Restrict)
+  registeredBy        Employee @relation("VehicleRegisteredBy", fields: [registeredById], references: [id], onDelete: Restrict)
+
+  @@index([procurementLocationId])
+  @@index([registeredById])
+  @@index([status])
+  @@map("vehicles")
+}
+
+enum VehicleStatus {
+  PROCURED
+  IN_TRANSIT
+  IN_INVENTORY
+  UNDER_REPAIR
+  SOLD
 }
