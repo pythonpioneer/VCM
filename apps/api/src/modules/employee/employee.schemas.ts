@@ -12,6 +12,7 @@ export const employeeListItemSchema = Type.Object({
 	phone: fields.nullablePhone,
 	role: Type.Enum(EmployeeRole),
 	locationId: fields.nullableLocationId,
+	locationName: Type.Union([fields.locationName, Type.Null()]),
 	isActive: Type.Boolean(),
 	createdAt: fields.timestamp,
 	updatedAt: fields.timestamp,

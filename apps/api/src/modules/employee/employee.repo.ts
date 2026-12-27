@@ -9,6 +9,7 @@ export interface EmployeeRecord {
 	phone: string | null;
 	role: EmployeeRole;
 	locationId: string | null;
+	locationName: string | null;
 	isActive: boolean;
 	createdAt: Date;
 	updatedAt: Date;
@@ -43,10 +44,41 @@ const employeePublicSelect = {
 	phone: true,
 	role: true,
 	locationId: true,
+	location: { select: { name: true } },
 	isActive: true,
 	createdAt: true,
 	updatedAt: true,
 } as const;
+
+interface EmployeeRow {
+	id: string;
+	employeeCode: string;
+	name: string;
+	email: string;
+	phone: string | null;
+	role: EmployeeRole;
+	locationId: string | null;
+	location: { name: string } | null;
+	isActive: boolean;
+	createdAt: Date;
+	updatedAt: Date;
+}
+
+function toEmployeeRecord(row: EmployeeRow): EmployeeRecord {
+	return {
+		id: row.id,
+		employeeCode: row.employeeCode,
+		name: row.name,
+		email: row.email,
+		phone: row.phone,
+		role: row.role,
+		locationId: row.locationId,
+		locationName: row.location?.name ?? null,
+		isActive: row.isActive,
+		createdAt: row.createdAt,
+		updatedAt: row.updatedAt,
+	};
+}
 
 /**
  * Fetches employees for the public list query.
@@ -78,7 +110,7 @@ export async function findAllEmployees(
 		...(hasLocationFilter ? { location: { is: locationFilter } } : {}),
 	};
 
-	const [employees, total] = await Promise.all([
+	const [rows, total] = await Promise.all([
 		database.client.employee.findMany({
 			where,
 			select: employeePublicSelect,
@@ -87,24 +119,25 @@ export async function findAllEmployees(
 		database.client.employee.count({ where }),
 	]);
 
-	return { employees, total };
+	return { employees: rows.map(toEmployeeRecord), total };
 }
 
 export async function findEmployeeById(
 	database: DatabaseService,
 	employeeId: string,
 ): Promise<EmployeeRecord | null> {
-	return database.client.employee.findUnique({
+	const row = await database.client.employee.findUnique({
 		where: { id: employeeId },
 		select: employeePublicSelect,
 	});
+	return row === null ? null : toEmployeeRecord(row);
 }
 
 export async function createEmployeeRecord(
 	database: DatabaseService,
 	input: CreateEmployeeRecordInput,
 ): Promise<EmployeeRecord> {
-	return database.client.employee.create({
+	const row = await database.client.employee.create({
 		data: {
 			employeeCode: input.employeeCode,
 			name: input.name,
@@ -116,4 +149,5 @@ export async function createEmployeeRecord(
 		},
 		select: employeePublicSelect,
 	});
+	return toEmployeeRecord(row);
 }

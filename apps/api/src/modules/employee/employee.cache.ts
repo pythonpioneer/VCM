@@ -3,9 +3,9 @@ import { EmployeeRole } from '@vcm/database/client';
 import type { RedisService } from '#/lib/redis/redis.ts';
 import type { EmployeeListFilters, EmployeeListResult, EmployeeRecord } from './employee.repo.ts';
 
-export const EMPLOYEE_LIST_CACHE_PREFIX = 'employees:list:v1:';
+export const EMPLOYEE_LIST_CACHE_PREFIX = 'employees:list:v2:';
 export const EMPLOYEE_LIST_CACHE_TTL_SECONDS = 15 * 60;
-export const EMPLOYEE_ME_CACHE_PREFIX = 'employees:me:v1:';
+export const EMPLOYEE_ME_CACHE_PREFIX = 'employees:me:v2:';
 export const EMPLOYEE_ME_CACHE_TTL_SECONDS = 6 * 60 * 60;
 const INVALIDATION_BATCH_SIZE = 100;
 const EMPLOYEE_ROLE_VALUES = new Set<string>(Object.values(EmployeeRole));
@@ -39,7 +39,8 @@ function parseEmployeeRecord(value: unknown): EmployeeRecord | null {
 		return null;
 	}
 
-	const { id, employeeCode, name, email, phone, role, locationId, isActive } = value;
+	const { id, employeeCode, name, email, phone, role, locationId, locationName, isActive } =
+		value;
 	const createdAt = parseDate(value.createdAt);
 	const updatedAt = parseDate(value.updatedAt);
 
@@ -52,6 +53,7 @@ function parseEmployeeRecord(value: unknown): EmployeeRecord | null {
 		typeof role !== 'string' ||
 		!isEmployeeRole(role) ||
 		(locationId !== null && typeof locationId !== 'string') ||
+		(locationName !== null && typeof locationName !== 'string') ||
 		typeof isActive !== 'boolean' ||
 		createdAt === null ||
 		updatedAt === null
@@ -67,6 +69,7 @@ function parseEmployeeRecord(value: unknown): EmployeeRecord | null {
 		phone,
 		role,
 		locationId,
+		locationName,
 		isActive,
 		createdAt,
 		updatedAt,

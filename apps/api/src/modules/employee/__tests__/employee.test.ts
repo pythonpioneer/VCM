@@ -50,6 +50,8 @@ const publicEmployee = {
 	role: EmployeeRole.ADMIN,
 	// biome-ignore lint/nursery/noNull: expected response preserves nullable locationId.
 	locationId: null,
+	// biome-ignore lint/nursery/noNull: expected response preserves nullable location name.
+	locationName: null,
 	isActive: true,
 	createdAt: '2026-12-25T00:00:00.000Z',
 	updatedAt: '2026-12-25T00:05:00.000Z',
@@ -109,6 +111,7 @@ describe('employee routes', () => {
 				phone: true,
 				role: true,
 				locationId: true,
+				location: { select: { name: true } },
 				isActive: true,
 				createdAt: true,
 				updatedAt: true,
@@ -128,7 +131,9 @@ describe('employee routes', () => {
 			const response = await app.inject({
 				method: 'GET',
 				url: '/employees',
-				headers: bearerHeaders(createAccessToken({ role: EmployeeRole.OPERATIONS_MANAGER })),
+				headers: bearerHeaders(
+					createAccessToken({ role: EmployeeRole.OPERATIONS_MANAGER }),
+				),
 			});
 
 			expect(response.statusCode).toBe(200);
@@ -559,6 +564,7 @@ describe('create employee route', () => {
 			expect(response.statusCode).toBe(201);
 			expect(response.json()).toEqual({
 				...createdEmployee,
+				locationName: null,
 				createdAt: '2026-12-26T00:00:00.000Z',
 				updatedAt: '2026-12-26T00:00:00.000Z',
 			});
@@ -590,6 +596,7 @@ describe('create employee route', () => {
 				phone: true,
 				role: true,
 				locationId: true,
+				location: { select: { name: true } },
 				isActive: true,
 				createdAt: true,
 				updatedAt: true,
@@ -656,6 +663,7 @@ describe('create employee route', () => {
 					publicEmployee,
 					{
 						...createdEmployee,
+						locationName: null,
 						createdAt: '2026-12-26T00:00:00.000Z',
 						updatedAt: '2026-12-26T00:00:00.000Z',
 					},
@@ -863,6 +871,7 @@ describe('current employee route', () => {
 					phone: true,
 					role: true,
 					locationId: true,
+					location: { select: { name: true } },
 					isActive: true,
 					createdAt: true,
 					updatedAt: true,
@@ -936,7 +945,7 @@ describe('current employee route', () => {
 		}
 	});
 
-		it('returns 401 when unauthenticated', async () => {
+	it('returns 401 when unauthenticated', async () => {
 		const employeeFindUnique = vi.fn<EmployeeFindUnique>(async () => employeeRow);
 		const database = createFakeDatabaseService({ employeeFindUnique });
 		const app = await buildApp({ database, redis: createFakeRedisService() });

@@ -24,6 +24,7 @@ const employee: EmployeeRecord = {
 	phone: null,
 	role: EmployeeRole.ADMIN,
 	locationId: null,
+	locationName: null,
 	isActive: true,
 	createdAt: new Date('2026-12-25T00:00:00.000Z'),
 	updatedAt: new Date('2026-12-25T00:05:00.000Z'),

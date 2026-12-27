@@ -18,6 +18,7 @@ export interface EmployeeListItem {
 	phone: string | null;
 	role: EmployeeRole;
 	locationId: string | null;
+	locationName: string | null;
 	isActive: boolean;
 	createdAt: string;
 	updatedAt: string;
@@ -39,6 +40,7 @@ function toEmployeeListItem(employee: EmployeeRecord): EmployeeListItem {
 		phone: employee.phone,
 		role: employee.role,
 		locationId: employee.locationId,
+		locationName: employee.locationName,
 		isActive: employee.isActive,
 		createdAt: employee.createdAt.toISOString(),
 		updatedAt: employee.updatedAt.toISOString(),
