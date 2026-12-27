@@ -6,12 +6,12 @@ import { DUMMY_VEHICLES } from '../dummy-vehicles.fixtures.ts';
 
 const EXPECTED_ROLE_COUNTS: Record<EmployeeRole, number> = {
 	ADMIN: 1,
-	OPERATIONS_MANAGER: 2,
-	WAREHOUSE_EMPLOYEE: 2,
-	WORKSHOP_EMPLOYEE: 2,
-	SHOWROOM_EMPLOYEE: 2,
+	OPERATIONS_MANAGER: 4,
+	WAREHOUSE_EMPLOYEE: 4,
+	WORKSHOP_EMPLOYEE: 4,
+	SHOWROOM_EMPLOYEE: 4,
 	RUNNER: 4,
-	VIEWER: 0,
+	VIEWER: 4,
 };
 
 describe('dummy seed fixtures', () => {
@@ -65,20 +65,20 @@ describe('dummy seed fixtures', () => {
 			counts[employee.role] += 1;
 		}
 
-		expect(DUMMY_EMPLOYEES).toHaveLength(13);
+		expect(DUMMY_EMPLOYEES).toHaveLength(25);
 		expect(counts).toEqual(EXPECTED_ROLE_COUNTS);
 
 		const locationByCode: ReadonlyMap<string, string | undefined> = new Map(
 			DUMMY_EMPLOYEES.map((employee) => [employee.employeeCode, employee.locationCode]),
 		);
-		expect(locationByCode.get('ADM-001')).toBeUndefined();
-		expect(locationByCode.get('OM-001')).toBeUndefined();
+		expect(locationByCode.get('ADM-001')).toBe('PROC-GGN');
+		expect(locationByCode.get('OM-001')).toBe('PROC-GGN');
 		expect(locationByCode.get('WH-001')).toBe('WH-GGN');
-		expect(locationByCode.get('WH-002')).toBe('WH-NCR');
+		expect(locationByCode.get('WH-003')).toBe('WH-NCR');
 		expect(locationByCode.get('WS-001')).toBe('WS-GGN');
-		expect(locationByCode.get('WS-002')).toBe('WS-GGN');
-		expect(locationByCode.get('SH-001')).toBe('ST-GGN');
-		expect(locationByCode.get('SH-002')).toBe('ST-NCR');
+		expect(locationByCode.get('SR-001')).toBe('ST-GGN');
+		expect(locationByCode.get('SR-003')).toBe('ST-NCR');
+		expect(locationByCode.get('VW-001')).toBe('PROC-GGN');
 		for (const runnerCode of ['RN-001', 'RN-002', 'RN-003', 'RN-004']) {
 			expect(locationByCode.get(runnerCode)).toBeUndefined();
 		}
@@ -105,6 +105,17 @@ describe('dummy seed fixtures', () => {
 			expect(employeeCodes.has(vehicle.registeredByEmployeeCode), vehicle.vehicleCode).toBe(
 				true,
 			);
+			if (vehicle.currentLocationCode !== undefined) {
+				expect(locationCodes.has(vehicle.currentLocationCode), vehicle.vehicleCode).toBe(
+					true,
+				);
+			}
+			if (vehicle.currentCustodianEmployeeCode !== undefined) {
+				expect(
+					employeeCodes.has(vehicle.currentCustodianEmployeeCode),
+					vehicle.vehicleCode,
+				).toBe(true);
+			}
 			expect(Object.values(VehicleStatus)).toContain(vehicle.status);
 		}
 	});

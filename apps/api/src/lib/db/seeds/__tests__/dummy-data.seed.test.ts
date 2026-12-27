@@ -50,6 +50,8 @@ interface StoredVehicle {
 	status: VehicleStatus;
 	procurementLocationId: string;
 	registeredById: string;
+	currentLocationId?: string | null;
+	currentCustodianId?: string | null;
 }
 
 interface FakeSeedClient {
@@ -191,6 +193,8 @@ function createFakeSeedClient(): FakeSeedClient {
 						status: item.status ?? ('PROCURED' as VehicleStatus),
 						procurementLocationId: item.procurementLocationId,
 						registeredById: item.registeredById,
+						currentLocationId: item.currentLocationId ?? null,
+						currentCustodianId: item.currentCustodianId ?? null,
 					});
 					count += 1;
 				}
@@ -225,7 +229,7 @@ describe('seedDummyData', () => {
 
 		expect(result).toEqual({
 			locations: { expected: 7, inserted: 7 },
-			employees: { expected: 13, inserted: 13 },
+			employees: { expected: 25, inserted: 25 },
 			vehicles: { expected: 10, inserted: 10 },
 		});
 		expect(fake.locations).toHaveLength(DUMMY_LOCATIONS.length);
@@ -265,6 +269,16 @@ describe('seedDummyData', () => {
 			expect(stored?.registeredById).toBe(
 				employeeByCode.get(fixture.registeredByEmployeeCode)?.id,
 			);
+			const expectedCurrentLocationId =
+				fixture.currentLocationCode === undefined
+					? null
+					: (locationIdByCode.get(fixture.currentLocationCode) ?? null);
+			const expectedCurrentCustodianId =
+				fixture.currentCustodianEmployeeCode === undefined
+					? null
+					: (employeeByCode.get(fixture.currentCustodianEmployeeCode)?.id ?? null);
+			expect(stored?.currentLocationId).toBe(expectedCurrentLocationId);
+			expect(stored?.currentCustodianId).toBe(expectedCurrentCustodianId);
 			expect(stored?.brand).toBe(fixture.brand);
 			expect(stored?.model).toBe(fixture.model);
 			expect(stored?.status).toBe(fixture.status);
@@ -298,7 +312,7 @@ describe('seedDummyData', () => {
 
 		const first = await seedDummyData(client, { password });
 		expect(first.locations.inserted).toBe(7);
-		expect(first.employees.inserted).toBe(13);
+		expect(first.employees.inserted).toBe(25);
 		expect(first.vehicles.inserted).toBe(10);
 
 		const existingEmployee = fake.employees[0];
@@ -326,7 +340,7 @@ describe('seedDummyData', () => {
 
 		expect(second).toEqual({
 			locations: { expected: 7, inserted: 0 },
-			employees: { expected: 13, inserted: 0 },
+			employees: { expected: 25, inserted: 0 },
 			vehicles: { expected: 10, inserted: 0 },
 		});
 		expect(fake.employees).toEqual(employeeSnapshot);

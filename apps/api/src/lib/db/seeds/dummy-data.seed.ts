@@ -176,6 +176,22 @@ export async function seedDummyData(
 				employeeIdByCode,
 				`vehicle "${fixture.vehicleCode}"`,
 			),
+			currentLocationId:
+				fixture.currentLocationCode === undefined
+					? null
+					: resolveRequiredLocationId(
+							fixture.currentLocationCode,
+							locationIdByCode,
+							`vehicle "${fixture.vehicleCode}" current location`,
+						),
+			currentCustodianId:
+				fixture.currentCustodianEmployeeCode === undefined
+					? null
+					: resolveEmployeeId(
+							fixture.currentCustodianEmployeeCode,
+							employeeIdByCode,
+							`vehicle "${fixture.vehicleCode}" current custodian`,
+						),
 		}));
 
 		const vehicleResult =
