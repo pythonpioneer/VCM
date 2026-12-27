@@ -54,7 +54,6 @@ export const rolePermissions: Record<EmployeeRole, readonly Permission[]> = {
 	[EmployeeRole.WAREHOUSE_EMPLOYEE]: [
 		Permission.EMPLOYEE_READ_SELF,
 
-		Permission.VEHICLE_READ_ANY,
 		Permission.VEHICLE_READ_LOCATION,
 		Permission.VEHICLE_READ_HISTORY,
 
