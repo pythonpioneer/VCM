@@ -49,8 +49,6 @@ export const rolePermissions: Record<EmployeeRole, readonly Permission[]> = {
 
 		// Location
 		Permission.LOCATION_READ_ANY,
-		Permission.LOCATION_CREATE,
-		Permission.LOCATION_UPDATE,
 	],
 
 	[EmployeeRole.WAREHOUSE_EMPLOYEE]: [
