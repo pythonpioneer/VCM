@@ -12,9 +12,9 @@ export const rolePermissions: Record<EmployeeRole, readonly Permission[]> = {
 
 		// Vehicle
 		Permission.VEHICLE_CREATE,
+		Permission.VEHICLE_UPDATE,
 		Permission.VEHICLE_READ_ANY,
 		Permission.VEHICLE_READ_LOCATION,
-		Permission.VEHICLE_UPDATE,
 		Permission.VEHICLE_READ_HISTORY,
 
 		// Custody
@@ -36,9 +36,9 @@ export const rolePermissions: Record<EmployeeRole, readonly Permission[]> = {
 
 		// Vehicle
 		Permission.VEHICLE_CREATE,
+		Permission.VEHICLE_UPDATE,
 		Permission.VEHICLE_READ_ANY,
 		Permission.VEHICLE_READ_LOCATION,
-		Permission.VEHICLE_UPDATE,
 		Permission.VEHICLE_READ_HISTORY,
 
 		// Custody
@@ -54,6 +54,7 @@ export const rolePermissions: Record<EmployeeRole, readonly Permission[]> = {
 	[EmployeeRole.WAREHOUSE_EMPLOYEE]: [
 		Permission.EMPLOYEE_READ_SELF,
 
+		Permission.VEHICLE_READ_ANY,
 		Permission.VEHICLE_READ_LOCATION,
 		Permission.VEHICLE_READ_HISTORY,
 
