@@ -55,6 +55,21 @@ export interface LocationFindUniqueQuery {
 
 export type LocationFindUnique = (query: LocationFindUniqueQuery) => Promise<unknown>;
 
+export interface VehicleFindManyQuery {
+	select?: Record<string, boolean>;
+	orderBy?: { createdAt?: 'asc' | 'desc' };
+}
+
+export type VehicleFindMany = (query: VehicleFindManyQuery) => Promise<unknown[]>;
+export type VehicleCount = () => Promise<number>;
+
+export interface VehicleCreateArgs {
+	data: Record<string, unknown>;
+	select?: Record<string, boolean>;
+}
+
+export type VehicleCreate = (args: VehicleCreateArgs) => Promise<unknown>;
+
 export interface RefreshTokenCreateArgs {
 	data: { employeeId: string; tokenHash: string; expiresAt: Date };
 	select?: Record<string, boolean>;
@@ -85,6 +100,9 @@ export interface FakeDatabaseOptions {
 	locationFindMany?: LocationFindMany;
 	locationCount?: LocationCount;
 	locationFindUnique?: LocationFindUnique;
+	vehicleFindMany?: VehicleFindMany;
+	vehicleCount?: VehicleCount;
+	vehicleCreate?: VehicleCreate;
 	refreshTokenCreate?: (args: RefreshTokenCreateArgs) => Promise<unknown>;
 	refreshTokenFindUnique?: (args: RefreshTokenFindUniqueArgs) => Promise<unknown>;
 	refreshTokenUpdateMany?: (args: RefreshTokenUpdateManyArgs) => Promise<{ count: number }>;
@@ -111,6 +129,11 @@ export function createFakeDatabaseService(
 			? {}
 			: { findUnique: options.locationFindUnique }),
 	};
+	const vehicle = {
+		...(options?.vehicleFindMany === undefined ? {} : { findMany: options.vehicleFindMany }),
+		...(options?.vehicleCount === undefined ? {} : { count: options.vehicleCount }),
+		...(options?.vehicleCreate === undefined ? {} : { create: options.vehicleCreate }),
+	};
 	const refreshToken = {
 		...(options?.refreshTokenCreate === undefined
 			? {}
@@ -126,6 +149,7 @@ export function createFakeDatabaseService(
 	const client = {
 		employee,
 		location,
+		vehicle,
 		refreshToken,
 		$transaction: async (callback: unknown) => {
 			if (typeof callback !== 'function') {

@@ -1,0 +1,86 @@
+import type { VehicleStatus } from '@vcm/database/client';
+import type { DatabaseService } from '#/lib/db/database.ts';
+
+export interface VehicleRecord {
+	id: string;
+	vehicleCode: string;
+	chassisNumber: string;
+	engineNumber: string | null;
+	registrationNumber: string | null;
+	brand: string;
+	model: string;
+	variant: string | null;
+	color: string | null;
+	status: VehicleStatus;
+	procurementLocationId: string;
+	registeredById: string;
+	createdAt: Date;
+	updatedAt: Date;
+}
+
+export interface CreateVehicleRecordInput {
+	vehicleCode: string;
+	chassisNumber: string;
+	engineNumber: string | null;
+	registrationNumber: string | null;
+	brand: string;
+	model: string;
+	variant: string | null;
+	color: string | null;
+	status?: VehicleStatus;
+	procurementLocationId: string;
+	registeredById: string;
+}
+
+export interface VehicleListResult {
+	vehicles: VehicleRecord[];
+	total: number;
+}
+
+const vehiclePublicSelect = {
+	id: true,
+	vehicleCode: true,
+	chassisNumber: true,
+	engineNumber: true,
+	registrationNumber: true,
+	brand: true,
+	model: true,
+	variant: true,
+	color: true,
+	status: true,
+	procurementLocationId: true,
+	registeredById: true,
+	createdAt: true,
+	updatedAt: true,
+} as const;
+
+export async function findAllVehicles(database: DatabaseService): Promise<VehicleListResult> {
+	const vehicles = await database.client.vehicle.findMany({
+		select: vehiclePublicSelect,
+		orderBy: { createdAt: 'desc' },
+	});
+
+	return { vehicles, total: vehicles.length };
+}
+
+export async function createVehicleRecord(
+	database: DatabaseService,
+	input: CreateVehicleRecordInput,
+): Promise<VehicleRecord> {
+	return database.client.vehicle.create({
+		data: {
+			vehicleCode: input.vehicleCode,
+			chassisNumber: input.chassisNumber,
+			engineNumber: input.engineNumber,
+			registrationNumber: input.registrationNumber,
+			brand: input.brand,
+			model: input.model,
+			variant: input.variant,
+			color: input.color,
+			...(input.status === undefined ? {} : { status: input.status }),
+			procurementLocationId: input.procurementLocationId,
+			registeredById: input.registeredById,
+		},
+		select: vehiclePublicSelect,
+	});
+}

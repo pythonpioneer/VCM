@@ -1,0 +1,44 @@
+import { Type } from '@sinclair/typebox';
+import { VehicleStatus } from '@vcm/database/client';
+import { fields } from '@vcm/shared/validationSchema/fields';
+
+// Public vehicle projection. qrCode is omitted from list/create responses to avoid
+// exposing a scannable credential broadly; dedicated lookup flows can return it when needed.
+export const vehicleListItemSchema = Type.Object({
+	id: fields.uuid,
+	vehicleCode: fields.vehicleCode,
+	chassisNumber: fields.chassisNumber,
+	engineNumber: fields.nullableEngineNumber,
+	registrationNumber: fields.nullableRegistrationNumber,
+	brand: fields.vehicleBrand,
+	model: fields.vehicleModel,
+	variant: fields.nullableVehicleVariant,
+	color: fields.nullableVehicleColor,
+	status: Type.Enum(VehicleStatus),
+	procurementLocationId: fields.uuid,
+	registeredById: fields.uuid,
+	createdAt: fields.timestamp,
+	updatedAt: fields.timestamp,
+});
+
+export const vehicleListResponseSchema = Type.Object({
+	vehicles: Type.Array(vehicleListItemSchema),
+	total: Type.Integer({ minimum: 0 }),
+});
+
+export const vehicleCreateBodySchema = Type.Object({
+	vehicleCode: fields.vehicleCode,
+	chassisNumber: fields.chassisNumber,
+	engineNumber: Type.Optional(fields.nullableEngineNumber),
+	registrationNumber: Type.Optional(fields.nullableRegistrationNumber),
+	brand: fields.vehicleBrand,
+	model: fields.vehicleModel,
+	variant: Type.Optional(fields.nullableVehicleVariant),
+	color: Type.Optional(fields.nullableVehicleColor),
+	status: Type.Optional(Type.Enum(VehicleStatus)),
+	procurementLocationId: fields.uuid,
+});
+
+export const vehicleParamsSchema = Type.Object({
+	id: fields.uuid,
+});

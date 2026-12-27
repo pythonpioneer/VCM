@@ -64,5 +64,78 @@ export const fields = {
 
 	nullableLocationId: Type.Union([uuid, Type.Null()]),
 
+	vehicleCode: Type.String({
+		minLength: 3,
+		maxLength: 50,
+		pattern: '^\\s*(VEH|veh)-[A-Za-z0-9-]+\\s*$',
+	}),
+
+	chassisNumber: Type.String({
+		minLength: 3,
+		maxLength: 100,
+	}),
+
+	engineNumber: Type.String({
+		minLength: 3,
+		maxLength: 100,
+	}),
+
+	nullableEngineNumber: Type.Union([
+		Type.String({
+			minLength: 3,
+			maxLength: 100,
+		}),
+		Type.Null(),
+	]),
+
+	registrationNumber: Type.String({
+		minLength: 3,
+		maxLength: 50,
+	}),
+
+	nullableRegistrationNumber: Type.Union([
+		Type.String({
+			minLength: 3,
+			maxLength: 50,
+		}),
+		Type.Null(),
+	]),
+
+	vehicleBrand: Type.String({
+		minLength: 1,
+		maxLength: 100,
+	}),
+
+	vehicleModel: Type.String({
+		minLength: 1,
+		maxLength: 100,
+	}),
+
+	vehicleVariant: Type.String({
+		minLength: 1,
+		maxLength: 100,
+	}),
+
+	nullableVehicleVariant: Type.Union([
+		Type.String({
+			minLength: 1,
+			maxLength: 100,
+		}),
+		Type.Null(),
+	]),
+
+	vehicleColor: Type.String({
+		minLength: 1,
+		maxLength: 50,
+	}),
+
+	nullableVehicleColor: Type.Union([
+		Type.String({
+			minLength: 1,
+			maxLength: 50,
+		}),
+		Type.Null(),
+	]),
+
 	timestamp: Type.String({ format: 'date-time' }),
 };
