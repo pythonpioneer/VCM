@@ -43,13 +43,18 @@ model Employee {
   locationId   String?      @db.Uuid
   isActive     Boolean      @default(true)
 
-  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime     @updatedAt @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   location               Location?      @relation(fields: [locationId], references: [id], onDelete: Restrict)
   refreshTokens          RefreshToken[]
   registeredVehicles     Vehicle[]      @relation("VehicleRegisteredBy")
   currentCustodyVehicles Vehicle[]      @relation("VehicleCurrentCustodian")
+
+  outgoingHandovers  VehicleHandover[] @relation("HandoverFromEmployee")
+  incomingHandovers  VehicleHandover[] @relation("HandoverToEmployee")
+  initiatedHandovers VehicleHandover[] @relation("HandoverInitiatedBy")
+  respondedHandovers VehicleHandover[] @relation("HandoverRespondedBy")
 
   @@index([locationId])
   @@map("employees")
@@ -63,7 +68,7 @@ model RefreshToken {
   revokedAt  DateTime? @db.Timestamptz(3)
   createdAt  DateTime  @default(now()) @db.Timestamptz(3)
 
-  employee   Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
   @@index([employeeId])
   @@index([expiresAt])
@@ -79,42 +84,47 @@ model Location {
   createdAt DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt DateTime     @updatedAt @db.Timestamptz(3)
 
-  employees            Employee[]
-  procuredVehicles     Vehicle[] @relation("VehicleProcurementLocation")
-  currentVehicles Vehicle[] @relation("VehicleCurrentLocation")
+  employees        Employee[]
+  procuredVehicles Vehicle[]  @relation("VehicleProcurementLocation")
+  currentVehicles  Vehicle[]  @relation("VehicleCurrentLocation")
+
+  outgoingHandovers VehicleHandover[] @relation("HandoverFromLocation")
+  incomingHandovers VehicleHandover[] @relation("HandoverToLocation")
 
   @@index([type])
   @@map("locations")
 }
 
 model Vehicle {
-  id                    String          @id @default(uuid()) @db.Uuid
-  vehicleCode           String          @unique
-  chassisNumber         String          @unique
-  engineNumber          String?         @unique
-  registrationNumber    String?         @unique
+  id                 String  @id @default(uuid()) @db.Uuid
+  vehicleCode        String  @unique
+  chassisNumber      String  @unique
+  engineNumber       String? @unique
+  registrationNumber String? @unique
 
-  brand                 String
-  model                 String
-  variant               String?
-  color                 String?
+  brand   String
+  model   String
+  variant String?
+  color   String?
 
-  qrCode                String          @unique @default(uuid()) @db.Uuid
-  status                VehicleStatus   @default(PROCURED)
+  qrCode String        @unique @default(uuid()) @db.Uuid
+  status VehicleStatus @default(PROCURED)
 
-  procurementLocationId String          @db.Uuid
-  registeredById        String          @db.Uuid
+  procurementLocationId String @db.Uuid
+  registeredById        String @db.Uuid
 
-  currentLocationId     String?         @db.Uuid
-  currentCustodianId    String?         @db.Uuid
+  currentLocationId  String? @db.Uuid
+  currentCustodianId String? @db.Uuid
 
-  createdAt             DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt             DateTime        @updatedAt @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  procurementLocation Location @relation("VehicleProcurementLocation", fields: [procurementLocationId], references: [id], onDelete: Restrict)
-  registeredBy Employee @relation("VehicleRegisteredBy", fields: [registeredById], references: [id], onDelete: Restrict)
-  currentLocation Location? @relation("VehicleCurrentLocation", fields: [currentLocationId], references: [id], onDelete: Restrict)
-  currentCustodian Employee? @relation("VehicleCurrentCustodian", fields: [currentCustodianId], references: [id], onDelete: Restrict)
+  procurementLocation Location  @relation("VehicleProcurementLocation", fields: [procurementLocationId], references: [id], onDelete: Restrict)
+  registeredBy        Employee  @relation("VehicleRegisteredBy", fields: [registeredById], references: [id], onDelete: Restrict)
+  currentLocation     Location? @relation("VehicleCurrentLocation", fields: [currentLocationId], references: [id], onDelete: Restrict)
+  currentCustodian    Employee? @relation("VehicleCurrentCustodian", fields: [currentCustodianId], references: [id], onDelete: Restrict)
+
+  handovers VehicleHandover[]
 
   @@index([procurementLocationId])
   @@index([registeredById])
@@ -130,4 +140,62 @@ enum VehicleStatus {
   IN_INVENTORY
   UNDER_REPAIR
   SOLD
+}
+
+enum HandoverStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELLED
+}
+
+enum CustodyType {
+  LOCATION
+  EMPLOYEE
+}
+
+model VehicleHandover {
+  id        String @id @default(uuid()) @db.Uuid
+  vehicleId String @db.Uuid
+
+  fromType       CustodyType
+  fromLocationId String?     @db.Uuid
+  fromEmployeeId String?     @db.Uuid
+
+  toType       CustodyType
+  toLocationId String?     @db.Uuid
+  toEmployeeId String?     @db.Uuid
+
+  initiatedById String  @db.Uuid
+  respondedById String? @db.Uuid
+
+  status  HandoverStatus @default(PENDING)
+  remarks String?
+
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  respondedAt DateTime? @db.Timestamptz(3)
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+
+  fromLocation Location? @relation("HandoverFromLocation", fields: [fromLocationId], references: [id], onDelete: Restrict)
+
+  toLocation Location? @relation("HandoverToLocation", fields: [toLocationId], references: [id], onDelete: Restrict)
+
+  fromEmployee Employee? @relation("HandoverFromEmployee", fields: [fromEmployeeId], references: [id], onDelete: Restrict)
+
+  toEmployee Employee? @relation("HandoverToEmployee", fields: [toEmployeeId], references: [id], onDelete: Restrict)
+
+  initiatedBy Employee @relation("HandoverInitiatedBy", fields: [initiatedById], references: [id], onDelete: Restrict)
+
+  respondedBy Employee? @relation("HandoverRespondedBy", fields: [respondedById], references: [id], onDelete: Restrict)
+
+  @@index([vehicleId, createdAt])
+  @@index([status])
+  @@index([toLocationId, status])
+  @@index([toEmployeeId, status])
+  @@index([fromLocationId, status])
+  @@index([fromEmployeeId, status])
+  @@index([initiatedById])
+  @@index([respondedById])
+  @@map("vehicle_handovers")
 }
