@@ -50,7 +50,7 @@ async function issueSession(
 	employee: AuthEmployeeProfile,
 ): Promise<AuthResult> {
 	const accessToken = signAccessToken(
-		{ sub: employee.id, role: employee.role },
+		{ sub: employee.id, role: employee.role, locationId: employee.locationId },
 		{
 			secret: env.JWT_ACCESS_SECRET,
 			ttlSeconds: env.ACCESS_TOKEN_TTL_SECONDS,
@@ -139,7 +139,11 @@ export async function refreshSession(
 	}
 
 	const accessToken = signAccessToken(
-		{ sub: storedToken.employee.id, role: storedToken.employee.role },
+		{
+			sub: storedToken.employee.id,
+			role: storedToken.employee.role,
+			locationId: storedToken.employee.locationId,
+		},
 		{
 			secret: env.JWT_ACCESS_SECRET,
 			ttlSeconds: env.ACCESS_TOKEN_TTL_SECONDS,

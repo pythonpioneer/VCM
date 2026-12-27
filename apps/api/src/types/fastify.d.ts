@@ -6,6 +6,7 @@ import type { FastifyRequest, FastifyReply, preHandlerHookHandler } from "fastif
 export interface AuthContext {
     employeeId: string;
     role?: EmployeeRole;
+    locationId: string | null;
 }
 
 declare module "fastify" {
@@ -20,5 +21,6 @@ declare module "fastify" {
         ): Promise<void>;
 
         authorize(permissions: Permission[]): preHandlerHookHandler;
+        authorizeAny(permissions: Permission[]): preHandlerHookHandler;
     }
 }

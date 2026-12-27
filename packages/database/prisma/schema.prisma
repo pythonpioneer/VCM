@@ -49,6 +49,7 @@ model Employee {
   location           Location?      @relation(fields: [locationId], references: [id], onDelete: Restrict)
   refreshTokens      RefreshToken[]
   registeredVehicles Vehicle[]      @relation("VehicleRegisteredBy")
+  custodiedVehicles Vehicle[] @relation("VehicleCurrentCustodian")
 
   @@index([locationId])
   @@map("employees")
@@ -77,39 +78,48 @@ model Location {
   isActive  Boolean      @default(true)
   createdAt DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt DateTime     @updatedAt @db.Timestamptz(3)
+
   employees            Employee[]
   procuredVehicles     Vehicle[] @relation("VehicleProcurementLocation")
+  currentVehicles Vehicle[] @relation("VehicleCurrentLocation")
 
   @@index([type])
   @@map("locations")
 }
 
 model Vehicle {
-  id                 String        @id @default(uuid()) @db.Uuid
-  vehicleCode        String        @unique
-  chassisNumber      String        @unique
-  engineNumber       String?       @unique
-  registrationNumber String?       @unique
+  id                    String          @id @default(uuid()) @db.Uuid
+  vehicleCode           String          @unique
+  chassisNumber         String          @unique
+  engineNumber          String?         @unique
+  registrationNumber    String?         @unique
 
-  brand              String
-  model              String
-  variant            String?
-  color              String?
+  brand                 String
+  model                 String
+  variant               String?
+  color                 String?
 
-  qrCode             String        @unique @default(uuid()) @db.Uuid
-  status             VehicleStatus @default(PROCURED)
+  qrCode                String          @unique @default(uuid()) @db.Uuid
+  status                VehicleStatus   @default(PROCURED)
 
-  procurementLocationId String      @db.Uuid
-  registeredById       String      @db.Uuid
+  procurementLocationId String          @db.Uuid
+  registeredById        String          @db.Uuid
 
-  createdAt          DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime      @updatedAt @db.Timestamptz(3)
+  currentLocationId     String?         @db.Uuid
+  currentCustodianId    String?         @db.Uuid
+
+  createdAt             DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime        @updatedAt @db.Timestamptz(3)
 
   procurementLocation Location @relation("VehicleProcurementLocation", fields: [procurementLocationId], references: [id], onDelete: Restrict)
-  registeredBy        Employee @relation("VehicleRegisteredBy", fields: [registeredById], references: [id], onDelete: Restrict)
+  registeredBy Employee @relation("VehicleRegisteredBy", fields: [registeredById], references: [id], onDelete: Restrict)
+  currentLocation Location? @relation("VehicleCurrentLocation", fields: [currentLocationId], references: [id], onDelete: Restrict)
+  currentCustodian Employee? @relation("VehicleCurrentCustodian", fields: [currentCustodianId], references: [id], onDelete: Restrict)
 
   @@index([procurementLocationId])
   @@index([registeredById])
+  @@index([currentLocationId])
+  @@index([currentCustodianId])
   @@index([status])
   @@map("vehicles")
 }

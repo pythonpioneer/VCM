@@ -30,8 +30,7 @@ export const vehicleListOptions: FastifySchema = {
 export const vehicleGetOptions: FastifySchema = {
 	tags: ['Vehicles'],
 	summary: 'Get vehicle details',
-	description:
-		'Returns complete vehicle details for the given vehicle ID. Requires vehicle:read:any permission.',
+	description: 'Returns complete vehicle details for the given vehicle ID.',
 	params: vehicleParamsSchema,
 	response: {
 		[StatusCode.OK]: {

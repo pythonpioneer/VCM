@@ -43,6 +43,7 @@ export const authenticatePlugin = fp(
 			request.auth = {
 				employeeId: payload.sub,
 				role: payload.role,
+				locationId: payload.locationId ?? null,
 			};
 		});
 	},

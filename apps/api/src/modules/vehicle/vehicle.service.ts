@@ -11,6 +11,7 @@ import {
 	type VehicleDetailRecord,
 	type VehicleListResult,
 } from './vehicle.repo.ts';
+import type { VehicleAccessScope } from './vehicle.access.ts';
 
 export interface CreateVehicleInput {
 	vehicleCode: string;
@@ -56,8 +57,11 @@ function normalizeVehicleCode(vehicleCode: string): string {
 	return normalizeRequired(vehicleCode, 'Vehicle code').toUpperCase();
 }
 
-export async function listVehicles(database: DatabaseService): Promise<VehicleListResult> {
-	return findAllVehicles(database);
+export async function listVehicles(
+	database: DatabaseService,
+	scope: VehicleAccessScope,
+): Promise<VehicleListResult> {
+	return findAllVehicles(database, scope);
 }
 
 export async function getVehicleById(

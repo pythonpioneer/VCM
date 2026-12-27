@@ -7,7 +7,7 @@ const NOW = 1_800_000_000_000;
 describe('access tokens', () => {
 	it('signs and verifies a token with the expected claims', () => {
 		const signed = signAccessToken(
-			{ sub: 'employee-id', role: 'ADMIN' },
+			{ sub: 'employee-id', role: 'ADMIN', locationId: '11111111-1111-4111-8111-111111111111' },
 			{ secret: SECRET, ttlSeconds: 900, now: NOW },
 		);
 
@@ -20,6 +20,7 @@ describe('access tokens', () => {
 		expect(payload).toMatchObject({
 			sub: 'employee-id',
 			role: 'ADMIN',
+			locationId: '11111111-1111-4111-8111-111111111111',
 			type: 'access',
 			iss: 'vcm',
 			aud: 'vcm-api',

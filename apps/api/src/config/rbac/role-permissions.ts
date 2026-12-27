@@ -16,6 +16,7 @@ export const rolePermissions: Record<EmployeeRole, readonly Permission[]> = {
 		Permission.VEHICLE_READ_ANY,
 		Permission.VEHICLE_READ_LOCATION,
 		Permission.VEHICLE_READ_HISTORY,
+		Permission.VEHICLE_QR_READ,
 
 		// Custody
 		Permission.CUSTODY_TRANSFER,
@@ -40,6 +41,7 @@ export const rolePermissions: Record<EmployeeRole, readonly Permission[]> = {
 		Permission.VEHICLE_READ_ANY,
 		Permission.VEHICLE_READ_LOCATION,
 		Permission.VEHICLE_READ_HISTORY,
+		Permission.VEHICLE_QR_READ,
 
 		// Custody
 		Permission.CUSTODY_TRANSFER,

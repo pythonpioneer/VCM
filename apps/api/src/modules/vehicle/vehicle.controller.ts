@@ -11,6 +11,7 @@ import {
 	getVehicleQrCodeById,
 	listVehicles,
 } from './vehicle.service.ts';
+import { getVehicleAccessScope } from './vehicle.access.ts';
 
 export type CreateVehicleBody = Static<typeof vehicleCreateBodySchema>;
 export type VehicleParams = Static<typeof vehicleParamsSchema>;
@@ -70,7 +71,15 @@ function toVehicleDetailItem(vehicle: VehicleDetailRecord): VehicleDetailItem {
 export async function listVehiclesController(
 	request: FastifyRequest,
 ): Promise<VehicleListResponse> {
-	const result = await listVehicles(request.server.database);
+	const auth = request.auth;
+
+	if (!auth) {
+		throw new HttpError(StatusCode.UNAUTHORIZED, 'Authentication required');
+	}
+
+	const scope = getVehicleAccessScope(auth);
+
+	const result = await listVehicles(request.server.database, scope);
 	return {
 		vehicles: result.vehicles.map(toVehicleListItem),
 		total: result.total,

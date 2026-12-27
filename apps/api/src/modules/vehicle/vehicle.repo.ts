@@ -1,5 +1,6 @@
-import type { VehicleStatus } from '@vcm/database/client';
+import type { Prisma, VehicleStatus } from '@vcm/database/client';
 import type { DatabaseService } from '#/lib/db/database.ts';
+import type { VehicleAccessScope } from './vehicle.access.ts';
 
 export interface VehicleRecord {
 	id: string;
@@ -67,9 +68,14 @@ const vehicleQrCodeSelect = {
 	qrCode: true,
 } as const;
 
-export async function findAllVehicles(database: DatabaseService): Promise<VehicleListResult> {
+export async function findAllVehicles(
+	database: DatabaseService,
+	scope: VehicleAccessScope,
+): Promise<VehicleListResult> {
+	const where = getVehicleScopeWhere(scope);
+
 	const vehicles = await database.client.vehicle.findMany({
-		select: vehiclePublicSelect,
+		where,
 		orderBy: { createdAt: 'desc' },
 	});
 
@@ -116,4 +122,26 @@ export async function createVehicleRecord(
 		},
 		select: vehicleDetailSelect,
 	});
+}
+
+function getVehicleScopeWhere(scope: VehicleAccessScope): Prisma.VehicleWhereInput {
+	switch (scope.type) {
+		case 'ALL':
+			return {};
+
+		case 'LOCATION':
+			return {
+				currentLocationId: scope.locationId,
+			};
+
+		case 'CUSTODY':
+			return {
+				currentCustodianId: scope.employeeId,
+			};
+
+		default: {
+			const exhaustive: never = scope;
+			throw new Error(`Unsupported vehicle scope: ${exhaustive}`);
+		}
+	}
 }

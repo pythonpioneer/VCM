@@ -11,6 +11,7 @@ export const Permission = {
 	VEHICLE_READ_ANY: 'vehicle:read:any',
 	VEHICLE_READ: 'vehicle:read',
 	VEHICLE_READ_LOCATION: 'vehicle:read:location',
+	VEHICLE_QR_READ: 'vehicle:qr:read',
 	VEHICLE_UPDATE: 'vehicle:update',
 	VEHICLE_READ_HISTORY: 'vehicle:read:history',
 

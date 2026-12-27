@@ -24,4 +24,22 @@ export const authorizePlugin = fp(async (app) => {
 			}
 		};
 	});
+
+	app.decorate('authorizeAny', (permissions: Permission[]) => {
+		return async (request: FastifyRequest) => {
+			const auth = request.auth;
+
+			if (!auth) {
+				throw new HttpError(StatusCode.UNAUTHORIZED, 'Authentication required');
+			}
+
+			const allowed = permissions.some((permission) =>
+				hasPermission(auth.role as EmployeeRole, permission),
+			);
+
+			if (!allowed) {
+				throw new HttpError(StatusCode.FORBIDDEN, 'Insufficient permissions');
+			}
+		};
+	});
 });

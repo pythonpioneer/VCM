@@ -4,9 +4,11 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 export interface AccessTokenClaims {
 	sub: string;
 	role: string;
+	locationId?: string | null;
 }
 
 export interface AccessTokenPayload extends AccessTokenClaims {
+	locationId: string | null;
 	iat: number;
 	exp: number;
 	iss: string;
@@ -82,6 +84,9 @@ function isValidPayload(value: unknown): value is AccessTokenPayload {
 		value.sub.length > 0 &&
 		typeof value.role === 'string' &&
 		value.role.length > 0 &&
+		(value.locationId === null ||
+			value.locationId === undefined ||
+			(typeof value.locationId === 'string' && value.locationId.length > 0)) &&
 		typeof value.iat === 'number' &&
 		typeof value.exp === 'number' &&
 		value.iss === TOKEN_ISSUER &&
@@ -101,6 +106,7 @@ export function signAccessToken(
 	const payload: AccessTokenPayload = {
 		sub: claims.sub,
 		role: claims.role,
+		locationId: claims.locationId ?? null,
 		iat: issuedAt,
 		exp: expiresAt,
 		iss: TOKEN_ISSUER,
@@ -158,5 +164,5 @@ export function verifyAccessToken(
 		throw new Error('Expired access token');
 	}
 
-	return payload;
+	return { ...payload, locationId: payload.locationId ?? null };
 }
