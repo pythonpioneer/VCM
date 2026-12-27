@@ -3,11 +3,12 @@ import type { VehicleStatus } from '@vcm/database/client';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { StatusCode } from '#/constants/statusCode.ts';
 import { HttpError } from '#/lib/errors/http-error.ts';
-import type { VehicleRecord } from './vehicle.repo.ts';
-import type { vehicleCreateBodySchema } from './vehicle.schema.ts';
-import { createVehicle, listVehicles } from './vehicle.service.ts';
+import type { VehicleDetailRecord, VehicleRecord } from './vehicle.repo.ts';
+import type { vehicleCreateBodySchema, vehicleParamsSchema } from './vehicle.schema.ts';
+import { createVehicle, getVehicleById, listVehicles } from './vehicle.service.ts';
 
 export type CreateVehicleBody = Static<typeof vehicleCreateBodySchema>;
+export type VehicleParams = Static<typeof vehicleParamsSchema>;
 
 export interface VehicleListItem {
 	id: string;
@@ -24,6 +25,10 @@ export interface VehicleListItem {
 	registeredById: string;
 	createdAt: string;
 	updatedAt: string;
+}
+
+export interface VehicleDetailItem extends VehicleListItem {
+	qrCode: string;
 }
 
 export interface VehicleListResponse {
@@ -50,6 +55,13 @@ function toVehicleListItem(vehicle: VehicleRecord): VehicleListItem {
 	};
 }
 
+function toVehicleDetailItem(vehicle: VehicleDetailRecord): VehicleDetailItem {
+	return {
+		...toVehicleListItem(vehicle),
+		qrCode: vehicle.qrCode,
+	};
+}
+
 export async function listVehiclesController(
 	request: FastifyRequest,
 ): Promise<VehicleListResponse> {
@@ -58,6 +70,13 @@ export async function listVehiclesController(
 		vehicles: result.vehicles.map(toVehicleListItem),
 		total: result.total,
 	};
+}
+
+export async function getVehicleController(
+	request: FastifyRequest<{ Params: VehicleParams }>,
+): Promise<VehicleDetailItem> {
+	const vehicle = await getVehicleById(request.server.database, request.params.vehicleId);
+	return toVehicleDetailItem(vehicle);
 }
 
 export async function createVehicleController(
@@ -70,5 +89,5 @@ export async function createVehicleController(
 	}
 
 	const vehicle = await createVehicle(request.server.database, employeeId, request.body);
-	reply.code(StatusCode.CREATED).send(toVehicleListItem(vehicle));
+	reply.code(StatusCode.CREATED).send(toVehicleDetailItem(vehicle));
 }

@@ -5,6 +5,7 @@ import { signAccessToken } from '#/lib/auth/jwt.ts';
 import {
 	createFakeDatabaseService,
 	type LocationFindUnique,
+	type VehicleFindUnique,
 } from '../../../__tests__/helpers/database.ts';
 import { createFakeRedisService } from '../../../__tests__/helpers/redis.ts';
 
@@ -45,6 +46,16 @@ const publicVehicle = {
 	registeredById: employeeId,
 	createdAt: '2026-12-27T00:00:00.000Z',
 	updatedAt: '2026-12-27T00:05:00.000Z',
+};
+
+const detailVehicleRow = {
+	...vehicleRow,
+	qrCode: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+};
+
+const publicDetailVehicle = {
+	...publicVehicle,
+	qrCode: detailVehicleRow.qrCode,
 };
 
 function createAccessToken(role: EmployeeRole = EmployeeRole.ADMIN): string {
@@ -121,7 +132,7 @@ describe('vehicle routes', () => {
 			isActive: true,
 		}));
 		const vehicleCreate = vi.fn(async (args: { data: Record<string, unknown> }) => ({
-			...vehicleRow,
+			...detailVehicleRow,
 			...args.data,
 		}));
 		const database = createFakeDatabaseService({ locationFindUnique, vehicleCreate } as never);
@@ -146,15 +157,26 @@ describe('vehicle routes', () => {
 			});
 
 			expect(response.statusCode).toBe(201);
+			expect(response.json()).toEqual({
+				...publicDetailVehicle,
+				vehicleCode: 'VEH-0011',
+				chassisNumber: 'DUM-TEST-0011',
+				engineNumber: 'DUM-ENG-0011',
+				registrationNumber: 'HR26-DUM-1011',
+				variant: 'Standard',
+				color: 'Blue',
+			});
 			expect(vehicleCreate).toHaveBeenCalledTimes(1);
 			const createArgs = vehicleCreate.mock.calls[0]?.[0] as {
 				data: Record<string, unknown>;
+				select: Record<string, boolean>;
 			};
 			expect(createArgs.data.vehicleCode).toBe('VEH-0011');
 			expect(createArgs.data.chassisNumber).toBe('DUM-TEST-0011');
 			expect(createArgs.data.engineNumber).toBe('DUM-ENG-0011');
 			expect(createArgs.data.registrationNumber).toBe('HR26-DUM-1011');
 			expect(createArgs.data.registeredById).toBe(employeeId);
+			expect(createArgs.select.qrCode).toBe(true);
 		} finally {
 			await app.close();
 		}
@@ -248,4 +270,99 @@ describe('vehicle routes', () => {
 			await app.close();
 		}
 	});
+});
+
+it('returns vehicle details by id for an authorized employee', async () => {
+	const vehicleFindUnique = vi.fn<VehicleFindUnique>(async () => detailVehicleRow);
+	const database = createFakeDatabaseService({ vehicleFindUnique } as never);
+	const app = await buildApp({ database, redis: createFakeRedisService() });
+
+	try {
+		const response = await app.inject({
+			method: 'GET',
+			url: `/vehicles/${vehicleRow.id}`,
+			headers: { authorization: `Bearer ${createAccessToken(EmployeeRole.ADMIN)}` },
+		});
+
+		expect(response.statusCode).toBe(200);
+		expect(response.json()).toEqual(publicDetailVehicle);
+		expect(vehicleFindUnique).toHaveBeenCalledWith({
+			where: { id: vehicleRow.id },
+			select: {
+				id: true,
+				vehicleCode: true,
+				chassisNumber: true,
+				engineNumber: true,
+				registrationNumber: true,
+				brand: true,
+				model: true,
+				variant: true,
+				color: true,
+				status: true,
+				procurementLocationId: true,
+				registeredById: true,
+				createdAt: true,
+				updatedAt: true,
+				qrCode: true,
+			},
+		});
+	} finally {
+		await app.close();
+	}
+});
+
+it('returns 404 when vehicle does not exist', async () => {
+	const vehicleFindUnique = vi.fn<VehicleFindUnique>(async () => null);
+	const database = createFakeDatabaseService({ vehicleFindUnique } as never);
+	const app = await buildApp({ database, redis: createFakeRedisService() });
+
+	try {
+		const response = await app.inject({
+			method: 'GET',
+			url: `/vehicles/${vehicleRow.id}`,
+			headers: { authorization: `Bearer ${createAccessToken(EmployeeRole.ADMIN)}` },
+		});
+
+		expect(response.statusCode).toBe(404);
+	} finally {
+		await app.close();
+	}
+});
+
+it('rejects vehicle detail for role without vehicle read-any permission', async () => {
+	const vehicleFindUnique = vi.fn<VehicleFindUnique>(async () => detailVehicleRow);
+	const database = createFakeDatabaseService({ vehicleFindUnique } as never);
+	const app = await buildApp({ database, redis: createFakeRedisService() });
+
+	try {
+		const response = await app.inject({
+			method: 'GET',
+			url: `/vehicles/${vehicleRow.id}`,
+			headers: { authorization: `Bearer ${createAccessToken(EmployeeRole.VIEWER)}` },
+		});
+
+		expect(response.statusCode).toBe(403);
+		expect(vehicleFindUnique).not.toHaveBeenCalled();
+	} finally {
+		await app.close();
+	}
+});
+
+it('returns 400 for invalid vehicle id param', async () => {
+	const vehicleFindUnique = vi.fn<VehicleFindUnique>(async () => detailVehicleRow);
+	const database = createFakeDatabaseService({ vehicleFindUnique } as never);
+	const app = await buildApp({ database, redis: createFakeRedisService() });
+
+	try {
+		const response = await app.inject({
+			method: 'GET',
+			url: '/vehicles/not-a-uuid',
+			headers: { authorization: `Bearer ${createAccessToken(EmployeeRole.ADMIN)}` },
+		});
+
+		expect(response.statusCode).toBe(400);
+		expect(vehicleFindUnique).not.toHaveBeenCalled();
+	} finally {
+		await app.close();
+	}
 });

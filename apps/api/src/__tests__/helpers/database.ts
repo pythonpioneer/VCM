@@ -63,6 +63,13 @@ export interface VehicleFindManyQuery {
 export type VehicleFindMany = (query: VehicleFindManyQuery) => Promise<unknown[]>;
 export type VehicleCount = () => Promise<number>;
 
+export interface VehicleFindUniqueQuery {
+	where: { id: string };
+	select?: Record<string, boolean>;
+}
+
+export type VehicleFindUnique = (query: VehicleFindUniqueQuery) => Promise<unknown>;
+
 export interface VehicleCreateArgs {
 	data: Record<string, unknown>;
 	select?: Record<string, boolean>;
@@ -102,6 +109,7 @@ export interface FakeDatabaseOptions {
 	locationFindUnique?: LocationFindUnique;
 	vehicleFindMany?: VehicleFindMany;
 	vehicleCount?: VehicleCount;
+	vehicleFindUnique?: VehicleFindUnique;
 	vehicleCreate?: VehicleCreate;
 	refreshTokenCreate?: (args: RefreshTokenCreateArgs) => Promise<unknown>;
 	refreshTokenFindUnique?: (args: RefreshTokenFindUniqueArgs) => Promise<unknown>;
@@ -132,6 +140,9 @@ export function createFakeDatabaseService(
 	const vehicle = {
 		...(options?.vehicleFindMany === undefined ? {} : { findMany: options.vehicleFindMany }),
 		...(options?.vehicleCount === undefined ? {} : { count: options.vehicleCount }),
+		...(options?.vehicleFindUnique === undefined
+			? {}
+			: { findUnique: options.vehicleFindUnique }),
 		...(options?.vehicleCreate === undefined ? {} : { create: options.vehicleCreate }),
 	};
 	const refreshToken = {

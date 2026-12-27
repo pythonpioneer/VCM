@@ -18,6 +18,10 @@ export interface VehicleRecord {
 	updatedAt: Date;
 }
 
+export interface VehicleDetailRecord extends VehicleRecord {
+	qrCode: string;
+}
+
 export interface CreateVehicleRecordInput {
 	vehicleCode: string;
 	chassisNumber: string;
@@ -54,6 +58,11 @@ const vehiclePublicSelect = {
 	updatedAt: true,
 } as const;
 
+const vehicleDetailSelect = {
+	...vehiclePublicSelect,
+	qrCode: true,
+} as const;
+
 export async function findAllVehicles(database: DatabaseService): Promise<VehicleListResult> {
 	const vehicles = await database.client.vehicle.findMany({
 		select: vehiclePublicSelect,
@@ -63,10 +72,20 @@ export async function findAllVehicles(database: DatabaseService): Promise<Vehicl
 	return { vehicles, total: vehicles.length };
 }
 
+export async function findVehicleById(
+	database: DatabaseService,
+	vehicleId: string,
+): Promise<VehicleDetailRecord | null> {
+	return database.client.vehicle.findUnique({
+		where: { id: vehicleId },
+		select: vehicleDetailSelect,
+	});
+}
+
 export async function createVehicleRecord(
 	database: DatabaseService,
 	input: CreateVehicleRecordInput,
-): Promise<VehicleRecord> {
+): Promise<VehicleDetailRecord> {
 	return database.client.vehicle.create({
 		data: {
 			vehicleCode: input.vehicleCode,
@@ -81,6 +100,6 @@ export async function createVehicleRecord(
 			procurementLocationId: input.procurementLocationId,
 			registeredById: input.registeredById,
 		},
-		select: vehiclePublicSelect,
+		select: vehicleDetailSelect,
 	});
 }

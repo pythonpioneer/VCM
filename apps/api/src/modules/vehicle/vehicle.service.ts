@@ -6,8 +6,9 @@ import { findLocationById } from '#/modules/location/location.repo.ts';
 import {
 	createVehicleRecord,
 	findAllVehicles,
+	findVehicleById,
+	type VehicleDetailRecord,
 	type VehicleListResult,
-	type VehicleRecord,
 } from './vehicle.repo.ts';
 
 export interface CreateVehicleInput {
@@ -58,11 +59,22 @@ export async function listVehicles(database: DatabaseService): Promise<VehicleLi
 	return findAllVehicles(database);
 }
 
+export async function getVehicleById(
+	database: DatabaseService,
+	vehicleId: string,
+): Promise<VehicleDetailRecord> {
+	const vehicle = await findVehicleById(database, vehicleId);
+	if (vehicle === null) {
+		throw new HttpError(StatusCode.NOT_FOUND, 'Vehicle not found');
+	}
+	return vehicle;
+}
+
 export async function createVehicle(
 	database: DatabaseService,
 	registeredById: string,
 	input: CreateVehicleInput,
-): Promise<VehicleRecord> {
+): Promise<VehicleDetailRecord> {
 	const vehicleCode = normalizeVehicleCode(input.vehicleCode);
 	const chassisNumber = normalizeRequired(input.chassisNumber, 'Chassis number').toUpperCase();
 	const brand = normalizeRequired(input.brand, 'Brand');

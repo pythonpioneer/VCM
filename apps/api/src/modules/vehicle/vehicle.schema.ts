@@ -2,8 +2,8 @@ import { Type } from '@sinclair/typebox';
 import { VehicleStatus } from '@vcm/database/client';
 import { fields } from '@vcm/shared/validationSchema/fields';
 
-// Public vehicle projection. qrCode is omitted from list/create responses to avoid
-// exposing a scannable credential broadly; dedicated lookup flows can return it when needed.
+// Public vehicle projection used by list responses. QR code is omitted from list
+// responses to avoid exposing scannable credentials broadly.
 export const vehicleListItemSchema = Type.Object({
 	id: fields.uuid,
 	vehicleCode: fields.vehicleCode,
@@ -19,6 +19,12 @@ export const vehicleListItemSchema = Type.Object({
 	registeredById: fields.uuid,
 	createdAt: fields.timestamp,
 	updatedAt: fields.timestamp,
+});
+
+// Detail/create projection includes qrCode for authorized scan/lookup flows.
+export const vehicleDetailSchema = Type.Object({
+	...vehicleListItemSchema.properties,
+	qrCode: fields.uuid,
 });
 
 export const vehicleListResponseSchema = Type.Object({
@@ -40,5 +46,5 @@ export const vehicleCreateBodySchema = Type.Object({
 });
 
 export const vehicleParamsSchema = Type.Object({
-	id: fields.uuid,
+	vehicleId: fields.uuid,
 });

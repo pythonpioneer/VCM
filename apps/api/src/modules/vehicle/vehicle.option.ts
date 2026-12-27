@@ -2,8 +2,9 @@ import type { FastifySchema } from 'fastify';
 import { StatusCode } from '#/constants/statusCode.ts';
 import {
 	vehicleCreateBodySchema,
-	vehicleListItemSchema,
+	vehicleDetailSchema,
 	vehicleListResponseSchema,
+	vehicleParamsSchema,
 } from './vehicle.schema.ts';
 
 export const vehicleListOptions: FastifySchema = {
@@ -25,6 +26,32 @@ export const vehicleListOptions: FastifySchema = {
 	},
 };
 
+export const vehicleGetOptions: FastifySchema = {
+	tags: ['Vehicles'],
+	summary: 'Get vehicle details',
+	description:
+		'Returns complete vehicle details for the given vehicle ID. Requires vehicle:read:any permission.',
+	params: vehicleParamsSchema,
+	response: {
+		[StatusCode.OK]: {
+			description: 'Vehicle details.',
+			...vehicleDetailSchema,
+		},
+		[StatusCode.BAD_REQUEST]: {
+			description: 'Invalid vehicle ID.',
+		},
+		[StatusCode.UNAUTHORIZED]: {
+			description: 'Missing or invalid access token.',
+		},
+		[StatusCode.FORBIDDEN]: {
+			description: 'Insufficient permissions.',
+		},
+		[StatusCode.NOT_FOUND]: {
+			description: 'Vehicle not found.',
+		},
+	},
+};
+
 export const vehicleCreateOptions: FastifySchema = {
 	tags: ['Vehicles'],
 	summary: 'Create vehicle',
@@ -34,7 +61,7 @@ export const vehicleCreateOptions: FastifySchema = {
 	response: {
 		[StatusCode.CREATED]: {
 			description: 'Created vehicle record.',
-			...vehicleListItemSchema,
+			...vehicleDetailSchema,
 		},
 		[StatusCode.BAD_REQUEST]: {
 			description: 'Invalid vehicle data or procurement location.',
