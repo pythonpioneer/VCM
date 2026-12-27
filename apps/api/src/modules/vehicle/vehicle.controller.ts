@@ -5,7 +5,12 @@ import { StatusCode } from '#/constants/statusCode.ts';
 import { HttpError } from '#/lib/errors/http-error.ts';
 import type { VehicleDetailRecord, VehicleRecord } from './vehicle.repo.ts';
 import type { vehicleCreateBodySchema, vehicleParamsSchema } from './vehicle.schema.ts';
-import { createVehicle, getVehicleById, listVehicles } from './vehicle.service.ts';
+import {
+	createVehicle,
+	getVehicleById,
+	getVehicleQrCodeById,
+	listVehicles,
+} from './vehicle.service.ts';
 
 export type CreateVehicleBody = Static<typeof vehicleCreateBodySchema>;
 export type VehicleParams = Static<typeof vehicleParamsSchema>;
@@ -77,6 +82,12 @@ export async function getVehicleController(
 ): Promise<VehicleDetailItem> {
 	const vehicle = await getVehicleById(request.server.database, request.params.vehicleId);
 	return toVehicleDetailItem(vehicle);
+}
+
+export async function getVehicleQrCodeController(
+	request: FastifyRequest<{ Params: VehicleParams }>,
+): Promise<{ qrCode: string }> {
+	return getVehicleQrCodeById(request.server.database, request.params.vehicleId);
 }
 
 export async function createVehicleController(

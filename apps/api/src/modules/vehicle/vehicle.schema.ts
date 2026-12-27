@@ -48,3 +48,7 @@ export const vehicleCreateBodySchema = Type.Object({
 export const vehicleParamsSchema = Type.Object({
 	vehicleId: fields.uuid,
 });
+
+export const vehicleQrCodeResponseSchema = Type.Object({
+	qrCode: fields.uuid,
+});

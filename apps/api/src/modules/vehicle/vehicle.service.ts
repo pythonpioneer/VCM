@@ -7,6 +7,7 @@ import {
 	createVehicleRecord,
 	findAllVehicles,
 	findVehicleById,
+	findVehicleQrCodeById,
 	type VehicleDetailRecord,
 	type VehicleListResult,
 } from './vehicle.repo.ts';
@@ -64,6 +65,17 @@ export async function getVehicleById(
 	vehicleId: string,
 ): Promise<VehicleDetailRecord> {
 	const vehicle = await findVehicleById(database, vehicleId);
+	if (vehicle === null) {
+		throw new HttpError(StatusCode.NOT_FOUND, 'Vehicle not found');
+	}
+	return vehicle;
+}
+
+export async function getVehicleQrCodeById(
+	database: DatabaseService,
+	vehicleId: string,
+): Promise<{ qrCode: string }> {
+	const vehicle = await findVehicleQrCodeById(database, vehicleId);
 	if (vehicle === null) {
 		throw new HttpError(StatusCode.NOT_FOUND, 'Vehicle not found');
 	}

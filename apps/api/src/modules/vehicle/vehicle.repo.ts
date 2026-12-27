@@ -63,6 +63,10 @@ const vehicleDetailSelect = {
 	qrCode: true,
 } as const;
 
+const vehicleQrCodeSelect = {
+	qrCode: true,
+} as const;
+
 export async function findAllVehicles(database: DatabaseService): Promise<VehicleListResult> {
 	const vehicles = await database.client.vehicle.findMany({
 		select: vehiclePublicSelect,
@@ -79,6 +83,16 @@ export async function findVehicleById(
 	return database.client.vehicle.findUnique({
 		where: { id: vehicleId },
 		select: vehicleDetailSelect,
+	});
+}
+
+export async function findVehicleQrCodeById(
+	database: DatabaseService,
+	vehicleId: string,
+): Promise<{ qrCode: string } | null> {
+	return database.client.vehicle.findUnique({
+		where: { id: vehicleId },
+		select: vehicleQrCodeSelect,
 	});
 }
 
