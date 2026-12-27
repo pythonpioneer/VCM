@@ -354,7 +354,7 @@ it('returns 404 when vehicle does not exist', async () => {
 	}
 });
 
-it('allows vehicle detail for role with vehicle read-location permission', async () => {
+it('rejects vehicle detail for role without vehicle read-any permission', async () => {
 	const vehicleFindUnique = vi.fn<VehicleFindUnique>(async () => detailVehicleRow);
 	const database = createFakeDatabaseService({ vehicleFindUnique } as never);
 	const app = await buildApp({ database, redis: createFakeRedisService() });
@@ -366,9 +366,8 @@ it('allows vehicle detail for role with vehicle read-location permission', async
 			headers: { authorization: `Bearer ${createAccessToken(EmployeeRole.VIEWER)}` },
 		});
 
-		expect(response.statusCode).toBe(200);
-		expect(response.json()).toEqual(publicDetailVehicle);
-		expect(vehicleFindUnique).toHaveBeenCalledTimes(1);
+		expect(response.statusCode).toBe(403);
+		expect(vehicleFindUnique).not.toHaveBeenCalled();
 	} finally {
 		await app.close();
 	}

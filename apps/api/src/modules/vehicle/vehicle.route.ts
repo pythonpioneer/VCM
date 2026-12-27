@@ -32,10 +32,7 @@ export default function vehicleRoutes(app: FastifyInstance) {
 		'/:vehicleId',
 		{
 			schema: vehicleGetOptions,
-			preHandler: [
-				app.authenticate,
-				app.authorizeAny([Permission.VEHICLE_READ_ANY, Permission.VEHICLE_READ_LOCATION]),
-			],
+			preHandler: [app.authenticate, app.authorize([Permission.VEHICLE_READ_ANY])],
 		},
 		getVehicleController,
 	);
