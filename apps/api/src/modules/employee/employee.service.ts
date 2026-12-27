@@ -12,13 +12,13 @@ import {
 	writeEmployeeListCache,
 	writeEmployeeMeCache,
 } from './employee.cache.ts';
+import { findLocationById } from '#/modules/location/location.repo.ts';
 import {
 	createEmployeeRecord,
 	type EmployeeListResult,
 	type EmployeeRecord,
 	findAllEmployees,
 	findEmployeeById,
-	findLocationById,
 } from './employee.repo.ts';
 
 export interface ListEmployeesInput {

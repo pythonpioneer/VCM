@@ -11,6 +11,11 @@ export interface LocationRecord {
 	updatedAt: Date;
 }
 
+export interface LocationStatusRecord {
+	id: string;
+	isActive: boolean;
+}
+
 export interface LocationListResult {
 	locations: LocationRecord[];
 	total: number;
@@ -36,4 +41,14 @@ export async function findAllLocations(database: DatabaseService): Promise<Locat
 	]);
 
 	return { locations, total };
+}
+
+export async function findLocationById(
+	database: DatabaseService,
+	locationId: string,
+): Promise<LocationStatusRecord | null> {
+	return database.client.location.findUnique({
+		where: { id: locationId },
+		select: { id: true, isActive: true },
+	});
 }

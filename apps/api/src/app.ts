@@ -18,6 +18,7 @@ import { createRedisService, type RedisService } from '#/lib/redis/redis.ts';
 import authModule from '#/modules/auth/index.ts';
 import employeeModule from '#/modules/employee/index.ts';
 import healthModule from '#/modules/health/index.ts';
+import locationModule from '#/modules/location/index.ts';
 import { authenticatePlugin } from './plugins/auth/authenticate.plugin.ts';
 import databasePlugin from './plugins/database/database.plugin.ts';
 import { authorizePlugin } from './plugins/rbac/authorize.plugin.ts';
@@ -122,6 +123,7 @@ export default async function buildApp(options?: IOptions) {
 	await app.register(healthModule);
 	await app.register(authModule, { prefix: '/auth' });
 	await app.register(employeeModule);
+	await app.register(locationModule);
 
 	return app;
 }

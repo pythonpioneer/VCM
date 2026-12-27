@@ -24,11 +24,6 @@ export interface CreateEmployeeRecordInput {
 	locationId: string;
 }
 
-export interface LocationStatusRecord {
-	id: string;
-	isActive: boolean;
-}
-
 export interface EmployeeListFilters {
 	search?: string;
 	locationCode?: string;
@@ -102,16 +97,6 @@ export async function findEmployeeById(
 	return database.client.employee.findUnique({
 		where: { id: employeeId },
 		select: employeePublicSelect,
-	});
-}
-
-export async function findLocationById(
-	database: DatabaseService,
-	locationId: string,
-): Promise<LocationStatusRecord | null> {
-	return database.client.location.findUnique({
-		where: { id: locationId },
-		select: { id: true, isActive: true },
 	});
 }
 
