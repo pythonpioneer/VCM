@@ -269,19 +269,40 @@ describe('seedDummyData', () => {
 			expect(stored?.registeredById).toBe(
 				employeeByCode.get(fixture.registeredByEmployeeCode)?.id,
 			);
+			const currentLocationCode =
+				'currentLocationCode' in fixture ? fixture.currentLocationCode : undefined;
+			const currentCustodianEmployeeCode =
+				'currentCustodianEmployeeCode' in fixture
+					? fixture.currentCustodianEmployeeCode
+					: undefined;
 			const expectedCurrentLocationId =
-				fixture.currentLocationCode === undefined
+				currentLocationCode === undefined
 					? null
-					: (locationIdByCode.get(fixture.currentLocationCode) ?? null);
+					: (locationIdByCode.get(currentLocationCode) ?? null);
 			const expectedCurrentCustodianId =
-				fixture.currentCustodianEmployeeCode === undefined
+				currentCustodianEmployeeCode === undefined
 					? null
-					: (employeeByCode.get(fixture.currentCustodianEmployeeCode)?.id ?? null);
+					: (employeeByCode.get(currentCustodianEmployeeCode)?.id ?? null);
 			expect(stored?.currentLocationId).toBe(expectedCurrentLocationId);
 			expect(stored?.currentCustodianId).toBe(expectedCurrentCustodianId);
 			expect(stored?.brand).toBe(fixture.brand);
 			expect(stored?.model).toBe(fixture.model);
 			expect(stored?.status).toBe(fixture.status);
+
+			// Custody invariant: never both a location and an employee custodian.
+			const hasLocation = stored?.currentLocationId !== null;
+			const hasCustodian = stored?.currentCustodianId !== null;
+			expect(hasLocation && hasCustodian, `${fixture.vehicleCode} has both custodians`).toBe(
+				false,
+			);
+			// Only active RUNNER employees may be vehicle custodians.
+			if (stored?.currentCustodianId) {
+				const custodian = fake.employees.find((e) => e.id === stored.currentCustodianId);
+				expect(custodian?.role, `${fixture.vehicleCode} custodian role`).toBe(
+					EmployeeRoleEnum.RUNNER,
+				);
+				expect(custodian?.isActive, `${fixture.vehicleCode} custodian active`).toBe(true);
+			}
 		}
 
 		expect(locationIdByCode.size).toBe(DUMMY_LOCATIONS.length);

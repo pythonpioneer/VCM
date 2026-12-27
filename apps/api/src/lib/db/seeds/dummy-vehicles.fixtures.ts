@@ -20,6 +20,9 @@ export interface DummyVehicleFixture {
 
 // Deterministic dummy commuter bikes for local seeding. Registration/chassis/engine
 // numbers are fictional and must not match real vehicles.
+// Custody invariant: a vehicle is at a LOCATION or with a RUNNER, never both.
+// Non-runner employees (warehouse/workshop/showroom/ops/admin) perform operations
+// but are not vehicle custodians; `registeredById` records the registering actor.
 export const DUMMY_VEHICLES = [
 	{
 		vehicleCode: 'VEH-0001',
@@ -34,7 +37,6 @@ export const DUMMY_VEHICLES = [
 		procurementLocationCode: 'PROC-GGN',
 		registeredByEmployeeCode: 'ADM-001',
 		currentLocationCode: 'PROC-GGN',
-		currentCustodianEmployeeCode: 'OM-001',
 	},
 	{
 		vehicleCode: 'VEH-0002',
@@ -49,7 +51,6 @@ export const DUMMY_VEHICLES = [
 		procurementLocationCode: 'PROC-GGN',
 		registeredByEmployeeCode: 'OM-001',
 		currentLocationCode: 'WH-GGN',
-		currentCustodianEmployeeCode: 'WH-001',
 	},
 	{
 		vehicleCode: 'VEH-0003',
@@ -64,7 +65,6 @@ export const DUMMY_VEHICLES = [
 		procurementLocationCode: 'YARD-GGN',
 		registeredByEmployeeCode: 'OM-002',
 		currentLocationCode: 'YARD-GGN',
-		currentCustodianEmployeeCode: 'OM-002',
 	},
 	{
 		vehicleCode: 'VEH-0004',
@@ -78,7 +78,6 @@ export const DUMMY_VEHICLES = [
 		status: VehicleStatus.IN_TRANSIT,
 		procurementLocationCode: 'PROC-GGN',
 		registeredByEmployeeCode: 'ADM-001',
-		currentLocationCode: 'WH-NCR',
 		currentCustodianEmployeeCode: 'RN-001',
 	},
 	{
@@ -94,7 +93,6 @@ export const DUMMY_VEHICLES = [
 		procurementLocationCode: 'YARD-GGN',
 		registeredByEmployeeCode: 'OM-003',
 		currentLocationCode: 'WH-NCR',
-		currentCustodianEmployeeCode: 'WH-003',
 	},
 	{
 		vehicleCode: 'VEH-0006',
@@ -109,7 +107,6 @@ export const DUMMY_VEHICLES = [
 		procurementLocationCode: 'PROC-GGN',
 		registeredByEmployeeCode: 'OM-004',
 		currentLocationCode: 'WS-GGN',
-		currentCustodianEmployeeCode: 'WS-001',
 	},
 	{
 		vehicleCode: 'VEH-0007',
@@ -124,7 +121,6 @@ export const DUMMY_VEHICLES = [
 		procurementLocationCode: 'YARD-GGN',
 		registeredByEmployeeCode: 'ADM-001',
 		currentLocationCode: 'ST-GGN',
-		currentCustodianEmployeeCode: 'SR-001',
 	},
 	{
 		vehicleCode: 'VEH-0008',
@@ -138,7 +134,6 @@ export const DUMMY_VEHICLES = [
 		status: VehicleStatus.IN_TRANSIT,
 		procurementLocationCode: 'PROC-GGN',
 		registeredByEmployeeCode: 'OM-001',
-		currentLocationCode: 'ST-NCR',
 		currentCustodianEmployeeCode: 'RN-002',
 	},
 	{
@@ -153,8 +148,7 @@ export const DUMMY_VEHICLES = [
 		status: VehicleStatus.SOLD,
 		procurementLocationCode: 'YARD-GGN',
 		registeredByEmployeeCode: 'OM-002',
-		currentLocationCode: 'ST-NCR',
-		currentCustodianEmployeeCode: 'SR-003',
+		// Sold: left company custody (both null) to represent handoff outside system.
 	},
 	{
 		vehicleCode: 'VEH-0010',
@@ -169,6 +163,5 @@ export const DUMMY_VEHICLES = [
 		procurementLocationCode: 'PROC-GGN',
 		registeredByEmployeeCode: 'ADM-001',
 		currentLocationCode: 'WS-GGN',
-		currentCustodianEmployeeCode: 'WS-004',
 	},
 ] as const satisfies readonly DummyVehicleFixture[];

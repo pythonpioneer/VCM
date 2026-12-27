@@ -31,8 +31,8 @@ const vehicleRow = {
 	registeredBy: { name: 'Rajesh Menon' },
 	currentLocationId: locationId,
 	currentLocation: { name: 'Procurement Point - Gurgaon' },
-	currentCustodianId: employeeId,
-	currentCustodian: { name: 'Rajesh Menon' },
+	currentCustodianId: null,
+	currentCustodian: null,
 	createdAt: new Date('2026-12-27T00:00:00.000Z'),
 	updatedAt: new Date('2026-12-27T00:05:00.000Z'),
 };
@@ -54,8 +54,8 @@ const publicVehicle = {
 	registeredByPersonName: 'Rajesh Menon',
 	currentLocationId: locationId,
 	currentLocationName: 'Procurement Point - Gurgaon',
-	currentCustodianId: employeeId,
-	currentCustodianName: 'Rajesh Menon',
+	currentCustodianId: null,
+	currentCustodianName: null,
 	createdAt: '2026-12-27T00:00:00.000Z',
 	updatedAt: '2026-12-27T00:05:00.000Z',
 };
@@ -270,6 +270,7 @@ describe('vehicle routes', () => {
 		const vehicleCreate = vi.fn(async (args: { data: Record<string, unknown> }) => ({
 			...detailVehicleRow,
 			...args.data,
+			currentCustodian: null,
 		}));
 		const database = createFakeDatabaseService({ locationFindUnique, vehicleCreate } as never);
 		const app = await buildApp({ database, redis: createFakeRedisService() });
@@ -312,6 +313,9 @@ describe('vehicle routes', () => {
 			expect(createArgs.data.engineNumber).toBe('DUM-ENG-0011');
 			expect(createArgs.data.registrationNumber).toBe('HR26-DUM-1011');
 			expect(createArgs.data.registeredById).toBe(employeeId);
+			// Custody invariant: procurement location holds the vehicle; registrar is not a custodian.
+			expect(createArgs.data.currentLocationId).toBe(locationId);
+			expect(createArgs.data.currentCustodianId).toBeNull();
 			expect(createArgs.select.qrCode).toBe(true);
 		} finally {
 			await app.close();

@@ -195,6 +195,8 @@ export async function createVehicleRecord(
 	database: DatabaseService,
 	input: CreateVehicleRecordInput,
 ): Promise<VehicleDetailRecord> {
+	// Business invariant: a newly procured vehicle is at the procurement location
+	// and has no employee custodian. `registeredById` is the audit actor, not custody.
 	const row = await database.client.vehicle.create({
 		data: {
 			vehicleCode: input.vehicleCode,
@@ -209,7 +211,7 @@ export async function createVehicleRecord(
 			procurementLocationId: input.procurementLocationId,
 			registeredById: input.registeredById,
 			currentLocationId: input.procurementLocationId,
-			currentCustodianId: input.registeredById,
+			currentCustodianId: null,
 		},
 		select: vehicleDetailSelect,
 	});

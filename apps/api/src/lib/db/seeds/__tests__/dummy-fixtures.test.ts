@@ -105,17 +105,25 @@ describe('dummy seed fixtures', () => {
 			expect(employeeCodes.has(vehicle.registeredByEmployeeCode), vehicle.vehicleCode).toBe(
 				true,
 			);
-			if (vehicle.currentLocationCode !== undefined) {
-				expect(locationCodes.has(vehicle.currentLocationCode), vehicle.vehicleCode).toBe(
+			const currentLocationCode =
+				'currentLocationCode' in vehicle ? vehicle.currentLocationCode : undefined;
+			if (currentLocationCode !== undefined) {
+				expect(locationCodes.has(currentLocationCode), vehicle.vehicleCode).toBe(true);
+			}
+			const currentCustodianEmployeeCode =
+				'currentCustodianEmployeeCode' in vehicle
+					? vehicle.currentCustodianEmployeeCode
+					: undefined;
+			if (currentCustodianEmployeeCode !== undefined) {
+				expect(employeeCodes.has(currentCustodianEmployeeCode), vehicle.vehicleCode).toBe(
 					true,
 				);
 			}
-			if (vehicle.currentCustodianEmployeeCode !== undefined) {
-				expect(
-					employeeCodes.has(vehicle.currentCustodianEmployeeCode),
-					vehicle.vehicleCode,
-				).toBe(true);
-			}
+			// Custody invariant: never both location and employee custodian.
+			expect(
+				currentLocationCode !== undefined && currentCustodianEmployeeCode !== undefined,
+				`${vehicle.vehicleCode} must not have both custodians`,
+			).toBe(false);
 			expect(Object.values(VehicleStatus)).toContain(vehicle.status);
 		}
 	});
