@@ -1,11 +1,24 @@
 import {
 	canCreateVehicles,
+	normalizeVehicleFilters,
 	VEHICLE_STATUS_LABELS,
+	type VehicleFilters,
 	type VehicleListItem,
+	type VehicleSortBy,
+	type VehicleSortOrder,
 	type VehicleStatus,
 } from '@vcm/shared/contracts';
-import { useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+	FlatList,
+	Pressable,
+	RefreshControl,
+	ScrollView,
+	StyleSheet,
+	Text,
+	TextInput,
+	View,
+} from 'react-native';
 import { useAuthSession } from '@/features/auth/hooks/use-auth-session';
 import { useLocations } from '@/features/locations/hooks/use-locations';
 import { getLocationsErrorMessage } from '@/features/locations/services/location.service';
@@ -14,6 +27,7 @@ import { useVehicles } from '../hooks/use-vehicles';
 import { getVehicleListErrorMessage } from '../services/vehicle.service';
 import { CreateVehicleModal } from './create-vehicle-modal';
 
+const SEARCH_DEBOUNCE_MS = 300;
 const SKELETON_KEYS = ['one', 'two', 'three', 'four'];
 type Styles = ReturnType<typeof makeStyles>;
 
@@ -31,17 +45,29 @@ function getVehicleName(vehicle: VehicleListItem): string {
 	);
 	return parts.length > 0 ? parts.join(' ') : vehicle.vehicleCode;
 }
-
 function formatLocation(name: string | null): string {
 	return name && name.trim().length > 0 ? name : 'Not assigned';
 }
-
 function formatCustodian(name: string | null): string {
 	return name && name.trim().length > 0 ? name : 'Unassigned';
 }
-
 function formatValue(value: string | null): string {
 	return value && value.trim().length > 0 ? value : '—';
+}
+function formatDate(value: string): string {
+	const date = new Date(value);
+	if (Number.isNaN(date.getTime())) return value;
+	return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+function toIsoStartOfDay(value: string): string | undefined {
+	if (!value) return undefined;
+	const date = new Date(`${value}T00:00:00.000Z`);
+	return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+function toIsoEndOfDay(value: string): string | undefined {
+	if (!value) return undefined;
+	const date = new Date(`${value}T23:59:59.999Z`);
+	return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
 function StatusBadge({ status, styles }: { status: VehicleStatus; styles: Styles }) {
@@ -70,9 +96,41 @@ export function VehicleList() {
 	const { colors } = useTheme();
 	const styles = makeStyles(colors);
 	const session = useAuthSession();
+	const [searchInput, setSearchInput] = useState('');
+	const [debouncedSearch, setDebouncedSearch] = useState('');
+	const [locationCode, setLocationCode] = useState('');
+	const [addedBy, setAddedBy] = useState('');
+	const [addedFromDate, setAddedFromDate] = useState('');
+	const [addedToDate, setAddedToDate] = useState('');
+	const [sortBy, setSortBy] = useState<VehicleSortBy>('createdAt');
+	const [sortOrder, setSortOrder] = useState<VehicleSortOrder>('desc');
 	const [isCreateOpen, setIsCreateOpen] = useState(false);
 	const [createdNotice, setCreatedNotice] = useState<string | undefined>(undefined);
-	const vehiclesQuery = useVehicles();
+
+	useEffect(() => {
+		const timer = setTimeout(() => setDebouncedSearch(searchInput.trim()), SEARCH_DEBOUNCE_MS);
+		return () => clearTimeout(timer);
+	}, [searchInput]);
+
+	const filters: VehicleFilters = normalizeVehicleFilters({
+		search: debouncedSearch,
+		locationCode,
+		addedBy,
+		addedFrom: toIsoStartOfDay(addedFromDate),
+		addedTo: toIsoEndOfDay(addedToDate),
+		sortBy,
+		sortOrder,
+	});
+	const hasActiveFilters = Boolean(
+		filters.search ||
+			filters.locationCode ||
+			filters.addedBy ||
+			filters.addedFrom ||
+			filters.addedTo ||
+			filters.sortBy !== undefined ||
+			filters.sortOrder !== undefined,
+	);
+	const vehiclesQuery = useVehicles(filters);
 	const locationsQuery = useLocations();
 	const vehicles = vehiclesQuery.data?.vehicles ?? [];
 	const total = vehiclesQuery.data?.total ?? 0;
@@ -81,9 +139,21 @@ export function VehicleList() {
 	const listData = isInitialLoading || hasInitialError ? [] : vehicles;
 	const employee = session.employee;
 	const canCreate = employee !== null && canCreateVehicles(employee.role);
+	const locationOptions = locationsQuery.data?.locations ?? [];
 
 	function handleRefresh() {
 		vehiclesQuery.refetch().catch(() => undefined);
+		locationsQuery.refetch().catch(() => undefined);
+	}
+	function clearFilters() {
+		setSearchInput('');
+		setDebouncedSearch('');
+		setLocationCode('');
+		setAddedBy('');
+		setAddedFromDate('');
+		setAddedToDate('');
+		setSortBy('createdAt');
+		setSortOrder('desc');
 	}
 
 	const listHeader = (
@@ -126,6 +196,154 @@ export function VehicleList() {
 					</Pressable>
 				</View>
 			)}
+
+			<View style={styles.filterCard}>
+				<View style={styles.field}>
+					<Text style={styles.filterLabel}>Search</Text>
+					<TextInput
+						style={styles.input}
+						value={searchInput}
+						onChangeText={(v) => {
+							setSearchInput(v);
+							setCreatedNotice(undefined);
+						}}
+						placeholder="Name, code, chassis, reg..."
+						placeholderTextColor={colors.placeholder}
+						autoCapitalize="none"
+						autoCorrect={false}
+						returnKeyType="search"
+						onSubmitEditing={() => setDebouncedSearch(searchInput.trim())}
+					/>
+				</View>
+				<View style={styles.field}>
+					<Text style={styles.filterLabel}>Added by</Text>
+					<TextInput
+						style={styles.input}
+						value={addedBy}
+						onChangeText={(v) => {
+							setAddedBy(v);
+							setCreatedNotice(undefined);
+						}}
+						placeholder="Employee name"
+						placeholderTextColor={colors.placeholder}
+						autoCapitalize="words"
+						autoCorrect={false}
+					/>
+				</View>
+				<View style={styles.rowFields}>
+					<View style={styles.halfField}>
+						<Text style={styles.filterLabel}>From (YYYY-MM-DD)</Text>
+						<TextInput
+							style={styles.input}
+							value={addedFromDate}
+							onChangeText={setAddedFromDate}
+							placeholder="2026-01-01"
+							placeholderTextColor={colors.placeholder}
+							autoCapitalize="none"
+							autoCorrect={false}
+						/>
+					</View>
+					<View style={styles.halfField}>
+						<Text style={styles.filterLabel}>To (YYYY-MM-DD)</Text>
+						<TextInput
+							style={styles.input}
+							value={addedToDate}
+							onChangeText={setAddedToDate}
+							placeholder="2026-12-31"
+							placeholderTextColor={colors.placeholder}
+							autoCapitalize="none"
+							autoCorrect={false}
+						/>
+					</View>
+				</View>
+				<View style={styles.field}>
+					<Text style={styles.filterLabel}>Location</Text>
+					{locationsQuery.isError && locationsQuery.data === undefined ? (
+						<View style={styles.inlineErrorBanner} accessibilityRole="alert">
+							<Text style={styles.errorBannerText}>
+								{getLocationsErrorMessage(locationsQuery.error)}
+							</Text>
+							<Pressable
+								onPress={() => {
+									locationsQuery.refetch().catch(() => undefined);
+								}}
+								accessibilityRole="button"
+								hitSlop={8}
+							>
+								<Text style={styles.bannerAction}>Retry</Text>
+							</Pressable>
+						</View>
+					) : (
+						<ScrollView
+							horizontal
+							showsHorizontalScrollIndicator={false}
+							contentContainerStyle={styles.chipRow}
+						>
+							<FilterChip
+								label={locationsQuery.isLoading ? 'Loading…' : 'All locations'}
+								selected={locationCode === ''}
+								onPress={() => setLocationCode('')}
+								styles={styles}
+							/>
+							{locationOptions.map((location) => (
+								<FilterChip
+									key={location.id}
+									label={`${location.name} (${location.code})`}
+									selected={locationCode === location.code}
+									onPress={() => setLocationCode(location.code)}
+									styles={styles}
+								/>
+							))}
+						</ScrollView>
+					)}
+				</View>
+				<View style={styles.rowFields}>
+					<View style={styles.halfField}>
+						<Text style={styles.filterLabel}>Sort by</Text>
+						<View style={styles.chipRowWrap}>
+							<FilterChip
+								label="Date added"
+								selected={sortBy === 'createdAt'}
+								onPress={() => setSortBy('createdAt')}
+								styles={styles}
+							/>
+							<FilterChip
+								label="Name"
+								selected={sortBy === 'vehicleName'}
+								onPress={() => setSortBy('vehicleName')}
+								styles={styles}
+							/>
+						</View>
+					</View>
+					<View style={styles.halfField}>
+						<Text style={styles.filterLabel}>Order</Text>
+						<View style={styles.chipRowWrap}>
+							<FilterChip
+								label="Desc"
+								selected={sortOrder === 'desc'}
+								onPress={() => setSortOrder('desc')}
+								styles={styles}
+							/>
+							<FilterChip
+								label="Asc"
+								selected={sortOrder === 'asc'}
+								onPress={() => setSortOrder('asc')}
+								styles={styles}
+							/>
+						</View>
+					</View>
+				</View>
+				{hasActiveFilters && (
+					<Pressable
+						onPress={clearFilters}
+						accessibilityRole="button"
+						accessibilityLabel="Clear filters"
+						style={({ pressed }) => [styles.clearButton, pressed && styles.pressed]}
+					>
+						<Text style={styles.clearButtonText}>Clear filters</Text>
+					</Pressable>
+				)}
+			</View>
 
 			<View style={styles.countRow}>
 				{isInitialLoading ? (
@@ -203,9 +421,15 @@ export function VehicleList() {
 						<View />
 					) : (
 						<View style={styles.emptyCard}>
-							<Text style={styles.emptyTitle}>No vehicles found</Text>
+							<Text style={styles.emptyTitle}>
+								{hasActiveFilters
+									? 'No vehicles match your filters'
+									: 'No vehicles found'}
+							</Text>
 							<Text style={styles.emptyText}>
-								Vehicles available to your role and location will appear here.
+								{hasActiveFilters
+									? 'Try a different search, location, date range, or sort.'
+									: 'Vehicles available to your role and location will appear here.'}
 							</Text>
 						</View>
 					)
@@ -222,7 +446,7 @@ export function VehicleList() {
 			/>
 			{isCreateOpen && (
 				<CreateVehicleModal
-					locations={locationsQuery.data?.locations ?? []}
+					locations={locationOptions}
 					isLocationsLoading={locationsQuery.isLoading}
 					locationsError={
 						locationsQuery.isError
@@ -242,6 +466,33 @@ export function VehicleList() {
 				/>
 			)}
 		</>
+	);
+}
+
+function FilterChip({
+	label,
+	selected,
+	onPress,
+	styles,
+}: {
+	label: string;
+	selected: boolean;
+	onPress: () => void;
+	styles: Styles;
+}) {
+	return (
+		<Pressable
+			onPress={onPress}
+			accessibilityRole="button"
+			accessibilityState={{ selected }}
+			style={({ pressed }) => [
+				styles.chip,
+				selected && styles.chipSelected,
+				pressed && styles.pressed,
+			]}
+		>
+			<Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
+		</Pressable>
 	);
 }
 
@@ -274,6 +525,11 @@ function VehicleCard({ vehicle, styles }: { vehicle: VehicleListItem; styles: St
 				<Detail
 					label="Custodian"
 					value={formatCustodian(vehicle.currentCustodianName)}
+					styles={styles}
+				/>
+				<Detail
+					label="Added"
+					value={`${formatDate(vehicle.createdAt)} · ${vehicle.registeredByPersonName}`}
 					styles={styles}
 				/>
 			</View>
@@ -374,6 +630,52 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
 			fontWeight: '700',
 			textDecorationLine: 'underline',
 		},
+		filterCard: {
+			backgroundColor: colors.surface,
+			borderWidth: 1,
+			borderColor: colors.border,
+			borderRadius: 16,
+			padding: 14,
+			gap: 12,
+		},
+		field: { gap: 6 },
+		rowFields: { flexDirection: 'row', gap: 10 },
+		halfField: { flex: 1, gap: 6 },
+		filterLabel: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+		input: {
+			minHeight: 44,
+			borderWidth: 1,
+			borderColor: colors.inputBorder,
+			borderRadius: 12,
+			paddingHorizontal: 12,
+			paddingVertical: 10,
+			fontSize: 14,
+			color: colors.text,
+			backgroundColor: colors.inputBackground,
+		},
+		chipRow: { gap: 8, paddingVertical: 2 },
+		chipRowWrap: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+		chip: {
+			borderWidth: 1,
+			borderColor: colors.border,
+			borderRadius: 999,
+			paddingHorizontal: 12,
+			paddingVertical: 8,
+			backgroundColor: colors.surfaceSoft,
+		},
+		chipSelected: { borderColor: colors.accent, backgroundColor: colors.inputBackground },
+		chipText: { color: colors.muted, fontSize: 12, fontWeight: '700' },
+		chipTextSelected: { color: colors.accent },
+		clearButton: {
+			alignSelf: 'flex-start',
+			borderWidth: 1,
+			borderColor: colors.border,
+			borderRadius: 10,
+			paddingHorizontal: 12,
+			paddingVertical: 10,
+			backgroundColor: colors.surface,
+		},
+		clearButtonText: { color: colors.muted, fontSize: 13, fontWeight: '700' },
 		countRow: {
 			flexDirection: 'row',
 			justifyContent: 'space-between',
@@ -408,6 +710,18 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
 			fontSize: 13,
 			fontWeight: '700',
 			textDecorationLine: 'underline',
+		},
+		inlineErrorBanner: {
+			flexDirection: 'row',
+			alignItems: 'center',
+			justifyContent: 'space-between',
+			gap: 10,
+			backgroundColor: colors.errorBackground,
+			borderWidth: 1,
+			borderColor: colors.errorBorder,
+			borderRadius: 12,
+			paddingHorizontal: 12,
+			paddingVertical: 10,
 		},
 		stateCard: {
 			backgroundColor: colors.surface,

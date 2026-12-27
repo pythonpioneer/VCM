@@ -32,6 +32,14 @@ interface CreateVehicleDialogProps {
 
 const inputClass =
 	'w-full min-h-11 rounded-xl border border-[var(--input-border)] bg-[var(--input)] px-3.5 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--text-subtle)] shadow-sm outline-none transition focus:border-sky-500/50 focus:ring-4 focus:ring-sky-500/10 disabled:cursor-not-allowed disabled:opacity-60 dark:focus:border-sky-400/60';
+const selectClass = `${inputClass} appearance-none pr-10`;
+const selectStyle = {
+	backgroundImage:
+		"url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' d='m6 8 4 4 4-4'/%3E%3C/svg%3E\")",
+	backgroundPosition: 'right 0.75rem center',
+	backgroundRepeat: 'no-repeat',
+	backgroundSize: '1.25rem 1.25rem',
+} as const;
 
 const labelClass = 'block text-sm font-medium text-[var(--text-muted)]';
 
@@ -397,7 +405,8 @@ export function CreateVehicleDialog({
 								disabled={createVehicle.isPending}
 								aria-invalid={errors.status !== undefined}
 								aria-describedby={errors.status ? errorId('status') : undefined}
-								className={inputClass}
+								className={selectClass}
+								style={selectStyle}
 							>
 								{VEHICLE_STATUSES.map((status) => (
 									<option key={status} value={status}>
@@ -434,7 +443,8 @@ export function CreateVehicleDialog({
 											? `${formId}-location-error`
 											: `${formId}-procurementLocationId-hint`
 								}
-								className={inputClass}
+								className={selectClass}
+								style={selectStyle}
 							>
 								<option value="">
 									{isLocationsLoading

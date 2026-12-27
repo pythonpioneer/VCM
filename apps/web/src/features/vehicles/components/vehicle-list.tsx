@@ -1,10 +1,15 @@
 import {
 	canCreateVehicles,
+	normalizeVehicleFilters,
 	VEHICLE_STATUS_LABELS,
+	type VehicleFilters,
 	type VehicleListItem,
+	type VehicleSortBy,
+	type VehicleSortOrder,
 	type VehicleStatus,
 } from '@vcm/shared/contracts';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useAuthSession } from '@/features/auth/hooks/use-auth-session.ts';
 import { useLocations } from '@/features/locations/hooks/use-locations.ts';
 import { getLocationsErrorMessage } from '@/features/locations/services/location.service.ts';
@@ -12,8 +17,8 @@ import { useVehicles } from '../hooks/use-vehicles.ts';
 import { getVehicleListErrorMessage } from '../services/vehicle.service.ts';
 import { CreateVehicleDialog } from './create-vehicle-dialog.tsx';
 
+const SEARCH_DEBOUNCE_MS = 300;
 const SKELETON_KEYS = ['one', 'two', 'three', 'four', 'five'];
-
 const STATUS_TONE: Record<VehicleStatus, string> = {
 	PROCURED: 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-200',
 	IN_TRANSIT: 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-200',
@@ -28,17 +33,29 @@ function getVehicleName(vehicle: VehicleListItem): string {
 	);
 	return parts.length > 0 ? parts.join(' ') : vehicle.vehicleCode;
 }
-
 function formatLocation(name: string | null): string {
 	return name && name.trim().length > 0 ? name : 'Not assigned';
 }
-
 function formatCustodian(name: string | null): string {
 	return name && name.trim().length > 0 ? name : 'Unassigned';
 }
-
 function formatValue(value: string | null): string {
 	return value && value.trim().length > 0 ? value : '—';
+}
+function formatDate(value: string): string {
+	const date = new Date(value);
+	if (Number.isNaN(date.getTime())) return value;
+	return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+function toIsoStartOfDay(value: string): string | undefined {
+	if (!value) return undefined;
+	const date = new Date(`${value}T00:00:00.000Z`);
+	return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+function toIsoEndOfDay(value: string): string | undefined {
+	if (!value) return undefined;
+	const date = new Date(`${value}T23:59:59.999Z`);
+	return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
 function StatusBadge({ status }: { status: VehicleStatus }) {
@@ -53,14 +70,119 @@ function StatusBadge({ status }: { status: VehicleStatus }) {
 
 export function VehicleList() {
 	const session = useAuthSession();
+	const [searchParams, setSearchParams] = useSearchParams();
+	const [searchInput, setSearchInput] = useState(() => searchParams.get('search') ?? '');
+	const [debouncedSearch, setDebouncedSearch] = useState(() =>
+		(searchParams.get('search') ?? '').trim(),
+	);
+	const [locationCode, setLocationCode] = useState(() => searchParams.get('locationCode') ?? '');
+	const [addedBy, setAddedBy] = useState(() => searchParams.get('addedBy') ?? '');
+	const [addedFromDate, setAddedFromDate] = useState(
+		() => searchParams.get('addedFromDate') ?? '',
+	);
+	const [addedToDate, setAddedToDate] = useState(() => searchParams.get('addedToDate') ?? '');
+	const [sortBy, setSortBy] = useState<VehicleSortBy>(() =>
+		searchParams.get('sortBy') === 'vehicleName' ? 'vehicleName' : 'createdAt',
+	);
+	const [sortOrder, setSortOrder] = useState<VehicleSortOrder>(() =>
+		searchParams.get('sortOrder') === 'asc' ? 'asc' : 'desc',
+	);
 	const [isCreateOpen, setIsCreateOpen] = useState(false);
 	const [createdNotice, setCreatedNotice] = useState<string | undefined>(undefined);
-	const vehiclesQuery = useVehicles();
+	const lastUrlKeyRef = useRef(searchParams.toString());
+
+	useEffect(() => {
+		const timer = setTimeout(() => setDebouncedSearch(searchInput.trim()), SEARCH_DEBOUNCE_MS);
+		return () => clearTimeout(timer);
+	}, [searchInput]);
+
+	const filters: VehicleFilters = normalizeVehicleFilters({
+		search: debouncedSearch,
+		locationCode,
+		addedBy,
+		addedFrom: toIsoStartOfDay(addedFromDate),
+		addedTo: toIsoEndOfDay(addedToDate),
+		sortBy,
+		sortOrder,
+	});
+	const hasActiveFilters =
+		filters.search !== undefined ||
+		filters.locationCode !== undefined ||
+		filters.addedBy !== undefined ||
+		filters.addedFrom !== undefined ||
+		filters.addedTo !== undefined ||
+		filters.sortBy !== undefined ||
+		filters.sortOrder !== undefined;
+
+	const urlKey = useMemo(() => {
+		const params = new URLSearchParams();
+		if (filters.search) params.set('search', filters.search);
+		if (filters.locationCode) params.set('locationCode', filters.locationCode);
+		if (filters.addedBy) params.set('addedBy', filters.addedBy);
+		if (addedFromDate) params.set('addedFromDate', addedFromDate);
+		if (addedToDate) params.set('addedToDate', addedToDate);
+		if (filters.sortBy) params.set('sortBy', filters.sortBy);
+		if (filters.sortOrder) params.set('sortOrder', filters.sortOrder);
+		return params.toString();
+	}, [
+		filters.search,
+		filters.locationCode,
+		filters.addedBy,
+		filters.sortBy,
+		filters.sortOrder,
+		addedFromDate,
+		addedToDate,
+	]);
+
+	const currentUrlKey = searchParams.toString();
+	useEffect(() => {
+		if (currentUrlKey === lastUrlKeyRef.current) return;
+		lastUrlKeyRef.current = currentUrlKey;
+		const next = new URLSearchParams(currentUrlKey);
+		const nextSearch = next.get('search') ?? '';
+		setSearchInput(nextSearch);
+		setDebouncedSearch(nextSearch.trim());
+		setLocationCode(next.get('locationCode') ?? '');
+		setAddedBy(next.get('addedBy') ?? '');
+		setAddedFromDate(next.get('addedFromDate') ?? '');
+		setAddedToDate(next.get('addedToDate') ?? '');
+		setSortBy(next.get('sortBy') === 'vehicleName' ? 'vehicleName' : 'createdAt');
+		setSortOrder(next.get('sortOrder') === 'asc' ? 'asc' : 'desc');
+	}, [currentUrlKey]);
+
+	useEffect(() => {
+		if (urlKey === lastUrlKeyRef.current) return;
+		lastUrlKeyRef.current = urlKey;
+		setSearchParams(new URLSearchParams(urlKey), { replace: true });
+	}, [urlKey, setSearchParams]);
+
+	const vehiclesQuery = useVehicles(filters);
 	const locationsQuery = useLocations();
 	const vehicles = vehiclesQuery.data?.vehicles ?? [];
 	const total = vehiclesQuery.data?.total ?? 0;
 	const employee = session.employee;
 	const canCreate = employee !== null && canCreateVehicles(employee.role);
+	const inputClass =
+		'min-h-11 w-full rounded-xl border border-[var(--input-border)] bg-[var(--input)] px-3.5 text-sm text-[var(--text)] placeholder:text-[var(--text-subtle)] shadow-sm outline-none transition focus:border-sky-500/50 focus:ring-4 focus:ring-sky-500/10 dark:focus:border-sky-400/60';
+	const selectClass = `${inputClass} appearance-none pr-10`;
+	const selectStyle = {
+		backgroundImage:
+			"url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' d='m6 8 4 4 4-4'/%3E%3C/svg%3E\")",
+		backgroundPosition: 'right 0.75rem center',
+		backgroundRepeat: 'no-repeat',
+		backgroundSize: '1.25rem 1.25rem',
+	} as const;
+
+	function clearFilters() {
+		setSearchInput('');
+		setDebouncedSearch('');
+		setLocationCode('');
+		setAddedBy('');
+		setAddedFromDate('');
+		setAddedToDate('');
+		setSortBy('createdAt');
+		setSortOrder('desc');
+	}
 
 	return (
 		<section aria-labelledby="vehicles-heading" className="space-y-5">
@@ -79,7 +201,6 @@ export function VehicleList() {
 						Track vehicle inventory, current location, and custody at a glance.
 					</p>
 				</div>
-
 				{canCreate && (
 					<button
 						type="button"
@@ -109,6 +230,154 @@ export function VehicleList() {
 					</button>
 				</div>
 			)}
+
+			<div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-solid)] p-4 shadow-sm">
+				<div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+					<label className="space-y-1.5">
+						<span className="block text-sm font-medium text-[var(--text-muted)]">
+							Search
+						</span>
+						<input
+							value={searchInput}
+							onChange={(e) => {
+								setSearchInput(e.target.value);
+								setCreatedNotice(undefined);
+							}}
+							placeholder="Name, code, chassis, reg..."
+							autoComplete="off"
+							className={inputClass}
+						/>
+					</label>
+					<label className="space-y-1.5">
+						<span className="block text-sm font-medium text-[var(--text-muted)]">
+							Location
+						</span>
+						<select
+							value={locationCode}
+							onChange={(e) => {
+								setLocationCode(e.target.value);
+								setCreatedNotice(undefined);
+							}}
+							disabled={locationsQuery.isLoading || locationsQuery.isError}
+							className={selectClass}
+							style={selectStyle}
+						>
+							<option value="">
+								{locationsQuery.isLoading
+									? 'Loading locations…'
+									: locationsQuery.isError
+										? 'Locations unavailable'
+										: 'All locations'}
+							</option>
+							{(locationsQuery.data?.locations ?? []).map((location) => (
+								<option key={location.id} value={location.code}>
+									{location.name} ({location.code})
+								</option>
+							))}
+						</select>
+					</label>
+					<label className="space-y-1.5">
+						<span className="block text-sm font-medium text-[var(--text-muted)]">
+							Added by
+						</span>
+						<input
+							value={addedBy}
+							onChange={(e) => {
+								setAddedBy(e.target.value);
+								setCreatedNotice(undefined);
+							}}
+							placeholder="Employee name"
+							autoComplete="off"
+							className={inputClass}
+						/>
+					</label>
+					<div className="grid grid-cols-2 gap-3">
+						<label className="space-y-1.5">
+							<span className="block text-sm font-medium text-[var(--text-muted)]">
+								From
+							</span>
+							<input
+								type="date"
+								value={addedFromDate}
+								onChange={(e) => setAddedFromDate(e.target.value)}
+								className={inputClass}
+							/>
+						</label>
+						<label className="space-y-1.5">
+							<span className="block text-sm font-medium text-[var(--text-muted)]">
+								To
+							</span>
+							<input
+								type="date"
+								value={addedToDate}
+								onChange={(e) => setAddedToDate(e.target.value)}
+								className={inputClass}
+							/>
+						</label>
+					</div>
+					<label className="space-y-1.5">
+						<span className="block text-sm font-medium text-[var(--text-muted)]">
+							Sort by
+						</span>
+						<select
+							value={sortBy}
+							onChange={(e) =>
+								setSortBy(
+									e.target.value === 'vehicleName' ? 'vehicleName' : 'createdAt',
+								)
+							}
+							className={selectClass}
+							style={selectStyle}
+						>
+							<option value="createdAt">Date added</option>
+							<option value="vehicleName">Vehicle name</option>
+						</select>
+					</label>
+					<label className="space-y-1.5">
+						<span className="block text-sm font-medium text-[var(--text-muted)]">
+							Order
+						</span>
+						<select
+							value={sortOrder}
+							onChange={(e) =>
+								setSortOrder(e.target.value === 'asc' ? 'asc' : 'desc')
+							}
+							className={selectClass}
+							style={selectStyle}
+						>
+							<option value="desc">Descending</option>
+							<option value="asc">Ascending</option>
+						</select>
+					</label>
+					<div className="flex items-end">
+						<button
+							type="button"
+							onClick={clearFilters}
+							disabled={!hasActiveFilters}
+							className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-solid)] px-4 text-sm font-semibold text-[var(--text-muted)] transition hover:text-[var(--text)] focus:outline-none focus:ring-4 focus:ring-sky-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+						>
+							Clear filters
+						</button>
+					</div>
+				</div>
+				{locationsQuery.isError && locationsQuery.data === undefined && (
+					<div
+						role="alert"
+						className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3.5 py-2.5 text-sm text-[var(--danger-text)]"
+					>
+						<span>{getLocationsErrorMessage(locationsQuery.error)}</span>
+						<button
+							type="button"
+							onClick={() => {
+								locationsQuery.refetch().catch(() => undefined);
+							}}
+							className="font-semibold underline underline-offset-2"
+						>
+							Retry
+						</button>
+					</div>
+				)}
+			</div>
 
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<p role="status" aria-live="polite" className="text-sm text-[var(--text-muted)]">
@@ -141,7 +410,7 @@ export function VehicleList() {
 						onClick={() => {
 							vehiclesQuery.refetch().catch(() => undefined);
 						}}
-						className="font-semibold underline underline-offset-2 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
+						className="font-semibold underline underline-offset-2"
 					>
 						Retry
 					</button>
@@ -171,10 +440,12 @@ export function VehicleList() {
 			) : vehicles.length === 0 ? (
 				<div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-solid)] p-8 text-center shadow-sm">
 					<h2 className="text-base font-semibold text-[var(--text)]">
-						No vehicles found
+						{hasActiveFilters ? 'No vehicles match your filters' : 'No vehicles found'}
 					</h2>
 					<p className="mt-2 text-sm leading-6 text-[var(--text-subtle)]">
-						Vehicles available to your role and location will appear here.
+						{hasActiveFilters
+							? 'Try a different search, location, date range, or sort.'
+							: 'Vehicles available to your role and location will appear here.'}
 					</p>
 				</div>
 			) : (
@@ -197,6 +468,9 @@ export function VehicleList() {
 									</th>
 									<th scope="col" className="px-4 py-3 font-semibold">
 										Custodian
+									</th>
+									<th scope="col" className="px-4 py-3 font-semibold">
+										Added
 									</th>
 								</tr>
 							</thead>
@@ -228,6 +502,12 @@ export function VehicleList() {
 										</td>
 										<td className="px-4 py-3.5 text-[var(--text-muted)]">
 											{formatCustodian(vehicle.currentCustodianName)}
+										</td>
+										<td className="px-4 py-3.5 text-[var(--text-muted)]">
+											<p>{formatDate(vehicle.createdAt)}</p>
+											<p className="mt-1 text-xs text-[var(--text-subtle)]">
+												by {vehicle.registeredByPersonName}
+											</p>
 										</td>
 									</tr>
 								))}
@@ -280,6 +560,15 @@ export function VehicleList() {
 										</dt>
 										<dd className="mt-1 text-[var(--text-muted)]">
 											{formatCustodian(vehicle.currentCustodianName)}
+										</dd>
+									</div>
+									<div className="col-span-2">
+										<dt className="text-xs font-medium tracking-wide text-[var(--text-subtle)] uppercase">
+											Added
+										</dt>
+										<dd className="mt-1 text-[var(--text-muted)]">
+											{formatDate(vehicle.createdAt)} by{' '}
+											{vehicle.registeredByPersonName}
 										</dd>
 									</div>
 								</dl>

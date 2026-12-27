@@ -149,6 +149,53 @@ export const VEHICLE_STATUS_LABELS: Record<VehicleStatus, string> = {
 	SOLD: 'Sold',
 };
 
+export type VehicleSortOrder = SortOrder;
+export type VehicleFilters = VehicleListFilters;
+
+export function normalizeVehicleFilters(filters: VehicleFilters): VehicleFilters {
+	const normalized: VehicleFilters = {};
+	const search = filters.search?.trim();
+	const locationCode = filters.locationCode?.trim();
+	const locationName = filters.locationName?.trim();
+	const addedBy = filters.addedBy?.trim();
+	const addedFrom = filters.addedFrom?.trim();
+	const addedTo = filters.addedTo?.trim();
+
+	if (search) normalized.search = search;
+	if (locationCode) normalized.locationCode = locationCode;
+	if (locationName) normalized.locationName = locationName;
+	if (addedBy) normalized.addedBy = addedBy;
+	if (addedFrom) normalized.addedFrom = addedFrom;
+	if (addedTo) normalized.addedTo = addedTo;
+	if (filters.sortBy === 'createdAt' || filters.sortBy === 'vehicleName') {
+		normalized.sortBy = filters.sortBy;
+	}
+	if (filters.sortOrder === 'asc' || filters.sortOrder === 'desc') {
+		normalized.sortOrder = filters.sortOrder;
+	}
+
+	return normalized;
+}
+
+export function buildVehicleQueryString(filters: VehicleFilters): string {
+	const normalized = normalizeVehicleFilters(filters);
+	const entries: Array<[string, string]> = [];
+
+	if (normalized.search !== undefined) entries.push(['search', normalized.search]);
+	if (normalized.locationCode !== undefined)
+		entries.push(['locationCode', normalized.locationCode]);
+	if (normalized.locationName !== undefined)
+		entries.push(['locationName', normalized.locationName]);
+	if (normalized.addedBy !== undefined) entries.push(['addedBy', normalized.addedBy]);
+	if (normalized.addedFrom !== undefined) entries.push(['addedFrom', normalized.addedFrom]);
+	if (normalized.addedTo !== undefined) entries.push(['addedTo', normalized.addedTo]);
+	if (normalized.sortBy !== undefined) entries.push(['sortBy', normalized.sortBy]);
+	if (normalized.sortOrder !== undefined) entries.push(['sortOrder', normalized.sortOrder]);
+
+	if (entries.length === 0) return '';
+	return `?${entries.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
+}
+
 export const VEHICLE_FORM_LIMITS = {
 	vehicleCodeMaxLength: 50,
 	chassisNumberMaxLength: 100,

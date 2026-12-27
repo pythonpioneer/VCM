@@ -1,7 +1,10 @@
 import {
+	buildVehicleQueryString,
 	type CreateVehicleRequest,
+	normalizeVehicleFilters,
 	parseVehicleListItem,
 	parseVehicleListResponse,
+	type VehicleFilters,
 	type VehicleListItem,
 	type VehicleListResponse,
 } from '@vcm/shared/contracts';
@@ -9,11 +12,16 @@ import { ApiError, apiRequest } from '@/lib/api-client';
 
 export const vehicleKeys = {
 	all: ['vehicles'] as const,
-	list: () => ['vehicles', 'list'] as const,
+	lists: () => ['vehicles', 'list'] as const,
+	list: (filters: VehicleFilters) =>
+		['vehicles', 'list', normalizeVehicleFilters(filters)] as const,
 };
 
-export async function listVehicles(signal?: AbortSignal): Promise<VehicleListResponse> {
-	const payload = await apiRequest('/vehicles', { signal });
+export async function listVehicles(
+	filters: VehicleFilters,
+	signal?: AbortSignal,
+): Promise<VehicleListResponse> {
+	const payload = await apiRequest(`/vehicles${buildVehicleQueryString(filters)}`, { signal });
 	const parsed = parseVehicleListResponse(payload);
 	if (parsed === null) {
 		throw new ApiError('invalid-response', 'The server returned an unexpected vehicle list.');
