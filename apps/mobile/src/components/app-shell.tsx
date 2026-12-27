@@ -1,4 +1,4 @@
-import { EMPLOYEE_ROLE_LABELS, getLandingRoute } from '@vcm/shared/contracts';
+import { canViewVehicles, EMPLOYEE_ROLE_LABELS, getLandingRoute } from '@vcm/shared/contracts';
 import { usePathname, useRouter } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import {
@@ -46,7 +46,7 @@ function getLogoutErrorMessage(error: unknown): string {
 	return 'Unable to sign out right now. Please try again.';
 }
 
-type NavRoute = '/employees' | '/profile';
+type NavRoute = '/employees' | '/vehicles' | '/profile';
 
 export function AppShell({ children }: { children: ReactNode }) {
 	const { colors, theme, setTheme } = useTheme();
@@ -65,10 +65,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 	}
 
 	const landingRoute = getLandingRoute(employee.role);
+	const canVehicles = canViewVehicles(employee.role);
 	const navItems: Array<{ href: NavRoute; label: string }> = [
 		...(landingRoute === '/employees'
 			? [{ href: '/employees' as const, label: 'Employees' }]
 			: []),
+		...(canVehicles ? [{ href: '/vehicles' as const, label: 'Vehicles' }] : []),
 		{ href: '/profile', label: 'Profile' },
 	];
 	const initials = getInitials(employee.name);

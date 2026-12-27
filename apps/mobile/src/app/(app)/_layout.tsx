@@ -1,4 +1,4 @@
-import { canViewEmployees } from '@vcm/shared/contracts';
+import { canViewEmployees, canViewVehicles } from '@vcm/shared/contracts';
 import { Redirect, Stack, usePathname } from 'expo-router';
 import { AppShell } from '@/components/app-shell';
 import { retryMobileSessionBootstrap } from '@/features/auth/auth-session';
@@ -31,6 +31,10 @@ export default function AppLayout() {
 		return <Redirect href="/login" />;
 	}
 	if (pathname.startsWith('/employees') && !canViewEmployees(session.employee.role)) {
+		return <Redirect href="/profile" />;
+	}
+
+	if (pathname.startsWith('/vehicles') && !canViewVehicles(session.employee.role)) {
 		return <Redirect href="/profile" />;
 	}
 

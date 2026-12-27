@@ -1,11 +1,16 @@
 import { getLandingRoute } from '@vcm/shared/contracts';
 import { createBrowserRouter, Navigate } from 'react-router';
 import { AppShell } from '@/components/app-shell.tsx';
-import { RequireAuth, RequireEmployeeDirectory } from '@/features/auth/components/auth-gates.tsx';
+import {
+	RequireAuth,
+	RequireEmployeeDirectory,
+	RequireVehicleAccess,
+} from '@/features/auth/components/auth-gates.tsx';
 import { useAuthSession } from '@/features/auth/hooks/use-auth-session.ts';
 import { EmployeesPage } from '@/pages/employees.tsx';
 import { LoginPage } from '@/pages/login.tsx';
 import { ProfilePage } from '@/pages/profile.tsx';
+import { VehiclesPage } from '@/pages/vehicles.tsx';
 
 function LandingRedirect() {
 	const session = useAuthSession();
@@ -41,6 +46,14 @@ export const router = createBrowserRouter([
 					<RequireEmployeeDirectory>
 						<EmployeesPage />
 					</RequireEmployeeDirectory>
+				),
+			},
+			{
+				path: '/vehicles',
+				element: (
+					<RequireVehicleAccess>
+						<VehiclesPage />
+					</RequireVehicleAccess>
 				),
 			},
 			{

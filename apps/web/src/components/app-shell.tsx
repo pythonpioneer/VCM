@@ -1,4 +1,4 @@
-import { EMPLOYEE_ROLE_LABELS, getLandingRoute } from '@vcm/shared/contracts';
+import { canViewVehicles, EMPLOYEE_ROLE_LABELS, getLandingRoute } from '@vcm/shared/contracts';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { ThemeToggle } from '@/components/theme-toggle.tsx';
@@ -129,8 +129,10 @@ export function AppShell() {
 	}
 
 	const landingRoute = getLandingRoute(employee.role);
+	const canVehicles = canViewVehicles(employee.role);
 	const navItems = [
 		...(landingRoute === '/employees' ? [{ to: '/employees', label: 'Employees' }] : []),
+		...(canVehicles ? [{ to: '/vehicles', label: 'Vehicles' }] : []),
 		{ to: '/profile', label: 'Profile' },
 	];
 	const initials = getInitials(employee.name);

@@ -1,4 +1,4 @@
-import { canViewEmployees } from '@vcm/shared/contracts';
+import { canViewEmployees, canViewVehicles } from '@vcm/shared/contracts';
 import type { ReactNode } from 'react';
 import { Navigate } from 'react-router';
 import { retryWebSessionBootstrap } from '../auth-session.ts';
@@ -75,6 +75,18 @@ export function RequireEmployeeDirectory({ children }: { children: ReactNode }) 
 		return <Navigate to="/login" replace />;
 	}
 	if (!canViewEmployees(session.employee.role)) {
+		return <Navigate to="/profile" replace />;
+	}
+	return children;
+}
+
+export function RequireVehicleAccess({ children }: { children: ReactNode }) {
+	const session = useAuthSession();
+
+	if (session.status !== 'authenticated' || session.employee === null) {
+		return <Navigate to="/login" replace />;
+	}
+	if (!canViewVehicles(session.employee.role)) {
 		return <Navigate to="/profile" replace />;
 	}
 	return children;
