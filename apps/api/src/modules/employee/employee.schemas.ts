@@ -35,5 +35,6 @@ export const employeeCreateBodySchema = Type.Object({
 	password: fields.password,
 	phone: Type.Optional(fields.nullablePhone),
 	role: Type.Enum(EmployeeRole),
-	locationId: fields.locationId,
+	// Runners must not have a location; operations managers may omit it.
+	locationId: Type.Optional(fields.nullableLocationId),
 });

@@ -1,5 +1,6 @@
 import {
 	ASSIGNABLE_EMPLOYEE_ROLES,
+	canAssignLocationTypeToRole,
 	type CreateEmployeeFieldErrors,
 	type CreateEmployeeFormValues,
 	EMPLOYEE_FORM_LIMITS,
@@ -7,8 +8,12 @@ import {
 	EMPLOYEE_ROLE_LABELS,
 	EMPTY_CREATE_EMPLOYEE_FORM,
 	type Employee,
+	getAssignableEmployeeCodePrefix,
 	isAssignableEmployeeRole,
+	isEmployeeLocationForbidden,
+	isEmployeeLocationRequired,
 	type LocationListItem,
+	normalizeEmployeeCodeSuffix,
 	parseCreateEmployeeForm,
 } from '@vcm/shared/contracts';
 import { type FormEvent, type MouseEvent, useEffect, useId, useRef, useState } from 'react';
@@ -44,7 +49,7 @@ export function CreateEmployeeDialog({
 	const [submitError, setSubmitError] = useState<string | undefined>(undefined);
 	const [showPassword, setShowPassword] = useState(false);
 	const dialogRef = useRef<HTMLDialogElement>(null);
-	const employeeCodeRef = useRef<HTMLInputElement>(null);
+	const employeeCodeSuffixRef = useRef<HTMLInputElement>(null);
 	const nameRef = useRef<HTMLInputElement>(null);
 	const emailRef = useRef<HTMLInputElement>(null);
 	const phoneRef = useRef<HTMLInputElement>(null);
@@ -56,9 +61,20 @@ export function CreateEmployeeDialog({
 	const descriptionId = `${formId}-description`;
 	const errorId = (field: keyof CreateEmployeeFieldErrors) => `${formId}-${field}-error`;
 	const createEmployee = useCreateEmployee();
-	const activeLocations = locations.filter((location) => location.isActive);
+	const selectedRole = values.role === '' ? null : values.role;
+	const rolePrefix = selectedRole === null ? null : getAssignableEmployeeCodePrefix(selectedRole);
+	const locationRequired = selectedRole !== null && isEmployeeLocationRequired(selectedRole);
+	const locationForbidden = selectedRole !== null && isEmployeeLocationForbidden(selectedRole);
+	const activeLocations = locations.filter((location) => {
+		if (!location.isActive) return false;
+		if (selectedRole === null) return true;
+		return canAssignLocationTypeToRole(selectedRole, location.type);
+	});
 	const isSubmitDisabled =
-		createEmployee.isPending || isLocationsLoading || activeLocations.length === 0;
+		createEmployee.isPending ||
+		selectedRole === null ||
+		(isLocationsLoading && locationRequired) ||
+		(locationRequired && activeLocations.length === 0);
 
 	useEffect(() => {
 		const dialog = dialogRef.current;
@@ -85,7 +101,7 @@ export function CreateEmployeeDialog({
 
 	function focusFirstError(fieldErrors: CreateEmployeeFieldErrors) {
 		const fieldOrder: Array<keyof CreateEmployeeFieldErrors> = [
-			'employeeCode',
+			'employeeCodeSuffix',
 			'name',
 			'email',
 			'phone',
@@ -95,8 +111,8 @@ export function CreateEmployeeDialog({
 		];
 		const firstInvalid = fieldOrder.find((field) => fieldErrors[field] !== undefined);
 		switch (firstInvalid) {
-			case 'employeeCode':
-				employeeCodeRef.current?.focus();
+			case 'employeeCodeSuffix':
+				employeeCodeSuffixRef.current?.focus();
 				break;
 			case 'name':
 				nameRef.current?.focus();
@@ -119,6 +135,35 @@ export function CreateEmployeeDialog({
 			default:
 				break;
 		}
+	}
+
+	function handleRoleChange(nextRoleValue: string) {
+		const nextRole: CreateEmployeeFormValues['role'] = isAssignableEmployeeRole(nextRoleValue)
+			? nextRoleValue
+			: '';
+		setValues((current) => {
+			const next = { ...current, role: nextRole };
+			if (nextRole === '') {
+				return { ...next, locationId: '' };
+			}
+			if (isEmployeeLocationForbidden(nextRole)) {
+				return { ...next, locationId: '' };
+			}
+			if (current.locationId !== '') {
+				const selectedLocation = locations.find((location) => location.id === current.locationId);
+				if (selectedLocation === undefined || !canAssignLocationTypeToRole(nextRole, selectedLocation.type)) {
+					return { ...next, locationId: '' };
+				}
+			}
+			return next;
+		});
+		setSubmitError(undefined);
+		setErrors((current) => {
+			const next = { ...current };
+			delete next.role;
+			delete next.locationId;
+			return next;
+		});
 	}
 
 	function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -208,38 +253,57 @@ export function CreateEmployeeDialog({
 
 					<div className="grid gap-4 sm:grid-cols-2">
 						<div className="space-y-1.5">
-							<label htmlFor={`${formId}-employeeCode`} className={labelClass}>
+							<label htmlFor={`${formId}-employeeCodeSuffix`} className={labelClass}>
 								Employee code
 							</label>
-							<input
-								ref={employeeCodeRef}
-								id={`${formId}-employeeCode`}
-								name="employeeCode"
-								type="text"
-								autoComplete="off"
-								autoCapitalize="characters"
-								spellCheck={false}
-								maxLength={EMPLOYEE_FORM_LIMITS.employeeCodeMaxLength}
-								placeholder="e.g. WH-099"
-								value={values.employeeCode}
-								onChange={(event) =>
-									updateField('employeeCode', event.target.value)
-								}
-								disabled={createEmployee.isPending}
-								aria-invalid={errors.employeeCode !== undefined}
-								aria-describedby={
-									errors.employeeCode !== undefined
-										? errorId('employeeCode')
-										: undefined
-								}
-								className={inputClass}
-							/>
-							{errors.employeeCode !== undefined && (
+							<div className="flex gap-2">
+								<div className="inline-flex min-h-11 min-w-[4.5rem] items-center justify-center rounded-xl border border-[var(--input-border)] bg-[var(--bg-soft)] px-3 text-sm font-semibold tracking-wide text-[var(--text-muted)]">
+									{rolePrefix ?? '—'}
+								</div>
+								<input
+									ref={employeeCodeSuffixRef}
+									id={`${formId}-employeeCodeSuffix`}
+									name="employeeCodeSuffix"
+									type="text"
+									autoComplete="off"
+									autoCapitalize="characters"
+									spellCheck={false}
+									inputMode="numeric"
+									pattern="[0-9]*"
+									maxLength={EMPLOYEE_FORM_LIMITS.employeeCodeSuffixMaxLength}
+									placeholder={rolePrefix ? '001' : 'Select a role first'}
+									value={values.employeeCodeSuffix}
+									onChange={(event) =>
+										updateField(
+											'employeeCodeSuffix',
+											normalizeEmployeeCodeSuffix(event.target.value).replace(/\D/g, ''),
+										)
+									}
+									disabled={createEmployee.isPending}
+									aria-invalid={errors.employeeCodeSuffix !== undefined}
+									aria-describedby={
+										errors.employeeCodeSuffix !== undefined
+											? errorId('employeeCodeSuffix')
+											: `${formId}-employeeCode-help`
+									}
+									className={inputClass}
+								/>
+							</div>
+							{errors.employeeCodeSuffix !== undefined ? (
 								<p
-									id={errorId('employeeCode')}
+									id={errorId('employeeCodeSuffix')}
 									className="text-sm text-[var(--danger-text)]"
 								>
-									{errors.employeeCode}
+									{errors.employeeCodeSuffix}
+								</p>
+							) : (
+								<p
+									id={`${formId}-employeeCode-help`}
+									className="text-xs leading-5 text-[var(--text-subtle)]"
+								>
+									{rolePrefix
+										? `Prefix ${rolePrefix}- is locked. Enter numbers only (e.g. 001).`
+										: 'Select a role to set the employee code prefix.'}
 								</p>
 							)}
 						</div>
@@ -410,13 +474,7 @@ export function CreateEmployeeDialog({
 								id={`${formId}-role`}
 								name="role"
 								value={values.role}
-								onChange={(event) => {
-									const nextRole = event.target.value;
-									updateField(
-										'role',
-										isAssignableEmployeeRole(nextRole) ? nextRole : '',
-									);
-								}}
+								onChange={(event) => handleRoleChange(event.target.value)}
 								disabled={createEmployee.isPending}
 								aria-invalid={errors.role !== undefined}
 								aria-describedby={
@@ -429,7 +487,7 @@ export function CreateEmployeeDialog({
 								<option value="">Select a role</option>
 								{ASSIGNABLE_EMPLOYEE_ROLES.map((role) => (
 									<option key={role} value={role}>
-										{EMPLOYEE_ROLE_LABELS[role]}
+										{EMPLOYEE_ROLE_LABELS[role]} ({getAssignableEmployeeCodePrefix(role)})
 									</option>
 								))}
 							</select>
@@ -453,7 +511,10 @@ export function CreateEmployeeDialog({
 
 						<div className="space-y-1.5">
 							<label htmlFor={`${formId}-locationId`} className={labelClass}>
-								Primary location
+								Primary location{' '}
+								{selectedRole !== null && !locationRequired ? (
+									<span className="font-normal text-[var(--text-subtle)]">(optional)</span>
+								) : null}
 							</label>
 							<select
 								ref={locationRef}
@@ -464,7 +525,8 @@ export function CreateEmployeeDialog({
 								disabled={
 									createEmployee.isPending ||
 									isLocationsLoading ||
-									locationsError !== undefined
+									locationsError !== undefined ||
+									locationForbidden
 								}
 								aria-invalid={errors.locationId !== undefined}
 								aria-describedby={
@@ -475,19 +537,26 @@ export function CreateEmployeeDialog({
 								className={inputClass}
 							>
 								<option value="">
-									{isLocationsLoading
-										? 'Loading locations…'
-										: locationsError !== undefined
-											? 'Locations unavailable'
-											: activeLocations.length === 0
-												? 'No active locations'
-												: 'Select a location'}
+									{locationForbidden
+										? 'No location for runner'
+										: isLocationsLoading
+											? 'Loading locations…'
+											: locationsError !== undefined
+												? 'Locations unavailable'
+												: activeLocations.length === 0
+													? selectedRole === null
+														? 'Select a role first'
+														: 'No matching active locations'
+													: locationRequired
+														? 'Select a location'
+														: 'No location (optional)'}
 								</option>
-								{activeLocations.map((location) => (
-									<option key={location.id} value={location.id}>
-										{location.name} ({location.code})
-									</option>
-								))}
+								{!locationForbidden &&
+									activeLocations.map((location) => (
+										<option key={location.id} value={location.id}>
+											{location.name} ({location.code})
+										</option>
+									))}
 							</select>
 							{errors.locationId !== undefined ? (
 								<p
@@ -497,7 +566,7 @@ export function CreateEmployeeDialog({
 									{errors.locationId}
 								</p>
 							) : null}
-							{locationsError !== undefined && (
+							{locationsError !== undefined && !locationForbidden && (
 								<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs leading-5 text-[var(--danger-text)]">
 									<span>{locationsError}</span>
 									<button
@@ -510,17 +579,28 @@ export function CreateEmployeeDialog({
 									</button>
 								</div>
 							)}
-							{locationsError === undefined &&
-								!isLocationsLoading &&
-								activeLocations.length === 0 && (
-									<p
-										id={`${formId}-location-help`}
-										className="text-xs leading-5 text-[var(--text-subtle)]"
-									>
-										No active locations are available. Ask an administrator to
-										configure one first.
-									</p>
-								)}
+							{locationsError === undefined && !isLocationsLoading && !locationForbidden && (
+								<p
+									id={`${formId}-location-help`}
+									className="text-xs leading-5 text-[var(--text-subtle)]"
+								>
+									{selectedRole === null
+										? 'Select a role to see valid locations.'
+										: activeLocations.length === 0
+											? 'No active locations match this role. Ask an administrator to configure one.'
+											: locationRequired
+												? 'Only locations valid for the selected role are shown.'
+												: 'Location is optional for this role. Only matching locations are shown.'}
+								</p>
+							)}
+							{locationForbidden && (
+								<p
+									id={`${formId}-location-help`}
+									className="text-xs leading-5 text-[var(--text-subtle)]"
+								>
+									Runners are not assigned a location.
+								</p>
+							)}
 						</div>
 					</div>
 

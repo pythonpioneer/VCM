@@ -21,7 +21,7 @@ export interface CreateEmployeeRecordInput {
 	passwordHash: string;
 	phone: string | null;
 	role: EmployeeRole;
-	locationId: string;
+	locationId: string | null;
 }
 
 export interface EmployeeListFilters {

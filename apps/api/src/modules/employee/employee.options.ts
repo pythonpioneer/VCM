@@ -51,7 +51,9 @@ export const employeeCreateOptions: FastifySchema = {
 	summary: 'Create employee',
 	description:
 		'Creates a new employee. Requires the employee:create permission, which is ' +
-		'restricted to ADMIN. Password hashes and employee QR codes are never returned.',
+		'restricted to ADMIN. Employee code must use the role prefix (ADM/OM/WH/RN/WS/SR/VW) followed by numbers only. ' +
+		'Runners cannot have a location; operations manager location is optional; other roles ' +
+		'require an active location matching the role. Password hashes and employee QR codes are never returned.',
 	body: employeeCreateBodySchema,
 	response: {
 		[StatusCode.CREATED]: {

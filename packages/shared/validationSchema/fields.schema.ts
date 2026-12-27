@@ -9,8 +9,9 @@ export const fields = {
 	nullableUuid: Type.Union([uuid, Type.Null()]),
 
 	employeeCode: Type.String({
-		minLength: 1,
+		minLength: 3,
 		maxLength: 50,
+		pattern: '^\\s*(ADM|OM|WH|RN|WS|SR|VW|adm|om|wh|rn|ws|sr|vw)-[0-9]+\\s*$',
 	}),
 
 	employeeName: Type.String({

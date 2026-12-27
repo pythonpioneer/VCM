@@ -31,7 +31,7 @@ export interface EmployeeCreateArgs {
 		passwordHash: string;
 		phone: string | null;
 		role: EmployeeRole;
-		locationId: string;
+		locationId: string | null;
 	};
 	select?: Record<string, boolean>;
 }

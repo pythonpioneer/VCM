@@ -536,6 +536,7 @@ describe('create employee route', () => {
 		const employeeCreate = vi.fn<EmployeeCreate>(async () => createdEmployee);
 		const locationFindUnique = vi.fn<LocationFindUnique>(async () => ({
 			id: locationId,
+			type: 'WAREHOUSE',
 			isActive: true,
 		}));
 		const database = createFakeDatabaseService({ employeeCreate, locationFindUnique });
@@ -548,7 +549,7 @@ describe('create employee route', () => {
 				headers: bearerHeaders(createAccessToken({ role: EmployeeRole.ADMIN })),
 				payload: {
 					...createPayload,
-					employeeCode: '  WH-099  ',
+					employeeCode: '  wh-099  ',
 					name: '  New Employee  ',
 					email: 'NEW.EMPLOYEE@VCM.TEST',
 					phone: ` ${phone} `,
@@ -565,7 +566,7 @@ describe('create employee route', () => {
 			expect(response.body).not.toContain('qrCode');
 			expect(locationFindUnique).toHaveBeenCalledWith({
 				where: { id: locationId },
-				select: { id: true, isActive: true },
+				select: { id: true, type: true, isActive: true },
 			});
 
 			const createArgs = employeeCreate.mock.calls[0]?.[0];
@@ -610,6 +611,7 @@ describe('create employee route', () => {
 		const employeeCreate = vi.fn<EmployeeCreate>(async () => createdEmployee);
 		const locationFindUnique = vi.fn<LocationFindUnique>(async () => ({
 			id: locationId,
+			type: 'WAREHOUSE',
 			isActive: true,
 		}));
 		const database = createFakeDatabaseService({
@@ -672,6 +674,7 @@ describe('create employee route', () => {
 		const employeeCreate = vi.fn<EmployeeCreate>(async () => createdEmployee);
 		const locationFindUnique = vi.fn<LocationFindUnique>(async () => ({
 			id: locationId,
+			type: 'WAREHOUSE',
 			isActive: true,
 		}));
 		const database = createFakeDatabaseService({ employeeCreate, locationFindUnique });
@@ -807,6 +810,7 @@ describe('create employee route', () => {
 		});
 		const locationFindUnique = vi.fn<LocationFindUnique>(async () => ({
 			id: locationId,
+			type: 'WAREHOUSE',
 			isActive: true,
 		}));
 		const database = createFakeDatabaseService({ employeeCreate, locationFindUnique });

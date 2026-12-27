@@ -1,12 +1,20 @@
 import {
 	ASSIGNABLE_EMPLOYEE_ROLES,
+	canAssignLocationTypeToRole,
 	type CreateEmployeeFieldErrors,
+	type CreateEmployeeFormValues,
 	EMPLOYEE_FORM_LIMITS,
 	EMPLOYEE_ROLE_DESCRIPTIONS,
 	EMPLOYEE_ROLE_LABELS,
 	EMPTY_CREATE_EMPLOYEE_FORM,
 	type Employee,
+	getAllowedLocationTypesForRole,
+	getAssignableEmployeeCodePrefix,
+	isAssignableEmployeeRole,
+	isEmployeeLocationForbidden,
+	isEmployeeLocationRequired,
 	type LocationListItem,
+	normalizeEmployeeCodeSuffix,
 	parseCreateEmployeeForm,
 } from '@vcm/shared/contracts';
 import { type RefObject, useRef, useState } from 'react';
@@ -37,7 +45,7 @@ interface CreateEmployeeModalProps {
 	onCreated: (employee: Employee) => void;
 }
 
-type TextFieldKey = 'employeeCode' | 'name' | 'email' | 'phone' | 'password';
+type TextFieldKey = 'employeeCodeSuffix' | 'name' | 'email' | 'phone' | 'password';
 
 export function CreateEmployeeModal({
 	locations,
@@ -53,15 +61,27 @@ export function CreateEmployeeModal({
 	const [errors, setErrors] = useState<CreateEmployeeFieldErrors>({});
 	const [submitError, setSubmitError] = useState<string | undefined>(undefined);
 	const [showPassword, setShowPassword] = useState(false);
-	const employeeCodeRef = useRef<TextInputInstance>(null);
+	const employeeCodeSuffixRef = useRef<TextInputInstance>(null);
 	const nameRef = useRef<TextInputInstance>(null);
 	const emailRef = useRef<TextInputInstance>(null);
 	const phoneRef = useRef<TextInputInstance>(null);
 	const passwordRef = useRef<TextInputInstance>(null);
 	const createEmployee = useCreateEmployee();
-	const activeLocations = locations.filter((location) => location.isActive);
+	const selectedRole = values.role === '' ? null : values.role;
+	const rolePrefix = selectedRole === null ? null : getAssignableEmployeeCodePrefix(selectedRole);
+	const locationRequired = selectedRole !== null && isEmployeeLocationRequired(selectedRole);
+	const locationForbidden = selectedRole !== null && isEmployeeLocationForbidden(selectedRole);
+	const allowedLocationTypes = selectedRole === null ? null : getAllowedLocationTypesForRole(selectedRole);
+	const activeLocations = locations.filter((location) => {
+		if (!location.isActive) return false;
+		if (selectedRole === null) return true;
+		return canAssignLocationTypeToRole(selectedRole, location.type);
+	});
 	const isSubmitDisabled =
-		createEmployee.isPending || isLocationsLoading || activeLocations.length === 0;
+		createEmployee.isPending ||
+		selectedRole === null ||
+		(isLocationsLoading && locationRequired) ||
+		(locationRequired && activeLocations.length === 0);
 
 	function updateField(field: keyof typeof values, value: string) {
 		setValues((current) => ({ ...current, [field]: value }));
@@ -78,19 +98,45 @@ export function CreateEmployeeModal({
 
 	function focusFirstTextError(fieldErrors: CreateEmployeeFieldErrors) {
 		const refs: Record<TextFieldKey, RefObject<TextInputInstance | null>> = {
-			employeeCode: employeeCodeRef,
+			employeeCodeSuffix: employeeCodeSuffixRef,
 			name: nameRef,
 			email: emailRef,
 			phone: phoneRef,
 			password: passwordRef,
 		};
-		const order: TextFieldKey[] = ['employeeCode', 'name', 'email', 'phone', 'password'];
+		const order: TextFieldKey[] = ['employeeCodeSuffix', 'name', 'email', 'phone', 'password'];
 		for (const field of order) {
 			if (fieldErrors[field] !== undefined) {
 				refs[field].current?.focus();
 				return;
 			}
 		}
+	}
+
+	function handleRoleChange(nextRole: CreateEmployeeFormValues['role']) {
+		setValues((current) => {
+			const next = { ...current, role: nextRole };
+			if (nextRole === '') {
+				return { ...next, locationId: '' };
+			}
+			if (isEmployeeLocationForbidden(nextRole)) {
+				return { ...next, locationId: '' };
+			}
+			if (current.locationId !== '') {
+				const selectedLocation = locations.find((location) => location.id === current.locationId);
+				if (selectedLocation === undefined || !canAssignLocationTypeToRole(nextRole, selectedLocation.type)) {
+					return { ...next, locationId: '' };
+				}
+			}
+			return next;
+		});
+		setSubmitError(undefined);
+		setErrors((current) => {
+			const next = { ...current };
+			delete next.role;
+			delete next.locationId;
+			return next;
+		});
 	}
 
 	function handleSubmit() {
@@ -189,27 +235,41 @@ export function CreateEmployeeModal({
 
 							<View style={styles.field}>
 								<Text style={styles.label}>Employee code</Text>
-								<TextInput
-									ref={employeeCodeRef}
-									style={[
-										styles.input,
-										errors.employeeCode !== undefined && styles.inputError,
-									]}
-									value={values.employeeCode}
-									onChangeText={(value) => updateField('employeeCode', value)}
-									placeholder="e.g. WH-099"
-									placeholderTextColor={colors.placeholder}
-									autoCapitalize="characters"
-									autoCorrect={false}
-									autoComplete="off"
-									maxLength={EMPLOYEE_FORM_LIMITS.employeeCodeMaxLength}
-									returnKeyType="next"
-									onSubmitEditing={() => nameRef.current?.focus()}
-									editable={!createEmployee.isPending}
-									accessibilityLabel="Employee code"
-								/>
-								{errors.employeeCode !== undefined && (
-									<Text style={styles.inlineError}>{errors.employeeCode}</Text>
+								<View style={styles.codeRow}>
+									<View style={styles.prefixBadge}>
+										<Text style={styles.prefixBadgeText}>{rolePrefix ?? '—'}</Text>
+									</View>
+									<TextInput
+										ref={employeeCodeSuffixRef}
+										style={[
+											styles.input,
+											styles.codeSuffixInput,
+											errors.employeeCodeSuffix !== undefined && styles.inputError,
+										]}
+										value={values.employeeCodeSuffix}
+										onChangeText={(value) =>
+											updateField('employeeCodeSuffix', normalizeEmployeeCodeSuffix(value).replace(/\D/g, ''))
+										}
+										placeholder={rolePrefix ? '001' : 'Select a role first'}
+										placeholderTextColor={colors.placeholder}
+										keyboardType="number-pad"
+										autoCorrect={false}
+										autoComplete="off"
+										maxLength={EMPLOYEE_FORM_LIMITS.employeeCodeSuffixMaxLength}
+										returnKeyType="next"
+										onSubmitEditing={() => nameRef.current?.focus()}
+										editable={!createEmployee.isPending}
+										accessibilityLabel="Employee code number"
+									/>
+								</View>
+								{errors.employeeCodeSuffix !== undefined ? (
+									<Text style={styles.inlineError}>{errors.employeeCodeSuffix}</Text>
+								) : (
+									<Text style={styles.helperText}>
+										{rolePrefix
+											? `Prefix ${rolePrefix}- is locked. Enter numbers only (e.g. 001).`
+											: 'Select a role to set the employee code prefix.'}
+									</Text>
 								)}
 							</View>
 
@@ -352,10 +412,10 @@ export function CreateEmployeeModal({
 										return (
 											<Pressable
 												key={role}
-												onPress={() => updateField('role', role)}
+												onPress={() => handleRoleChange(role)}
 												disabled={createEmployee.isPending}
 												accessibilityRole="radio"
-												accessibilityLabel={EMPLOYEE_ROLE_LABELS[role]}
+												accessibilityLabel={`${EMPLOYEE_ROLE_LABELS[role]} (${getAssignableEmployeeCodePrefix(role)})`}
 												accessibilityState={{
 													selected,
 													disabled: createEmployee.isPending,
@@ -382,7 +442,7 @@ export function CreateEmployeeModal({
 															selected && styles.optionLabelSelected,
 														]}
 													>
-														{EMPLOYEE_ROLE_LABELS[role]}
+														{EMPLOYEE_ROLE_LABELS[role]} ({getAssignableEmployeeCodePrefix(role)})
 													</Text>
 													{selected &&
 														selectedRoleDescription !== undefined && (
@@ -401,91 +461,106 @@ export function CreateEmployeeModal({
 							</View>
 
 							<View style={styles.field}>
-								<Text style={styles.label}>Primary location</Text>
-								{isLocationsLoading && activeLocations.length === 0 && (
-									<View style={styles.inlineLoading}>
-										<ActivityIndicator size="small" color={colors.accent} />
-										<Text style={styles.helperText}>Loading locations…</Text>
-									</View>
-								)}
-								{locationsError !== undefined && (
-									<View
-										style={styles.inlineErrorBanner}
-										accessibilityRole="alert"
-									>
-										<Text style={styles.errorBannerText}>{locationsError}</Text>
-										<Pressable
-											onPress={onRetryLocations}
-											disabled={isLocationsLoading}
-											accessibilityRole="button"
-											accessibilityLabel="Retry loading locations"
-											hitSlop={8}
-										>
-											<Text style={styles.bannerAction}>Retry</Text>
-										</Pressable>
-									</View>
-								)}
-								{activeLocations.length > 0 ? (
-									<View style={styles.optionList} accessibilityRole="radiogroup">
-										{activeLocations.map((location) => {
-											const selected = values.locationId === location.id;
-											return (
+								<Text style={styles.label}>
+									Primary location{' '}
+									{selectedRole !== null && !locationRequired ? (
+										<Text style={styles.optional}>(optional)</Text>
+									) : null}
+								</Text>
+								{locationForbidden ? (
+									<Text style={styles.helperText}>Runners are not assigned a location.</Text>
+								) : (
+									<>
+										{isLocationsLoading && activeLocations.length === 0 && (
+											<View style={styles.inlineLoading}>
+												<ActivityIndicator size="small" color={colors.accent} />
+												<Text style={styles.helperText}>Loading locations…</Text>
+											</View>
+										)}
+										{locationsError !== undefined && (
+											<View style={styles.inlineErrorBanner} accessibilityRole="alert">
+												<Text style={styles.errorBannerText}>{locationsError}</Text>
 												<Pressable
-													key={location.id}
-													onPress={() =>
-														updateField('locationId', location.id)
-													}
-													disabled={createEmployee.isPending}
-													accessibilityRole="radio"
-													accessibilityLabel={`${location.name} (${location.code})`}
-													accessibilityState={{
-														selected,
-														disabled: createEmployee.isPending,
-													}}
-													style={({ pressed }) => [
-														styles.option,
-														selected && styles.optionSelected,
-														pressed && !selected && styles.pressed,
-														createEmployee.isPending && styles.disabled,
-													]}
+													onPress={onRetryLocations}
+													disabled={isLocationsLoading}
+													accessibilityRole="button"
+													accessibilityLabel="Retry loading locations"
+													hitSlop={8}
 												>
-													<View
-														style={[
-															styles.radio,
-															selected && styles.radioSelected,
-														]}
-													>
-														{selected && (
-															<View style={styles.radioDot} />
-														)}
-													</View>
-													<View style={styles.optionText}>
-														<Text
-															style={[
-																styles.optionLabel,
-																selected &&
-																	styles.optionLabelSelected,
+													<Text style={styles.bannerAction}>Retry</Text>
+												</Pressable>
+											</View>
+										)}
+										{!locationRequired && selectedRole !== null && (
+											<Pressable
+												onPress={() => updateField('locationId', '')}
+												disabled={createEmployee.isPending}
+												accessibilityRole="radio"
+												accessibilityLabel="No location"
+												accessibilityState={{ selected: values.locationId === '', disabled: createEmployee.isPending }}
+												style={({ pressed }) => [
+													styles.option,
+													values.locationId === '' && styles.optionSelected,
+													pressed && values.locationId !== '' && styles.pressed,
+													createEmployee.isPending && styles.disabled,
+												]}
+											>
+												<View style={[styles.radio, values.locationId === '' && styles.radioSelected]}>
+													{values.locationId === '' && <View style={styles.radioDot} />}
+												</View>
+												<View style={styles.optionText}>
+													<Text style={[styles.optionLabel, values.locationId === '' && styles.optionLabelSelected]}>No location</Text>
+													<Text style={styles.optionDescription}>Leave unassigned for now.</Text>
+												</View>
+											</Pressable>
+										)}
+										{activeLocations.length > 0 ? (
+											<View style={styles.optionList} accessibilityRole="radiogroup">
+												{activeLocations.map((location) => {
+													const selected = values.locationId === location.id;
+													return (
+														<Pressable
+															key={location.id}
+															onPress={() => updateField('locationId', location.id)}
+															disabled={createEmployee.isPending}
+															accessibilityRole="radio"
+															accessibilityLabel={`${location.name} (${location.code})`}
+															accessibilityState={{ selected, disabled: createEmployee.isPending }}
+															style={({ pressed }) => [
+																styles.option,
+																selected && styles.optionSelected,
+																pressed && !selected && styles.pressed,
+																createEmployee.isPending && styles.disabled,
 															]}
 														>
-															{location.name}
-														</Text>
-														<Text style={styles.optionDescription}>
-															{location.code} ·{' '}
-															{location.type.replaceAll('_', ' ')}
-														</Text>
-													</View>
-												</Pressable>
-											);
-										})}
-									</View>
-								) : (
-									!isLocationsLoading &&
-									locationsError === undefined && (
-										<Text style={styles.helperText}>
-											No active locations are available. Ask an administrator
-											to configure one first.
-										</Text>
-									)
+															<View style={[styles.radio, selected && styles.radioSelected]}>
+																{selected && <View style={styles.radioDot} />}
+															</View>
+															<View style={styles.optionText}>
+																<Text style={[styles.optionLabel, selected && styles.optionLabelSelected]}>{location.name}</Text>
+																<Text style={styles.optionDescription}>{location.code} · {location.type.replaceAll('_', ' ')}</Text>
+															</View>
+														</Pressable>
+													);
+												})}
+											</View>
+										) : (
+											!isLocationsLoading && locationsError === undefined && (
+												<Text style={styles.helperText}>
+													{selectedRole === null
+														? 'Select a role to see valid locations.'
+														: 'No active locations match this role. Ask an administrator to configure one.'}
+												</Text>
+											)
+										)}
+										{selectedRole !== null && !locationForbidden && (
+											<Text style={styles.helperText}>
+												{locationRequired
+													? 'Only locations valid for the selected role are shown.'
+													: 'Location is optional for this role. Only matching locations are shown.'}
+											</Text>
+										)}
+									</>
 								)}
 								{errors.locationId !== undefined && (
 									<Text style={styles.inlineError}>{errors.locationId}</Text>
@@ -622,6 +697,20 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
 		inputError: { borderColor: colors.errorBorder },
 		inlineError: { color: colors.inlineError, fontSize: 13, lineHeight: 18 },
 		helperText: { color: colors.subtle, fontSize: 12, lineHeight: 18 },
+		codeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+		codeSuffixInput: { flex: 1 },
+		prefixBadge: {
+			minHeight: 50,
+			minWidth: 56,
+			paddingHorizontal: 12,
+			borderRadius: 14,
+			borderWidth: 1,
+			borderColor: colors.inputBorder,
+			backgroundColor: colors.surfaceSoft,
+			alignItems: 'center',
+			justifyContent: 'center',
+		},
+		prefixBadgeText: { color: colors.textSecondary, fontSize: 13, fontWeight: '700', letterSpacing: 0.4 },
 		inlineLoading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 		inlineErrorBanner: {
 			flexDirection: 'row',

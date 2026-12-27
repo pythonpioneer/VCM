@@ -1,4 +1,13 @@
 import {
+	composeEmployeeCode,
+	EMPLOYEE_CODE_SUFFIX_MAX_LENGTH,
+	getAssignableEmployeeCodePrefix,
+	isEmployeeCodeAllowedForRole,
+	isValidEmployeeCodeSuffix,
+	normalizeEmployeeCodeSuffix,
+} from './employee-code.ts';
+import { isEmployeeLocationRequired } from './employee-location.ts';
+import {
 	type AssignableEmployeeRole,
 	type EMPLOYEE_ROLES,
 	isAssignableEmployeeRole,
@@ -21,6 +30,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 export const EMPLOYEE_FORM_LIMITS = {
 	employeeCodeMaxLength: EMPLOYEE_CODE_MAX_LENGTH,
+	employeeCodeSuffixMaxLength: EMPLOYEE_CODE_SUFFIX_MAX_LENGTH,
 	nameMinLength: EMPLOYEE_NAME_MIN_LENGTH,
 	nameMaxLength: EMPLOYEE_NAME_MAX_LENGTH,
 	emailMaxLength: EMAIL_MAX_LENGTH,
@@ -178,7 +188,7 @@ export function buildEmployeeQueryString(filters: EmployeeFilters): string {
 }
 
 export interface CreateEmployeeFormValues {
-	employeeCode: string;
+	employeeCodeSuffix: string;
 	name: string;
 	email: string;
 	phone: string;
@@ -194,11 +204,11 @@ export interface CreateEmployeeRequest {
 	password: string;
 	phone?: string | null;
 	role: AssignableEmployeeRole;
-	locationId: string;
+	locationId?: string | null;
 }
 
 export interface CreateEmployeeFieldErrors {
-	employeeCode?: string;
+	employeeCodeSuffix?: string;
 	name?: string;
 	email?: string;
 	phone?: string;
@@ -212,7 +222,7 @@ export type CreateEmployeeValidationResult =
 	| { ok: false; errors: CreateEmployeeFieldErrors };
 
 export const EMPTY_CREATE_EMPLOYEE_FORM: CreateEmployeeFormValues = {
-	employeeCode: '',
+	employeeCodeSuffix: '',
 	name: '',
 	email: '',
 	phone: '',
@@ -233,16 +243,28 @@ export function parseCreateEmployeeForm(
 	values: CreateEmployeeFormValues,
 ): CreateEmployeeValidationResult {
 	const errors: CreateEmployeeFieldErrors = {};
-	const employeeCode = values.employeeCode.trim();
+	const employeeCodeSuffix = normalizeEmployeeCodeSuffix(values.employeeCodeSuffix);
 	const name = values.name.trim();
 	const email = values.email.trim();
 	const phone = values.phone.trim();
 	const locationId = values.locationId.trim();
 
-	if (employeeCode.length === 0) {
-		errors.employeeCode = 'Enter an employee code.';
-	} else if (employeeCode.length > EMPLOYEE_CODE_MAX_LENGTH) {
-		errors.employeeCode = `Employee code must be at most ${EMPLOYEE_CODE_MAX_LENGTH} characters.`;
+	if (!isAssignableEmployeeRole(values.role)) {
+		errors.role = 'Select a role.';
+	}
+
+	if (employeeCodeSuffix.length === 0) {
+		errors.employeeCodeSuffix = 'Enter an employee code.';
+	} else if (
+		employeeCodeSuffix.length > EMPLOYEE_CODE_SUFFIX_MAX_LENGTH ||
+		!isValidEmployeeCodeSuffix(employeeCodeSuffix)
+	) {
+		errors.employeeCodeSuffix = 'Enter a numeric employee code (numbers only).';
+	} else if (isAssignableEmployeeRole(values.role)) {
+		const composed = composeEmployeeCode(getAssignableEmployeeCodePrefix(values.role), employeeCodeSuffix);
+		if (composed.length > EMPLOYEE_CODE_MAX_LENGTH) {
+			errors.employeeCodeSuffix = `Employee code must be at most ${EMPLOYEE_CODE_MAX_LENGTH} characters.`;
+		}
 	}
 
 	if (name.length === 0) {
@@ -272,18 +294,26 @@ export function parseCreateEmployeeForm(
 		errors.password = `Password must be between ${PASSWORD_MIN_LENGTH} and ${PASSWORD_MAX_LENGTH} characters.`;
 	}
 
-	if (!isAssignableEmployeeRole(values.role)) {
-		errors.role = 'Select a role.';
-	}
-
-	if (locationId.length === 0) {
-		errors.locationId = 'Select a location.';
-	} else if (!UUID_PATTERN.test(locationId)) {
+	if (isAssignableEmployeeRole(values.role) && isEmployeeLocationRequired(values.role)) {
+		if (locationId.length === 0) {
+			errors.locationId = 'Select a location.';
+		} else if (!UUID_PATTERN.test(locationId)) {
+			errors.locationId = 'Select a valid location.';
+		}
+	} else if (locationId.length > 0 && !UUID_PATTERN.test(locationId)) {
 		errors.locationId = 'Select a valid location.';
 	}
 
 	if (hasCreateEmployeeErrors(errors) || !isAssignableEmployeeRole(values.role)) {
 		return { ok: false, errors };
+	}
+
+	const employeeCode = composeEmployeeCode(
+		getAssignableEmployeeCodePrefix(values.role),
+		employeeCodeSuffix,
+	);
+	if (!isEmployeeCodeAllowedForRole(employeeCode, values.role)) {
+		return { ok: false, errors: { ...errors, employeeCodeSuffix: 'Enter a valid employee code.' } };
 	}
 
 	return {
@@ -295,7 +325,9 @@ export function parseCreateEmployeeForm(
 			password: values.password,
 			...(phone.length > 0 ? { phone } : {}),
 			role: values.role,
-			locationId,
+			...((isEmployeeLocationRequired(values.role) || locationId.length > 0) && {
+				locationId: locationId.length > 0 ? locationId : null,
+			}),
 		},
 	};
 }

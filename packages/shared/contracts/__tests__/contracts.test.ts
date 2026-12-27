@@ -8,6 +8,8 @@ import {
 	parseEmployee,
 	parseEmployeeListResponse,
 } from '../employee.ts';
+import { composeEmployeeCode, getEmployeeCodePrefix, isEmployeeCodeAllowedForRole } from '../employee-code.ts';
+import { canAssignLocationTypeToRole, isEmployeeLocationForbidden, isEmployeeLocationRequired } from '../employee-location.ts';
 import { parseLocationListResponse } from '../location.ts';
 import {
 	ASSIGNABLE_EMPLOYEE_ROLES,
@@ -46,7 +48,7 @@ const validLocation = {
 
 function makeForm(overrides: Partial<CreateEmployeeFormValues> = {}): CreateEmployeeFormValues {
 	return {
-		employeeCode: ' WH-101 ',
+		employeeCodeSuffix: ' 101 ',
 		name: '  Arjun Rao  ',
 		email: ' arjun@vcm.test ',
 		phone: ' +91 98765 43210 ',
@@ -161,6 +163,14 @@ describe('create employee form validation', () => {
 		});
 	});
 
+	it('composes role prefix and normalizes suffix', () => {
+		expect(getEmployeeCodePrefix('RUNNER')).toBe('RN');
+		expect(composeEmployeeCode('OM', ' 001 ')).toBe('OM-001');
+		expect(isEmployeeCodeAllowedForRole('WH-001', 'WAREHOUSE_EMPLOYEE')).toBe(true);
+		expect(isEmployeeCodeAllowedForRole('OM-001', 'WAREHOUSE_EMPLOYEE')).toBe(false);
+		expect(isEmployeeCodeAllowedForRole('WH-WH-001', 'WAREHOUSE_EMPLOYEE')).toBe(false);
+	});
+
 	it('omits an empty optional phone field', () => {
 		const result = parseCreateEmployeeForm(makeForm({ phone: '  ' }));
 		expect(result.ok).toBe(true);
@@ -169,9 +179,25 @@ describe('create employee form validation', () => {
 		}
 	});
 
+	it('allows runner without location and om location optionality', () => {
+		const runner = parseCreateEmployeeForm(makeForm({ role: 'RUNNER', locationId: '' }));
+		expect(runner.ok).toBe(true);
+		if (runner.ok) {
+			expect(runner.data.employeeCode).toBe('RN-101');
+			expect(runner.data.locationId).toBeUndefined();
+		}
+
+		const om = parseCreateEmployeeForm(makeForm({ role: 'OPERATIONS_MANAGER', locationId: '' }));
+		expect(om.ok).toBe(true);
+		if (om.ok) {
+			expect(om.data.employeeCode).toBe('OM-101');
+			expect(om.data.locationId).toBeUndefined();
+		}
+	});
+
 	it('rejects invalid fields with per-field messages', () => {
 		const result = parseCreateEmployeeForm({
-			employeeCode: ' ',
+			employeeCodeSuffix: ' ',
 			name: 'A',
 			email: 'not-an-email',
 			phone: 'x'.repeat(EMPLOYEE_FORM_LIMITS.phoneMaxLength + 1),
@@ -183,7 +209,7 @@ describe('create employee form validation', () => {
 		expect(result.ok).toBe(false);
 		if (!result.ok) {
 			expect(result.errors).toEqual({
-				employeeCode: 'Enter an employee code.',
+				employeeCodeSuffix: 'Enter an employee code.',
 				name: 'Name must be between 2 and 100 characters.',
 				email: 'Enter a valid email address.',
 				phone: 'Phone number must be at most 32 characters.',
@@ -191,6 +217,29 @@ describe('create employee form validation', () => {
 				role: 'Select a role.',
 				locationId: 'Select a valid location.',
 			});
+		}
+	});
+
+	it('rejects non-numeric employee code suffix', () => {
+		const result = parseCreateEmployeeForm(makeForm({ employeeCodeSuffix: 'WH-001' }));
+		expect(result.ok).toBe(false);
+		if (!result.ok) {
+			expect(result.errors.employeeCodeSuffix).toBe('Enter a numeric employee code (numbers only).');
+		}
+	});
+
+	it('enforces role-location constraints', () => {
+		expect(isEmployeeLocationRequired('WAREHOUSE_EMPLOYEE')).toBe(true);
+		expect(isEmployeeLocationRequired('RUNNER')).toBe(false);
+		expect(isEmployeeLocationForbidden('RUNNER')).toBe(true);
+		expect(canAssignLocationTypeToRole('WAREHOUSE_EMPLOYEE', 'WAREHOUSE')).toBe(true);
+		expect(canAssignLocationTypeToRole('WAREHOUSE_EMPLOYEE', 'STORE')).toBe(false);
+		expect(canAssignLocationTypeToRole('OPERATIONS_MANAGER', 'STORE')).toBe(true);
+
+		const missingLocation = parseCreateEmployeeForm(makeForm({ role: 'SHOWROOM_EMPLOYEE', locationId: '' }));
+		expect(missingLocation.ok).toBe(false);
+		if (!missingLocation.ok) {
+			expect(missingLocation.errors.locationId).toBe('Select a location.');
 		}
 	});
 });

@@ -13,6 +13,7 @@ export interface LocationRecord {
 
 export interface LocationStatusRecord {
 	id: string;
+	type: LocationType;
 	isActive: boolean;
 }
 
@@ -49,6 +50,6 @@ export async function findLocationById(
 ): Promise<LocationStatusRecord | null> {
 	return database.client.location.findUnique({
 		where: { id: locationId },
-		select: { id: true, isActive: true },
+		select: { id: true, type: true, isActive: true },
 	});
 }
