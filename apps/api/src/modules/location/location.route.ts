@@ -5,7 +5,7 @@ import { locationListOptions } from './location.options.ts';
 
 export default function locationRoutes(app: FastifyInstance) {
 	app.get(
-		'/locations',
+		'/',
 		{
 			schema: locationListOptions,
 			preHandler: [app.authenticate, app.authorize([Permission.LOCATION_READ_ANY])],

@@ -122,8 +122,8 @@ export default async function buildApp(options?: IOptions) {
 	// rather than under a versioned API prefix.
 	await app.register(healthModule);
 	await app.register(authModule, { prefix: '/auth' });
-	await app.register(employeeModule);
-	await app.register(locationModule);
+	await app.register(employeeModule, { prefix: '/employees' });
+	await app.register(locationModule, { prefix: '/locations' });
 
 	return app;
 }

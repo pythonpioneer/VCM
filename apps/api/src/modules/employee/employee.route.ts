@@ -15,7 +15,7 @@ import {
 
 export default function employeeRoutes(app: FastifyInstance) {
 	app.get(
-		'/employees/me',
+		'/me',
 		{
 			schema: employeeMeOptions,
 			preHandler: [app.authenticate, app.authorize([Permission.EMPLOYEE_READ_SELF])],
@@ -24,7 +24,7 @@ export default function employeeRoutes(app: FastifyInstance) {
 	);
 
 	app.get<{ Querystring: ListEmployeesQuery }>(
-		'/employees',
+		'/',
 		{
 			schema: employeeListOptions,
 			preHandler: [app.authenticate, app.authorize([Permission.EMPLOYEE_READ_ANY])],
@@ -33,7 +33,7 @@ export default function employeeRoutes(app: FastifyInstance) {
 	);
 
 	app.post<{ Body: CreateEmployeeBody }>(
-		'/employees',
+		'/',
 		{
 			schema: employeeCreateOptions,
 			preHandler: [app.authenticate, app.authorize([Permission.EMPLOYEE_CREATE])],
