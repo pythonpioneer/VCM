@@ -5,6 +5,7 @@ import {
 	createVehicleController,
 	getVehicleController,
 	getVehicleQrCodeController,
+	type ListVehiclesQuery,
 	listVehiclesController,
 	type VehicleParams,
 } from './vehicle.controller.ts';
@@ -16,7 +17,7 @@ import {
 } from './vehicle.option.ts';
 
 export default function vehicleRoutes(app: FastifyInstance) {
-	app.get(
+	app.get<{ Querystring: ListVehiclesQuery }>(
 		'/',
 		{
 			schema: vehicleListOptions,

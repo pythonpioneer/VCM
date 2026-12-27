@@ -9,3 +9,7 @@ export function canViewVehicles(role: EmployeeRole): boolean {
 		role === 'SHOWROOM_EMPLOYEE'
 	);
 }
+
+export function canCreateVehicles(role: EmployeeRole): boolean {
+	return role === 'ADMIN' || role === 'OPERATIONS_MANAGER';
+}

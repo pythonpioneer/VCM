@@ -43,6 +43,17 @@ export interface CreateVehicleRecordInput {
 	registeredById: string;
 }
 
+export interface VehicleListFilters {
+	search?: string;
+	locationCode?: string;
+	locationName?: string;
+	addedBy?: string;
+	addedFrom?: Date;
+	addedTo?: Date;
+	sortBy: 'createdAt' | 'vehicleName';
+	sortOrder: 'asc' | 'desc';
+}
+
 export interface VehicleListResult {
 	vehicles: VehicleRecord[];
 	total: number;
@@ -142,16 +153,21 @@ const vehicleQrCodeSelect = {
 export async function findAllVehicles(
 	database: DatabaseService,
 	scope: VehicleAccessScope,
+	filters: VehicleListFilters,
 ): Promise<VehicleListResult> {
-	const where = getVehicleScopeWhere(scope);
+	const where = getVehicleListWhere(scope, filters);
+	const orderBy = getVehicleOrderBy(filters);
 
-	const rows = await database.client.vehicle.findMany({
-		where,
-		select: vehiclePublicSelect,
-		orderBy: { createdAt: 'desc' },
-	});
+	const [rows, total] = await Promise.all([
+		database.client.vehicle.findMany({
+			where,
+			select: vehiclePublicSelect,
+			orderBy,
+		}),
+		database.client.vehicle.count({ where }),
+	]);
 
-	return { vehicles: rows.map(toVehicleRecord), total: rows.length };
+	return { vehicles: rows.map(toVehicleRecord), total };
 }
 
 export async function findVehicleById(
@@ -220,4 +236,76 @@ function getVehicleScopeWhere(scope: VehicleAccessScope): Prisma.VehicleWhereInp
 			throw new Error(`Unsupported vehicle scope: ${exhaustive}`);
 		}
 	}
+}
+
+function getVehicleListWhere(
+	scope: VehicleAccessScope,
+	filters: VehicleListFilters,
+): Prisma.VehicleWhereInput {
+	const and: Prisma.VehicleWhereInput[] = [getVehicleScopeWhere(scope)];
+
+	if (filters.search !== undefined) {
+		const q = filters.search;
+		and.push({
+			OR: [
+				{ brand: { contains: q, mode: 'insensitive' } },
+				{ model: { contains: q, mode: 'insensitive' } },
+				{ variant: { contains: q, mode: 'insensitive' } },
+				{ vehicleCode: { contains: q, mode: 'insensitive' } },
+				{ chassisNumber: { contains: q, mode: 'insensitive' } },
+				{ engineNumber: { contains: q, mode: 'insensitive' } },
+				{ registrationNumber: { contains: q, mode: 'insensitive' } },
+			],
+		});
+	}
+
+	if (filters.locationCode !== undefined || filters.locationName !== undefined) {
+		and.push({
+			currentLocation: {
+				is: {
+					...(filters.locationCode === undefined
+						? {}
+						: { code: { equals: filters.locationCode, mode: 'insensitive' as const } }),
+					...(filters.locationName === undefined
+						? {}
+						: {
+								name: {
+									contains: filters.locationName,
+									mode: 'insensitive' as const,
+								},
+							}),
+				},
+			},
+		});
+	}
+
+	if (filters.addedBy !== undefined) {
+		and.push({
+			registeredBy: { is: { name: { contains: filters.addedBy, mode: 'insensitive' } } },
+		});
+	}
+
+	if (filters.addedFrom !== undefined || filters.addedTo !== undefined) {
+		and.push({
+			createdAt: {
+				...(filters.addedFrom === undefined ? {} : { gte: filters.addedFrom }),
+				...(filters.addedTo === undefined ? {} : { lte: filters.addedTo }),
+			},
+		});
+	}
+
+	return and.length === 1 ? and[0] : { AND: and };
+}
+
+function getVehicleOrderBy(filters: VehicleListFilters): Prisma.VehicleOrderByWithRelationInput[] {
+	if (filters.sortBy === 'vehicleName') {
+		return [
+			{ brand: filters.sortOrder },
+			{ model: filters.sortOrder },
+			{ variant: filters.sortOrder },
+			{ createdAt: 'desc' },
+		];
+	}
+
+	return [{ createdAt: filters.sortOrder }];
 }

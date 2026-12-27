@@ -60,6 +60,10 @@ export const fields = {
 		maxLength: 254,
 	}),
 
+	vehicleSortBy: Type.Union([Type.Literal('createdAt'), Type.Literal('vehicleName')]),
+
+	sortOrder: Type.Union([Type.Literal('asc'), Type.Literal('desc')]),
+
 	locationId: uuid,
 
 	nullableLocationId: Type.Union([uuid, Type.Null()]),

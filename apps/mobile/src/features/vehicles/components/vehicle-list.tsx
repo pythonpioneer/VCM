@@ -1,12 +1,18 @@
 import {
+	canCreateVehicles,
 	VEHICLE_STATUS_LABELS,
 	type VehicleListItem,
 	type VehicleStatus,
 } from '@vcm/shared/contracts';
+import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { useAuthSession } from '@/features/auth/hooks/use-auth-session';
+import { useLocations } from '@/features/locations/hooks/use-locations';
+import { getLocationsErrorMessage } from '@/features/locations/services/location.service';
 import { useTheme } from '@/theme/theme-provider';
 import { useVehicles } from '../hooks/use-vehicles';
 import { getVehicleListErrorMessage } from '../services/vehicle.service';
+import { CreateVehicleModal } from './create-vehicle-modal';
 
 const SKELETON_KEYS = ['one', 'two', 'three', 'four'];
 type Styles = ReturnType<typeof makeStyles>;
@@ -63,12 +69,18 @@ function StatusBadge({ status, styles }: { status: VehicleStatus; styles: Styles
 export function VehicleList() {
 	const { colors } = useTheme();
 	const styles = makeStyles(colors);
+	const session = useAuthSession();
+	const [isCreateOpen, setIsCreateOpen] = useState(false);
+	const [createdNotice, setCreatedNotice] = useState<string | undefined>(undefined);
 	const vehiclesQuery = useVehicles();
+	const locationsQuery = useLocations();
 	const vehicles = vehiclesQuery.data?.vehicles ?? [];
 	const total = vehiclesQuery.data?.total ?? 0;
 	const isInitialLoading = vehiclesQuery.isLoading;
 	const hasInitialError = vehiclesQuery.isError && vehiclesQuery.data === undefined;
 	const listData = isInitialLoading || hasInitialError ? [] : vehicles;
+	const employee = session.employee;
+	const canCreate = employee !== null && canCreateVehicles(employee.role);
 
 	function handleRefresh() {
 		vehiclesQuery.refetch().catch(() => undefined);
@@ -76,15 +88,44 @@ export function VehicleList() {
 
 	const listHeader = (
 		<View style={styles.headerContainer}>
-			<View style={styles.titleBlock}>
-				<Text style={styles.eyebrow}>Fleet</Text>
-				<Text style={styles.pageTitle} accessibilityRole="header">
-					Vehicles
-				</Text>
-				<Text style={styles.pageSubtitle}>
-					Track vehicle inventory, current location, and custody at a glance.
-				</Text>
+			<View style={styles.titleRow}>
+				<View style={styles.titleBlock}>
+					<Text style={styles.eyebrow}>Fleet</Text>
+					<Text style={styles.pageTitle} accessibilityRole="header">
+						Vehicles
+					</Text>
+					<Text style={styles.pageSubtitle}>
+						Track vehicle inventory, current location, and custody at a glance.
+					</Text>
+				</View>
+				{canCreate && (
+					<Pressable
+						onPress={() => {
+							setCreatedNotice(undefined);
+							setIsCreateOpen(true);
+						}}
+						accessibilityRole="button"
+						accessibilityLabel="Add vehicle"
+						style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
+					>
+						<Text style={styles.addButtonText}>+ Add</Text>
+					</Pressable>
+				)}
 			</View>
+
+			{createdNotice !== undefined && (
+				<View style={styles.successBanner} accessibilityRole="alert">
+					<Text style={styles.successBannerText}>{createdNotice}</Text>
+					<Pressable
+						onPress={() => setCreatedNotice(undefined)}
+						accessibilityRole="button"
+						accessibilityLabel="Dismiss confirmation"
+						hitSlop={8}
+					>
+						<Text style={styles.dismissAction}>Dismiss</Text>
+					</Pressable>
+				</View>
+			)}
 
 			<View style={styles.countRow}>
 				{isInitialLoading ? (
@@ -143,41 +184,64 @@ export function VehicleList() {
 	);
 
 	return (
-		<FlatList
-			style={styles.list}
-			contentContainerStyle={styles.content}
-			data={listData}
-			keyExtractor={(item) => item.id}
-			renderItem={({ item }) => <VehicleCard vehicle={item} styles={styles} />}
-			ListHeaderComponent={listHeader}
-			ListEmptyComponent={
-				isInitialLoading ? (
-					<View style={styles.skeletonList}>
-						{SKELETON_KEYS.map((key) => (
-							<VehicleSkeleton key={key} styles={styles} />
-						))}
-					</View>
-				) : hasInitialError ? (
-					<View />
-				) : (
-					<View style={styles.emptyCard}>
-						<Text style={styles.emptyTitle}>No vehicles found</Text>
-						<Text style={styles.emptyText}>
-							Vehicles available to your role and location will appear here.
-						</Text>
-					</View>
-				)
-			}
-			refreshControl={
-				<RefreshControl
-					refreshing={vehiclesQuery.isRefetching}
-					onRefresh={handleRefresh}
-					tintColor={colors.accent}
-					colors={[colors.accent]}
+		<>
+			<FlatList
+				style={styles.list}
+				contentContainerStyle={styles.content}
+				data={listData}
+				keyExtractor={(item) => item.id}
+				renderItem={({ item }) => <VehicleCard vehicle={item} styles={styles} />}
+				ListHeaderComponent={listHeader}
+				ListEmptyComponent={
+					isInitialLoading ? (
+						<View style={styles.skeletonList}>
+							{SKELETON_KEYS.map((key) => (
+								<VehicleSkeleton key={key} styles={styles} />
+							))}
+						</View>
+					) : hasInitialError ? (
+						<View />
+					) : (
+						<View style={styles.emptyCard}>
+							<Text style={styles.emptyTitle}>No vehicles found</Text>
+							<Text style={styles.emptyText}>
+								Vehicles available to your role and location will appear here.
+							</Text>
+						</View>
+					)
+				}
+				refreshControl={
+					<RefreshControl
+						refreshing={vehiclesQuery.isRefetching}
+						onRefresh={handleRefresh}
+						tintColor={colors.accent}
+						colors={[colors.accent]}
+					/>
+				}
+				keyboardDismissMode="on-drag"
+			/>
+			{isCreateOpen && (
+				<CreateVehicleModal
+					locations={locationsQuery.data?.locations ?? []}
+					isLocationsLoading={locationsQuery.isLoading}
+					locationsError={
+						locationsQuery.isError
+							? getLocationsErrorMessage(locationsQuery.error)
+							: undefined
+					}
+					onRetryLocations={() => {
+						locationsQuery.refetch().catch(() => undefined);
+					}}
+					onClose={() => setIsCreateOpen(false)}
+					onCreated={(vehicle) => {
+						setIsCreateOpen(false);
+						setCreatedNotice(
+							`Created ${vehicle.vehicleCode} (${vehicle.brand} ${vehicle.model}).`,
+						);
+					}}
 				/>
-			}
-			keyboardDismissMode="on-drag"
-		/>
+			)}
+		</>
 	);
 }
 
@@ -260,7 +324,13 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
 		list: { flex: 1, backgroundColor: colors.background },
 		content: { padding: 16, gap: 12, paddingBottom: 32 },
 		headerContainer: { gap: 14, marginBottom: 4 },
-		titleBlock: { gap: 4 },
+		titleRow: {
+			flexDirection: 'row',
+			justifyContent: 'space-between',
+			alignItems: 'flex-start',
+			gap: 12,
+		},
+		titleBlock: { gap: 4, flex: 1 },
 		eyebrow: {
 			color: colors.accent,
 			fontSize: 11,
@@ -275,6 +345,34 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
 			lineHeight: 21,
 			maxWidth: 560,
 			marginTop: 2,
+		},
+		addButton: {
+			backgroundColor: colors.accent,
+			borderRadius: 12,
+			paddingHorizontal: 14,
+			paddingVertical: 11,
+			minHeight: 44,
+			justifyContent: 'center',
+		},
+		addButtonText: { color: colors.accentText, fontSize: 14, fontWeight: '700' },
+		successBanner: {
+			flexDirection: 'row',
+			alignItems: 'flex-start',
+			justifyContent: 'space-between',
+			gap: 10,
+			backgroundColor: colors.successBackground,
+			borderWidth: 1,
+			borderColor: colors.successBorder,
+			borderRadius: 12,
+			paddingHorizontal: 14,
+			paddingVertical: 10,
+		},
+		successBannerText: { color: colors.successText, fontSize: 13, lineHeight: 18, flex: 1 },
+		dismissAction: {
+			color: colors.successText,
+			fontSize: 12,
+			fontWeight: '700',
+			textDecorationLine: 'underline',
 		},
 		countRow: {
 			flexDirection: 'row',

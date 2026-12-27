@@ -38,6 +38,17 @@ export const vehicleListResponseSchema = Type.Object({
 	total: Type.Integer({ minimum: 0 }),
 });
 
+export const vehicleListQuerySchema = Type.Object({
+	search: Type.Optional(fields.search),
+	locationCode: Type.Optional(fields.locationCode),
+	locationName: Type.Optional(fields.locationName),
+	addedBy: Type.Optional(fields.search),
+	addedFrom: Type.Optional(fields.timestamp),
+	addedTo: Type.Optional(fields.timestamp),
+	sortBy: Type.Optional(fields.vehicleSortBy),
+	sortOrder: Type.Optional(fields.sortOrder),
+});
+
 export const vehicleCreateBodySchema = Type.Object({
 	vehicleCode: fields.vehicleCode,
 	chassisNumber: fields.chassisNumber,

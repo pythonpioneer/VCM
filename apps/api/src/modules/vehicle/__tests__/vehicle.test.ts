@@ -117,8 +117,9 @@ describe('vehicle routes', () => {
 					createdAt: true,
 					updatedAt: true,
 				},
-				orderBy: { createdAt: 'desc' },
+				orderBy: [{ createdAt: 'desc' }],
 			});
+			expect(vehicleCount).toHaveBeenCalledWith({ where: {} });
 		} finally {
 			await app.close();
 		}
@@ -138,6 +139,122 @@ describe('vehicle routes', () => {
 			});
 
 			expect(response.statusCode).toBe(403);
+			expect(vehicleFindMany).not.toHaveBeenCalled();
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('applies search, location, added-by, date and sort filters', async () => {
+		const vehicleFindMany = vi.fn(async () => [vehicleRow]);
+		const vehicleCount = vi.fn(async () => 1);
+		const database = createFakeDatabaseService({ vehicleFindMany, vehicleCount } as never);
+		const app = await buildApp({ database, redis: createFakeRedisService() });
+
+		try {
+			const response = await app.inject({
+				method: 'GET',
+				url: '/vehicles?search=hero&locationCode=WH-GGN&locationName=Warehouse&addedBy=Rajesh&addedFrom=2026-12-01T00:00:00.000Z&addedTo=2026-12-31T23:59:59.000Z&sortBy=vehicleName&sortOrder=asc',
+				headers: { authorization: `Bearer ${createAccessToken(EmployeeRole.ADMIN)}` },
+			});
+
+			expect(response.statusCode).toBe(200);
+			expect(vehicleFindMany).toHaveBeenCalledWith({
+				where: {
+					AND: [
+						{},
+						{
+							OR: [
+								{ brand: { contains: 'hero', mode: 'insensitive' } },
+								{ model: { contains: 'hero', mode: 'insensitive' } },
+								{ variant: { contains: 'hero', mode: 'insensitive' } },
+								{ vehicleCode: { contains: 'hero', mode: 'insensitive' } },
+								{ chassisNumber: { contains: 'hero', mode: 'insensitive' } },
+								{ engineNumber: { contains: 'hero', mode: 'insensitive' } },
+								{ registrationNumber: { contains: 'hero', mode: 'insensitive' } },
+							],
+						},
+						{
+							currentLocation: {
+								is: {
+									code: { equals: 'WH-GGN', mode: 'insensitive' },
+									name: { contains: 'Warehouse', mode: 'insensitive' },
+								},
+							},
+						},
+						{
+							registeredBy: {
+								is: { name: { contains: 'Rajesh', mode: 'insensitive' } },
+							},
+						},
+						{
+							createdAt: {
+								gte: new Date('2026-12-01T00:00:00.000Z'),
+								lte: new Date('2026-12-31T23:59:59.000Z'),
+							},
+						},
+					],
+				},
+				select: expect.any(Object),
+				orderBy: [
+					{ brand: 'asc' },
+					{ model: 'asc' },
+					{ variant: 'asc' },
+					{ createdAt: 'desc' },
+				],
+			});
+			expect(vehicleCount).toHaveBeenCalledWith({
+				where: expect.objectContaining({ AND: expect.any(Array) }),
+			});
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('caches repeated vehicle list requests for same scope and filters', async () => {
+		const vehicleFindMany = vi.fn(async () => [vehicleRow]);
+		const vehicleCount = vi.fn(async () => 1);
+		const database = createFakeDatabaseService({ vehicleFindMany, vehicleCount } as never);
+		const redis = createFakeRedisService();
+		const app = await buildApp({ database, redis });
+
+		try {
+			const headers = { authorization: `Bearer ${createAccessToken(EmployeeRole.ADMIN)}` };
+			const first = await app.inject({
+				method: 'GET',
+				url: '/vehicles?search=hero',
+				headers,
+			});
+			const second = await app.inject({
+				method: 'GET',
+				url: '/vehicles?search=hero',
+				headers,
+			});
+
+			expect(first.statusCode).toBe(200);
+			expect(second.statusCode).toBe(200);
+			expect(vehicleFindMany).toHaveBeenCalledTimes(1);
+			expect(vehicleCount).toHaveBeenCalledTimes(1);
+			expect(redis.setCalls).toHaveLength(1);
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('returns 400 for invalid added date range', async () => {
+		const vehicleFindMany = vi.fn(async () => [vehicleRow]);
+		const vehicleCount = vi.fn(async () => 1);
+		const database = createFakeDatabaseService({ vehicleFindMany, vehicleCount } as never);
+		const app = await buildApp({ database, redis: createFakeRedisService() });
+
+		try {
+			const response = await app.inject({
+				method: 'GET',
+				url: '/vehicles?addedFrom=2026-12-31T00:00:00.000Z&addedTo=2026-12-01T00:00:00.000Z',
+				headers: { authorization: `Bearer ${createAccessToken(EmployeeRole.ADMIN)}` },
+			});
+
+			expect(response.statusCode).toBe(400);
 			expect(vehicleFindMany).not.toHaveBeenCalled();
 		} finally {
 			await app.close();

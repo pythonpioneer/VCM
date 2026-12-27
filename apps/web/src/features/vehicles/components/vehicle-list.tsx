@@ -1,10 +1,16 @@
 import {
+	canCreateVehicles,
 	VEHICLE_STATUS_LABELS,
 	type VehicleListItem,
 	type VehicleStatus,
 } from '@vcm/shared/contracts';
+import { useState } from 'react';
+import { useAuthSession } from '@/features/auth/hooks/use-auth-session.ts';
+import { useLocations } from '@/features/locations/hooks/use-locations.ts';
+import { getLocationsErrorMessage } from '@/features/locations/services/location.service.ts';
 import { useVehicles } from '../hooks/use-vehicles.ts';
 import { getVehicleListErrorMessage } from '../services/vehicle.service.ts';
+import { CreateVehicleDialog } from './create-vehicle-dialog.tsx';
 
 const SKELETON_KEYS = ['one', 'two', 'three', 'four', 'five'];
 
@@ -46,9 +52,15 @@ function StatusBadge({ status }: { status: VehicleStatus }) {
 }
 
 export function VehicleList() {
+	const session = useAuthSession();
+	const [isCreateOpen, setIsCreateOpen] = useState(false);
+	const [createdNotice, setCreatedNotice] = useState<string | undefined>(undefined);
 	const vehiclesQuery = useVehicles();
+	const locationsQuery = useLocations();
 	const vehicles = vehiclesQuery.data?.vehicles ?? [];
 	const total = vehiclesQuery.data?.total ?? 0;
+	const employee = session.employee;
+	const canCreate = employee !== null && canCreateVehicles(employee.role);
 
 	return (
 		<section aria-labelledby="vehicles-heading" className="space-y-5">
@@ -67,7 +79,36 @@ export function VehicleList() {
 						Track vehicle inventory, current location, and custody at a glance.
 					</p>
 				</div>
+
+				{canCreate && (
+					<button
+						type="button"
+						onClick={() => {
+							setCreatedNotice(undefined);
+							setIsCreateOpen(true);
+						}}
+						className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-text)] shadow-lg shadow-sky-500/15 transition hover:bg-[var(--accent-hover)] focus:outline-none focus:ring-4 focus:ring-sky-500/20"
+					>
+						Add vehicle
+					</button>
+				)}
 			</div>
+
+			{createdNotice !== undefined && (
+				<div
+					role="status"
+					className="flex items-start justify-between gap-3 rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-3 text-sm text-[var(--success-text)]"
+				>
+					<span>{createdNotice}</span>
+					<button
+						type="button"
+						onClick={() => setCreatedNotice(undefined)}
+						className="rounded-md px-2 text-xs font-semibold underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-sky-500/30"
+					>
+						Dismiss
+					</button>
+				</div>
+			)}
 
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<p role="status" aria-live="polite" className="text-sm text-[var(--text-muted)]">
@@ -246,6 +287,28 @@ export function VehicleList() {
 						))}
 					</div>
 				</div>
+			)}
+
+			{isCreateOpen && (
+				<CreateVehicleDialog
+					locations={locationsQuery.data?.locations ?? []}
+					isLocationsLoading={locationsQuery.isLoading}
+					locationsError={
+						locationsQuery.isError
+							? getLocationsErrorMessage(locationsQuery.error)
+							: undefined
+					}
+					onRetryLocations={() => {
+						locationsQuery.refetch().catch(() => undefined);
+					}}
+					onClose={() => setIsCreateOpen(false)}
+					onCreated={(vehicle) => {
+						setIsCreateOpen(false);
+						setCreatedNotice(
+							`Created ${vehicle.vehicleCode} (${vehicle.brand} ${vehicle.model}).`,
+						);
+					}}
+				/>
 			)}
 		</section>
 	);

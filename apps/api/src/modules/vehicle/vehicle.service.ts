@@ -2,16 +2,24 @@ import type { VehicleStatus } from '@vcm/database/client';
 import { StatusCode } from '#/constants/statusCode.ts';
 import type { DatabaseService } from '#/lib/db/database.ts';
 import { HttpError } from '#/lib/errors/http-error.ts';
+import type { RedisService } from '#/lib/redis/redis.ts';
 import { findLocationById } from '#/modules/location/location.repo.ts';
+import type { VehicleAccessScope } from './vehicle.access.ts';
+import {
+	invalidateVehicleListCache,
+	readVehicleListCache,
+	type VehicleCacheLogger,
+	writeVehicleListCache,
+} from './vehicle.cache.ts';
 import {
 	createVehicleRecord,
 	findAllVehicles,
 	findVehicleById,
 	findVehicleQrCodeById,
 	type VehicleDetailRecord,
+	type VehicleListFilters,
 	type VehicleListResult,
 } from './vehicle.repo.ts';
-import type { VehicleAccessScope } from './vehicle.access.ts';
 
 export interface CreateVehicleInput {
 	vehicleCode: string;
@@ -24,6 +32,17 @@ export interface CreateVehicleInput {
 	color?: string | null;
 	status?: VehicleStatus;
 	procurementLocationId: string;
+}
+
+export interface ListVehiclesInput {
+	search?: string;
+	locationCode?: string;
+	locationName?: string;
+	addedBy?: string;
+	addedFrom?: string;
+	addedTo?: string;
+	sortBy?: 'createdAt' | 'vehicleName';
+	sortOrder?: 'asc' | 'desc';
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -57,11 +76,64 @@ function normalizeVehicleCode(vehicleCode: string): string {
 	return normalizeRequired(vehicleCode, 'Vehicle code').toUpperCase();
 }
 
+function normalizeFilter(value: string | undefined): string | undefined {
+	if (value === undefined) {
+		return undefined;
+	}
+	const trimmed = value.trim();
+	return trimmed.length === 0 ? undefined : trimmed;
+}
+
+function parseDateFilter(value: string | undefined, fieldName: string): Date | undefined {
+	const normalized = normalizeFilter(value);
+	if (normalized === undefined) {
+		return undefined;
+	}
+	const date = new Date(normalized);
+	if (Number.isNaN(date.getTime())) {
+		throw new HttpError(StatusCode.BAD_REQUEST, `${fieldName} must be a valid date-time`);
+	}
+	return date;
+}
+
+function normalizeListFilters(input: ListVehiclesInput): VehicleListFilters {
+	const addedFrom = parseDateFilter(input.addedFrom, 'addedFrom');
+	const addedTo = parseDateFilter(input.addedTo, 'addedTo');
+	if (addedFrom !== undefined && addedTo !== undefined && addedFrom > addedTo) {
+		throw new HttpError(StatusCode.BAD_REQUEST, 'addedFrom must be before or equal to addedTo');
+	}
+
+	const sortBy = input.sortBy ?? 'createdAt';
+	const sortOrder = input.sortOrder ?? (sortBy === 'vehicleName' ? 'asc' : 'desc');
+
+	return {
+		search: normalizeFilter(input.search),
+		locationCode: normalizeFilter(input.locationCode),
+		locationName: normalizeFilter(input.locationName),
+		addedBy: normalizeFilter(input.addedBy),
+		addedFrom,
+		addedTo,
+		sortBy,
+		sortOrder,
+	};
+}
+
 export async function listVehicles(
 	database: DatabaseService,
+	redis: RedisService,
+	logger: VehicleCacheLogger,
 	scope: VehicleAccessScope,
+	input: ListVehiclesInput,
 ): Promise<VehicleListResult> {
-	return findAllVehicles(database, scope);
+	const filters = normalizeListFilters(input);
+	const cached = await readVehicleListCache(redis, scope, filters, logger);
+	if (cached !== null) {
+		return cached;
+	}
+
+	const result = await findAllVehicles(database, scope, filters);
+	await writeVehicleListCache(redis, scope, filters, result, logger);
+	return result;
 }
 
 export async function getVehicleById(
@@ -88,6 +160,8 @@ export async function getVehicleQrCodeById(
 
 export async function createVehicle(
 	database: DatabaseService,
+	redis: RedisService,
+	logger: VehicleCacheLogger,
 	registeredById: string,
 	input: CreateVehicleInput,
 ): Promise<VehicleDetailRecord> {
@@ -110,7 +184,7 @@ export async function createVehicle(
 	}
 
 	try {
-		return await createVehicleRecord(database, {
+		const vehicle = await createVehicleRecord(database, {
 			vehicleCode,
 			chassisNumber,
 			engineNumber,
@@ -123,6 +197,8 @@ export async function createVehicle(
 			procurementLocationId,
 			registeredById,
 		});
+		await invalidateVehicleListCache(redis, logger);
+		return vehicle;
 	} catch (error) {
 		const code = getPrismaErrorCode(error);
 		if (code === 'P2002') {

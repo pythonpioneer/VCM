@@ -3,6 +3,7 @@ import { StatusCode } from '#/constants/statusCode.ts';
 import {
 	vehicleCreateBodySchema,
 	vehicleDetailSchema,
+	vehicleListQuerySchema,
 	vehicleListResponseSchema,
 	vehicleParamsSchema,
 	vehicleQrCodeResponseSchema,
@@ -12,11 +13,18 @@ export const vehicleListOptions: FastifySchema = {
 	tags: ['Vehicles'],
 	summary: 'List vehicles',
 	description:
-		'Returns vehicle records and the total number of vehicles. Requires vehicle:read:any permission.',
+		'Returns vehicle records and the total number of matching vehicles. Supports case-insensitive ' +
+		'search (vehicle name/code/chassis/registration), location and added-by filters, added-date ' +
+		'range, and sorting by created date or vehicle name. Results are scoped by role and cached in ' +
+		'Redis for 15 minutes per normalized scope/filter combination.',
+	querystring: vehicleListQuerySchema,
 	response: {
 		[StatusCode.OK]: {
 			description: 'Vehicle records and total count.',
 			...vehicleListResponseSchema,
+		},
+		[StatusCode.BAD_REQUEST]: {
+			description: 'Invalid query parameters.',
 		},
 		[StatusCode.UNAUTHORIZED]: {
 			description: 'Missing or invalid access token.',

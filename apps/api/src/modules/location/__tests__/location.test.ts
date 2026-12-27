@@ -97,6 +97,31 @@ describe('location routes', () => {
 		}
 	});
 
+	it('caches location list for 6 hours (TTL-only)', async () => {
+		const locationFindMany = vi.fn<LocationFindMany>(async () => [locationRow]);
+		const locationCount = vi.fn<LocationCount>(async () => 1);
+		const database = createFakeDatabaseService({ locationFindMany, locationCount });
+		const redis = createFakeRedisService();
+		const app = await buildApp({ database, redis });
+
+		try {
+			const headers = { authorization: `Bearer ${createAccessToken()}` };
+			const first = await app.inject({ method: 'GET', url: '/locations', headers });
+			const second = await app.inject({ method: 'GET', url: '/locations', headers });
+
+			expect(first.statusCode).toBe(200);
+			expect(second.statusCode).toBe(200);
+			expect(locationFindMany).toHaveBeenCalledTimes(1);
+			expect(locationCount).toHaveBeenCalledTimes(1);
+			expect(redis.setCalls).toHaveLength(1);
+			expect(redis.setCalls[0]?.options).toEqual({
+				expiration: { type: 'EX', value: 21600 },
+			});
+		} finally {
+			await app.close();
+		}
+	});
+
 	it('rejects unauthenticated requests', async () => {
 		const locationFindMany = vi.fn<LocationFindMany>(async () => [locationRow]);
 		const locationCount = vi.fn<LocationCount>(async () => 1);

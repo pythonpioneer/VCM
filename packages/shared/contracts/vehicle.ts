@@ -8,6 +8,23 @@ export const VEHICLE_STATUSES = [
 
 export type VehicleStatus = (typeof VEHICLE_STATUSES)[number];
 
+export const VEHICLE_SORT_BY_VALUES = ['createdAt', 'vehicleName'] as const;
+export type VehicleSortBy = (typeof VEHICLE_SORT_BY_VALUES)[number];
+
+export const SORT_ORDER_VALUES = ['asc', 'desc'] as const;
+export type SortOrder = (typeof SORT_ORDER_VALUES)[number];
+
+export interface VehicleListFilters {
+	search?: string;
+	locationCode?: string;
+	locationName?: string;
+	addedBy?: string;
+	addedFrom?: string;
+	addedTo?: string;
+	sortBy?: VehicleSortBy;
+	sortOrder?: SortOrder;
+}
+
 export interface VehicleListItem {
 	id: string;
 	vehicleCode: string;
@@ -131,3 +148,166 @@ export const VEHICLE_STATUS_LABELS: Record<VehicleStatus, string> = {
 	UNDER_REPAIR: 'Under repair',
 	SOLD: 'Sold',
 };
+
+export const VEHICLE_FORM_LIMITS = {
+	vehicleCodeMaxLength: 50,
+	chassisNumberMaxLength: 100,
+	engineNumberMaxLength: 100,
+	registrationNumberMaxLength: 50,
+	brandMaxLength: 100,
+	modelMaxLength: 100,
+	variantMaxLength: 100,
+	colorMaxLength: 50,
+} as const;
+
+export interface CreateVehicleFormValues {
+	vehicleCode: string;
+	chassisNumber: string;
+	engineNumber: string;
+	registrationNumber: string;
+	brand: string;
+	model: string;
+	variant: string;
+	color: string;
+	status: VehicleStatus;
+	procurementLocationId: string;
+}
+
+export interface CreateVehicleRequest {
+	vehicleCode: string;
+	chassisNumber: string;
+	engineNumber?: string | null;
+	registrationNumber?: string | null;
+	brand: string;
+	model: string;
+	variant?: string | null;
+	color?: string | null;
+	status?: VehicleStatus;
+	procurementLocationId: string;
+}
+
+export interface CreateVehicleFieldErrors {
+	vehicleCode?: string;
+	chassisNumber?: string;
+	engineNumber?: string;
+	registrationNumber?: string;
+	brand?: string;
+	model?: string;
+	variant?: string;
+	color?: string;
+	status?: string;
+	procurementLocationId?: string;
+}
+
+export type CreateVehicleValidationResult =
+	| { ok: true; data: CreateVehicleRequest }
+	| { ok: false; errors: CreateVehicleFieldErrors };
+
+export const EMPTY_CREATE_VEHICLE_FORM: CreateVehicleFormValues = {
+	vehicleCode: '',
+	chassisNumber: '',
+	engineNumber: '',
+	registrationNumber: '',
+	brand: '',
+	model: '',
+	variant: '',
+	color: '',
+	status: 'PROCURED',
+	procurementLocationId: '',
+};
+
+const VEHICLE_CODE_PATTERN = /^(VEH|veh)-[A-Za-z0-9-]+$/;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function hasCreateVehicleErrors(errors: CreateVehicleFieldErrors): boolean {
+	return Object.values(errors).some((error) => error !== undefined);
+}
+
+function normalizeRequired(value: string): string {
+	return value.trim();
+}
+
+function normalizeOptional(value: string): string | null {
+	const trimmed = value.trim();
+	return trimmed.length === 0 ? null : trimmed;
+}
+
+export function parseCreateVehicleForm(
+	values: CreateVehicleFormValues,
+): CreateVehicleValidationResult {
+	const errors: CreateVehicleFieldErrors = {};
+	const vehicleCode = normalizeRequired(values.vehicleCode).toUpperCase();
+	const chassisNumber = normalizeRequired(values.chassisNumber).toUpperCase();
+	const engineNumber = normalizeOptional(values.engineNumber);
+	const registrationNumber = normalizeOptional(values.registrationNumber);
+	const brand = normalizeRequired(values.brand);
+	const model = normalizeRequired(values.model);
+	const variant = normalizeOptional(values.variant);
+	const color = normalizeOptional(values.color);
+	const procurementLocationId = normalizeRequired(values.procurementLocationId);
+
+	if (
+		vehicleCode.length < 3 ||
+		vehicleCode.length > VEHICLE_FORM_LIMITS.vehicleCodeMaxLength ||
+		!VEHICLE_CODE_PATTERN.test(vehicleCode)
+	) {
+		errors.vehicleCode = 'Enter a valid vehicle code (e.g. VEH-001).';
+	}
+	if (
+		chassisNumber.length < 3 ||
+		chassisNumber.length > VEHICLE_FORM_LIMITS.chassisNumberMaxLength
+	) {
+		errors.chassisNumber = 'Chassis number is required (3-100 characters).';
+	}
+	if (
+		engineNumber !== null &&
+		(engineNumber.length < 3 || engineNumber.length > VEHICLE_FORM_LIMITS.engineNumberMaxLength)
+	) {
+		errors.engineNumber = 'Engine number must be 3-100 characters.';
+	}
+	if (
+		registrationNumber !== null &&
+		(registrationNumber.length < 3 ||
+			registrationNumber.length > VEHICLE_FORM_LIMITS.registrationNumberMaxLength)
+	) {
+		errors.registrationNumber = 'Registration number must be 3-50 characters.';
+	}
+	if (brand.length === 0 || brand.length > VEHICLE_FORM_LIMITS.brandMaxLength) {
+		errors.brand = 'Brand is required.';
+	}
+	if (model.length === 0 || model.length > VEHICLE_FORM_LIMITS.modelMaxLength) {
+		errors.model = 'Model is required.';
+	}
+	if (variant !== null && variant.length > VEHICLE_FORM_LIMITS.variantMaxLength) {
+		errors.variant = 'Variant is too long.';
+	}
+	if (color !== null && color.length > VEHICLE_FORM_LIMITS.colorMaxLength) {
+		errors.color = 'Color is too long.';
+	}
+	if (!VEHICLE_STATUSES.includes(values.status)) {
+		errors.status = 'Select a valid status.';
+	}
+	if (!UUID_PATTERN.test(procurementLocationId)) {
+		errors.procurementLocationId = 'Select a procurement location.';
+	}
+
+	if (hasCreateVehicleErrors(errors)) {
+		return { ok: false, errors };
+	}
+
+	return {
+		ok: true,
+		data: {
+			vehicleCode,
+			chassisNumber,
+			engineNumber: engineNumber?.toUpperCase() ?? null,
+			registrationNumber: registrationNumber?.toUpperCase() ?? null,
+			brand,
+			model,
+			variant,
+			color,
+			status: values.status,
+			procurementLocationId,
+		},
+	};
+}

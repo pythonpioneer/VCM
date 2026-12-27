@@ -5,7 +5,11 @@ import { StatusCode } from '#/constants/statusCode.ts';
 import { HttpError } from '#/lib/errors/http-error.ts';
 import { getVehicleAccessScope } from './vehicle.access.ts';
 import type { VehicleDetailRecord, VehicleRecord } from './vehicle.repo.ts';
-import type { vehicleCreateBodySchema, vehicleParamsSchema } from './vehicle.schema.ts';
+import type {
+	vehicleCreateBodySchema,
+	vehicleListQuerySchema,
+	vehicleParamsSchema,
+} from './vehicle.schema.ts';
 import {
 	createVehicle,
 	getVehicleById,
@@ -15,6 +19,7 @@ import {
 
 export type CreateVehicleBody = Static<typeof vehicleCreateBodySchema>;
 export type VehicleParams = Static<typeof vehicleParamsSchema>;
+export type ListVehiclesQuery = Static<typeof vehicleListQuerySchema>;
 
 export interface VehicleListItem {
 	id: string;
@@ -81,7 +86,7 @@ function toVehicleDetailItem(vehicle: VehicleDetailRecord): VehicleDetailItem {
 }
 
 export async function listVehiclesController(
-	request: FastifyRequest,
+	request: FastifyRequest<{ Querystring: ListVehiclesQuery }>,
 ): Promise<VehicleListResponse> {
 	const auth = request.auth;
 
@@ -91,7 +96,13 @@ export async function listVehiclesController(
 
 	const scope = getVehicleAccessScope(auth);
 
-	const result = await listVehicles(request.server.database, scope);
+	const result = await listVehicles(
+		request.server.database,
+		request.server.redis,
+		request.log,
+		scope,
+		request.query,
+	);
 	return {
 		vehicles: result.vehicles.map(toVehicleListItem),
 		total: result.total,
@@ -120,6 +131,12 @@ export async function createVehicleController(
 		throw new HttpError(StatusCode.UNAUTHORIZED, 'Authentication required');
 	}
 
-	const vehicle = await createVehicle(request.server.database, employeeId, request.body);
+	const vehicle = await createVehicle(
+		request.server.database,
+		request.server.redis,
+		request.log,
+		employeeId,
+		request.body,
+	);
 	reply.code(StatusCode.CREATED).send(toVehicleDetailItem(vehicle));
 }
