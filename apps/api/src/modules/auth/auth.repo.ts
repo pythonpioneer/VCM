@@ -46,11 +46,56 @@ const refreshEmployeeSelect = {
 	isActive: true,
 } as const;
 
+// Identifier field precedence when one login identifier matches multiple employees
+// (for example one employee's phone equals another employee's email). Email wins,
+// then employee code, then phone; ties fall back to the deterministic query order.
+// An inactive match is still returned so the caller rejects that account rather
+// than silently authenticating as a different active employee.
+const LOGIN_MATCH_PRIORITY = ['email', 'employeeCode', 'phone'] as const;
+
+function getLoginMatchPriority(employee: AuthEmployeeRecord, identifier: string): number {
+	const normalizedIdentifier = identifier.toLowerCase();
+
+	for (const [index, field] of LOGIN_MATCH_PRIORITY.entries()) {
+		const value = employee[field];
+		if (value === null) {
+			continue;
+		}
+		const matches =
+			field === 'phone' ? value === identifier : value.toLowerCase() === normalizedIdentifier;
+		if (matches) {
+			return index;
+		}
+	}
+
+	// The database may match case-insensitively differently than JS for unusual
+	// Unicode identifiers; keep the ordered first row as a deterministic fallback.
+	return LOGIN_MATCH_PRIORITY.length;
+}
+
+function selectLoginMatch(
+	employees: readonly AuthEmployeeRecord[],
+	identifier: string,
+): AuthEmployeeRecord | null {
+	let best: AuthEmployeeRecord | null = null;
+	let bestPriority = Number.POSITIVE_INFINITY;
+
+	for (const employee of employees) {
+		const priority = getLoginMatchPriority(employee, identifier);
+		if (priority < bestPriority) {
+			best = employee;
+			bestPriority = priority;
+		}
+	}
+
+	return best;
+}
+
 export async function findEmployeeForLogin(
 	database: DatabaseService,
 	identifier: string,
 ): Promise<AuthEmployeeRecord | null> {
-	return database.client.employee.findFirst({
+	const candidates: AuthEmployeeRecord[] = await database.client.employee.findMany({
 		where: {
 			OR: [
 				{ email: { equals: identifier, mode: 'insensitive' } },
@@ -59,7 +104,12 @@ export async function findEmployeeForLogin(
 			],
 		},
 		select: authEmployeeSelect,
+		// Deterministic tie-break for legacy case-variant duplicates: email,
+		// employee code, and phone are each unique at the database level.
+		orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
 	});
+
+	return selectLoginMatch(candidates, identifier);
 }
 
 export async function createRefreshTokenRecord(

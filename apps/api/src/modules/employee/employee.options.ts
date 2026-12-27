@@ -66,7 +66,7 @@ export const employeeCreateOptions: FastifySchema = {
 			description: 'Insufficient permissions.',
 		},
 		[StatusCode.CONFLICT]: {
-			description: 'Employee code or email already exists.',
+			description: 'Employee code, email, or phone already exists.',
 		},
 	},
 };

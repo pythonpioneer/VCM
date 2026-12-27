@@ -190,9 +190,11 @@ Web routes are `/login`, `/employees`, and `/profile`. Mobile uses `/login`, `/(
 
 Protected endpoints require authentication and role permissions on the API; the frontends do not enforce access on their own.
 
+Login identifiers resolve deterministically: email (case-insensitive) takes precedence over employee code (case-insensitive), then exact phone. Employee code, email, and phone are each unique in PostgreSQL (`phone` permits multiple `NULL`s). When an identifier matches an inactive employee, login fails instead of falling through to another matching employee.
+
 ## Database (Prisma)
 
-The schema defines `Employee` and `Location` with an initial committed migration under `packages/database/prisma/migrations`.
+The schema defines `Employee` and `Location` with committed Prisma migrations under `packages/database/prisma/migrations`. `Employee.phone` has a nullable unique index; applying the migration fails if existing rows contain duplicate phone numbers.
 
 ```bash
 pnpm --filter @vcm/database db:generate

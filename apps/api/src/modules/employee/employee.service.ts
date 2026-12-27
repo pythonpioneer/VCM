@@ -104,7 +104,10 @@ export async function createEmployee(
 	} catch (error) {
 		const code = getPrismaErrorCode(error);
 		if (code === 'P2002') {
-			throw new HttpError(StatusCode.CONFLICT, 'Employee code or email already exists');
+			throw new HttpError(
+				StatusCode.CONFLICT,
+				'Employee code, email, or phone already exists',
+			);
 		}
 		if (code === 'P2003') {
 			throw new HttpError(StatusCode.BAD_REQUEST, 'Location not found or inactive');

@@ -18,7 +18,7 @@ model Employee {
   name         String
   email        String       @unique
   passwordHash String
-  phone        String?
+  phone        String?      @unique
   qrCode       String       @unique @default(uuid()) @db.Uuid
   role         EmployeeRole @default(VIEWER)
   locationId   String?      @db.Uuid

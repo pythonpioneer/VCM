@@ -561,7 +561,7 @@ describe('create employee route', () => {
 		}
 	});
 
-	it('returns 409 when the employee code or email already exists', async () => {
+	it('returns 409 when the employee code, email, or phone already exists', async () => {
 		const employeeCreate = vi.fn<EmployeeCreate>(async () => {
 			const error = new Error('Unique constraint failed');
 			Object.assign(error, { code: 'P2002' });
@@ -584,7 +584,7 @@ describe('create employee route', () => {
 
 			expect(response.statusCode).toBe(409);
 			expect(response.json()).toMatchObject({
-				message: 'Employee code or email already exists',
+				message: 'Employee code, email, or phone already exists',
 			});
 		} finally {
 			await app.close();

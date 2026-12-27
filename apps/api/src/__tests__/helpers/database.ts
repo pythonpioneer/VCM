@@ -3,9 +3,9 @@ import { ServiceStatus } from '#/constants/healthStatus.ts';
 import type { DatabaseService } from '#/lib/db/database.ts';
 
 export interface EmployeeFindManyQuery {
-	where?: Record<string, unknown>;
+	where?: { OR?: Array<Record<string, unknown>> } & Record<string, unknown>;
 	select?: Record<string, boolean>;
-	orderBy?: { employeeCode?: 'asc' | 'desc' };
+	orderBy?: { employeeCode?: 'asc' | 'desc' } | Array<Record<string, 'asc' | 'desc'>>;
 }
 
 export type EmployeeFindMany = (query: EmployeeFindManyQuery) => Promise<unknown[]>;
@@ -15,13 +15,6 @@ export interface EmployeeCountQuery {
 }
 
 export type EmployeeCount = (query: EmployeeCountQuery) => Promise<number>;
-
-export interface EmployeeFindFirstQuery {
-	where?: { OR?: Array<Record<string, unknown>> };
-	select?: Record<string, boolean>;
-}
-
-export type EmployeeFindFirst = (query: EmployeeFindFirstQuery) => Promise<unknown>;
 
 export interface EmployeeFindUniqueQuery {
 	where: { id: string };
@@ -87,7 +80,6 @@ export interface FakeDatabaseOptions {
 	onCheckHealth?: () => Promise<void> | void;
 	employeeFindMany?: EmployeeFindMany;
 	employeeCount?: EmployeeCount;
-	employeeFindFirst?: EmployeeFindFirst;
 	employeeFindUnique?: EmployeeFindUnique;
 	employeeCreate?: EmployeeCreate;
 	locationFindMany?: LocationFindMany;
@@ -107,9 +99,6 @@ export function createFakeDatabaseService(
 	const employee = {
 		...(options?.employeeFindMany === undefined ? {} : { findMany: options.employeeFindMany }),
 		...(options?.employeeCount === undefined ? {} : { count: options.employeeCount }),
-		...(options?.employeeFindFirst === undefined
-			? {}
-			: { findFirst: options.employeeFindFirst }),
 		...(options?.employeeFindUnique === undefined
 			? {}
 			: { findUnique: options.employeeFindUnique }),
