@@ -118,6 +118,26 @@ describe('employee routes', () => {
 		}
 	});
 
+	it('returns employees for operations manager', async () => {
+		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
+		const employeeCount = vi.fn<EmployeeCount>(async () => 1);
+		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
+
+		try {
+			const response = await app.inject({
+				method: 'GET',
+				url: '/employees',
+				headers: bearerHeaders(createAccessToken({ role: EmployeeRole.OPERATIONS_MANAGER })),
+			});
+
+			expect(response.statusCode).toBe(200);
+			expect(response.json()).toEqual({ employees: [publicEmployee], total: 1 });
+		} finally {
+			await app.close();
+		}
+	});
+
 	it('caches repeated employee list requests for 15 minutes', async () => {
 		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
 		const employeeCount = vi.fn<EmployeeCount>(async () => 1);
@@ -459,6 +479,27 @@ describe('employee routes', () => {
 			expect(response.statusCode).toBe(401);
 			expect(response.json()).toMatchObject({ message: 'Invalid access token' });
 			expect(employeeFindMany).not.toHaveBeenCalled();
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('returns 403 when role cannot read all employees', async () => {
+		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
+		const employeeCount = vi.fn<EmployeeCount>(async () => 1);
+		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
+
+		try {
+			const response = await app.inject({
+				method: 'GET',
+				url: '/employees',
+				headers: bearerHeaders(createAccessToken({ role: EmployeeRole.VIEWER })),
+			});
+
+			expect(response.statusCode).toBe(403);
+			expect(employeeFindMany).not.toHaveBeenCalled();
+			expect(employeeCount).not.toHaveBeenCalled();
 		} finally {
 			await app.close();
 		}

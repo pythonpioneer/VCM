@@ -4,11 +4,18 @@ import { Permission } from '../permissions.ts';
 import { hasPermission } from '../role-permissions.ts';
 
 describe('RBAC role permissions', () => {
-	it('should allow only ADMIN to read all employees', () => {
+	it('allows ADMIN and OPERATIONS_MANAGER to read all employees', () => {
 		for (const role of Object.values(EmployeeRole)) {
-			expect(hasPermission(role, Permission.EMPLOYEE_READ_ANY)).toBe(
-				role === EmployeeRole.ADMIN,
+			const canReadAny = hasPermission(role, Permission.EMPLOYEE_READ_ANY);
+			expect(canReadAny).toBe(
+				role === EmployeeRole.ADMIN || role === EmployeeRole.OPERATIONS_MANAGER,
 			);
+		}
+	});
+
+	it('allows only ADMIN to create employees', () => {
+		for (const role of Object.values(EmployeeRole)) {
+			expect(hasPermission(role, Permission.EMPLOYEE_CREATE)).toBe(role === EmployeeRole.ADMIN);
 		}
 	});
 });
