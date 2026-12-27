@@ -11,7 +11,6 @@ import type { FastifyBaseLogger } from 'fastify';
 import Fastify from 'fastify';
 import { NodeEnv } from '#/config/env/env.schema.ts';
 import { env } from '#/config/env/env.ts';
-import databasePlugin from '#/lib/db/database.plugin.ts';
 import { createDatabaseService, type DatabaseService } from '#/lib/db/database.ts';
 import registerErrorHandler from '#/lib/errors/error-handler.ts';
 import loggerInstance from '#/lib/logger/logger.ts';
@@ -19,6 +18,7 @@ import authModule from '#/modules/auth/index.ts';
 import employeeModule from '#/modules/employee/index.ts';
 import healthModule from '#/modules/health/index.ts';
 import { authenticatePlugin } from './plugins/auth/authenticate.plugin.ts';
+import databasePlugin from './plugins/database/database.plugin.ts';
 import { authorizePlugin } from './plugins/rbac/authorize.plugin.ts';
 
 export default async function buildApp(options?: IOptions) {
