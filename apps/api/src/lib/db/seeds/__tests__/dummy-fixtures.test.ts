@@ -1,7 +1,8 @@
-import { type EmployeeRole, LocationType } from '@vcm/database/client';
+import { type EmployeeRole, LocationType, VehicleStatus } from '@vcm/database/client';
 import { describe, expect, it } from 'vitest';
 import { DUMMY_EMPLOYEES } from '../dummy-employees.fixtures.ts';
 import { DUMMY_LOCATIONS } from '../dummy-locations.fixtures.ts';
+import { DUMMY_VEHICLES } from '../dummy-vehicles.fixtures.ts';
 
 const EXPECTED_ROLE_COUNTS: Record<EmployeeRole, number> = {
 	ADMIN: 1,
@@ -80,6 +81,31 @@ describe('dummy seed fixtures', () => {
 		expect(locationByCode.get('SH-002')).toBe('ST-NCR');
 		for (const runnerCode of ['RN-001', 'RN-002', 'RN-003', 'RN-004']) {
 			expect(locationByCode.get(runnerCode)).toBeUndefined();
+		}
+	});
+
+	it('keeps vehicle codes/identifiers unique and references seeded locations/employees', () => {
+		const codes = DUMMY_VEHICLES.map((vehicle) => vehicle.vehicleCode);
+		const chassis = DUMMY_VEHICLES.map((vehicle) => vehicle.chassisNumber);
+		const engines = DUMMY_VEHICLES.map((vehicle) => vehicle.engineNumber);
+		const registrations = DUMMY_VEHICLES.map((vehicle) => vehicle.registrationNumber);
+		const locationCodes = new Set(DUMMY_LOCATIONS.map((location) => location.code));
+		const employeeCodes = new Set(DUMMY_EMPLOYEES.map((employee) => employee.employeeCode));
+
+		expect(DUMMY_VEHICLES).toHaveLength(10);
+		expect(new Set(codes).size).toBe(codes.length);
+		expect(new Set(chassis).size).toBe(chassis.length);
+		expect(new Set(engines).size).toBe(engines.length);
+		expect(new Set(registrations).size).toBe(registrations.length);
+
+		for (const vehicle of DUMMY_VEHICLES) {
+			expect(locationCodes.has(vehicle.procurementLocationCode), vehicle.vehicleCode).toBe(
+				true,
+			);
+			expect(employeeCodes.has(vehicle.registeredByEmployeeCode), vehicle.vehicleCode).toBe(
+				true,
+			);
+			expect(Object.values(VehicleStatus)).toContain(vehicle.status);
 		}
 	});
 });

@@ -4,6 +4,7 @@ import type { DatabaseClient } from '@vcm/database/client';
 import { hashPassword } from '#/lib/auth/password.ts';
 import { DUMMY_EMPLOYEES, type DummyEmployeeFixture } from './dummy-employees.fixtures.ts';
 import { DUMMY_LOCATIONS, type DummyLocationCode } from './dummy-locations.fixtures.ts';
+import { DUMMY_VEHICLES, type DummyVehicleFixture } from './dummy-vehicles.fixtures.ts';
 
 export interface SeedDummyDataOptions {
 	password: string;
@@ -18,6 +19,10 @@ export interface SeedDummyDataResult {
 		expected: number;
 		inserted: number;
 	};
+	vehicles: {
+		expected: number;
+		inserted: number;
+	};
 }
 
 function resolveLocationId(
@@ -25,7 +30,6 @@ function resolveLocationId(
 	locationIdByCode: ReadonlyMap<string, string>,
 ): string | null {
 	if (locationCode === undefined) {
-		// biome-ignore lint/nursery/noNull: Prisma represents an absent location as SQL NULL.
 		return null;
 	}
 
@@ -37,8 +41,32 @@ function resolveLocationId(
 	return locationId;
 }
 
+function resolveRequiredLocationId(
+	locationCode: DummyLocationCode,
+	locationIdByCode: ReadonlyMap<string, string>,
+	entityLabel: string,
+): string {
+	const locationId = locationIdByCode.get(locationCode);
+	if (locationId === undefined) {
+		throw new Error(`Cannot seed ${entityLabel}: location "${locationCode}" is missing`);
+	}
+	return locationId;
+}
+
+function resolveEmployeeId(
+	employeeCode: string,
+	employeeIdByCode: ReadonlyMap<string, string>,
+	entityLabel: string,
+): string {
+	const employeeId = employeeIdByCode.get(employeeCode);
+	if (employeeId === undefined) {
+		throw new Error(`Cannot seed ${entityLabel}: employee "${employeeCode}" is missing`);
+	}
+	return employeeId;
+}
+
 /**
- * Seeds deterministic dummy locations and employees. Idempotent: existing rows
+ * Seeds deterministic dummy locations, employees, and vehicles. Idempotent: existing rows
  * are matched by unique code and never updated, so reruns and concurrent
  * startups cannot duplicate records or overwrite manual edits.
  */
@@ -70,6 +98,15 @@ export async function seedDummyData(
 		const passwordHash = await hashPassword(options.password);
 		preparedEmployees.push({ fixture, passwordHash });
 	}
+
+	const existingVehicles = await client.vehicle.findMany({
+		where: { vehicleCode: { in: DUMMY_VEHICLES.map((vehicle) => vehicle.vehicleCode) } },
+		select: { vehicleCode: true },
+	});
+	const existingVehicleCodes = new Set(existingVehicles.map((vehicle) => vehicle.vehicleCode));
+	const missingVehicles: DummyVehicleFixture[] = DUMMY_VEHICLES.filter(
+		(vehicle) => !existingVehicleCodes.has(vehicle.vehicleCode),
+	);
 
 	return client.$transaction(async (tx) => {
 		const locationResult = await tx.location.createMany({
@@ -107,6 +144,45 @@ export async function seedDummyData(
 				? await tx.employee.createMany({ data: employeeData, skipDuplicates: true })
 				: { count: 0 };
 
+		const seededEmployees = await tx.employee.findMany({
+			where: {
+				employeeCode: { in: DUMMY_EMPLOYEES.map((employee) => employee.employeeCode) },
+			},
+			select: { id: true, employeeCode: true },
+		});
+		const employeeIdByCode = new Map(
+			seededEmployees.map((employee) => [employee.employeeCode, employee.id]),
+		);
+
+		const vehicleData = missingVehicles.map((fixture) => ({
+			id: randomUUID(),
+			vehicleCode: fixture.vehicleCode,
+			chassisNumber: fixture.chassisNumber,
+			engineNumber: fixture.engineNumber,
+			registrationNumber: fixture.registrationNumber,
+			brand: fixture.brand,
+			model: fixture.model,
+			variant: fixture.variant,
+			color: fixture.color,
+			qrCode: randomUUID(),
+			status: fixture.status,
+			procurementLocationId: resolveRequiredLocationId(
+				fixture.procurementLocationCode,
+				locationIdByCode,
+				`vehicle "${fixture.vehicleCode}"`,
+			),
+			registeredById: resolveEmployeeId(
+				fixture.registeredByEmployeeCode,
+				employeeIdByCode,
+				`vehicle "${fixture.vehicleCode}"`,
+			),
+		}));
+
+		const vehicleResult =
+			vehicleData.length > 0
+				? await tx.vehicle.createMany({ data: vehicleData, skipDuplicates: true })
+				: { count: 0 };
+
 		return {
 			locations: {
 				expected: DUMMY_LOCATIONS.length,
@@ -115,6 +191,10 @@ export async function seedDummyData(
 			employees: {
 				expected: DUMMY_EMPLOYEES.length,
 				inserted: employeeResult.count,
+			},
+			vehicles: {
+				expected: DUMMY_VEHICLES.length,
+				inserted: vehicleResult.count,
 			},
 		};
 	});
