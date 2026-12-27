@@ -4,6 +4,7 @@ import {
 	createFakeDatabaseService,
 	type RefreshTokenUpdateManyArgs,
 } from '../../../__tests__/helpers/database.ts';
+import { createFakeRedisService } from '../../../__tests__/helpers/redis.ts';
 import { getSetCookies, OLD_REFRESH_TOKEN } from './auth.fixtures.ts';
 
 const { default: buildApp } = await import('#/app.ts');
@@ -16,7 +17,7 @@ describe('logout route', () => {
 			(args: RefreshTokenUpdateManyArgs) => Promise<{ count: number }>
 		>(async () => ({ count: 1 }));
 		const database = createFakeDatabaseService({ refreshTokenUpdateMany });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -45,7 +46,7 @@ describe('logout route', () => {
 			(args: RefreshTokenUpdateManyArgs) => Promise<{ count: number }>
 		>(async () => ({ count: 1 }));
 		const database = createFakeDatabaseService({ refreshTokenUpdateMany });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({ method: 'POST', url: LOGOUT_URL });

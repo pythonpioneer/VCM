@@ -79,6 +79,7 @@ export const envSchema = Type.Object({
 	LOG_LEVEL: logLevelValidationSchema,
 	LOG_SAMPLE_RATE: logSamplingRateValidationSchema,
 	DATABASE_URL: Type.String({ minLength: 1 }),
+	REDIS_URL: Type.String({ minLength: 1 }),
 	JWT_ACCESS_SECRET: jwtAccessSecretValidationSchema,
 	ACCESS_TOKEN_TTL_SECONDS: accessTokenTtlValidationSchema,
 	REFRESH_TOKEN_TTL_SECONDS: refreshTokenTtlValidationSchema,

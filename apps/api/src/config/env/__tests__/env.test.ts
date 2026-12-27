@@ -15,6 +15,7 @@ describe('env config', () => {
 	const originalSeedDummyEmployees = process.env.SEED_DUMMY_EMPLOYEES;
 	const originalSeedEmployeePassword = process.env.SEED_EMPLOYEE_PASSWORD;
 	const originalJwtAccessSecret = process.env.JWT_ACCESS_SECRET;
+	const originalRedisUrl = process.env.REDIS_URL;
 
 	beforeEach(() => {
 		vi.resetModules();
@@ -29,6 +30,7 @@ describe('env config', () => {
 		restoreEnv('SEED_DUMMY_EMPLOYEES', originalSeedDummyEmployees);
 		restoreEnv('SEED_EMPLOYEE_PASSWORD', originalSeedEmployeePassword);
 		restoreEnv('JWT_ACCESS_SECRET', originalJwtAccessSecret);
+		restoreEnv('REDIS_URL', originalRedisUrl);
 	});
 
 	it('should terminate via fatal when environment configuration is invalid', async () => {
@@ -160,6 +162,20 @@ describe('env config', () => {
 		expect(message).toBe('Invalid environment configuration');
 		expect(details?.some((detail) => detail.includes('JWT_ACCESS_SECRET'))).toBe(true);
 		restoreEnv('JWT_ACCESS_SECRET', originalJwtAccessSecret);
+	});
+
+	it('rejects a missing REDIS_URL', async () => {
+		process.env.NODE_ENV = 'development';
+		delete process.env.REDIS_URL;
+
+		const { default: fatal } = await import('#/lib/errors/fatal.ts');
+		await import('#/config/env/env.ts');
+
+		const mockedFatal = vi.mocked(fatal);
+		expect(mockedFatal).toHaveBeenCalledTimes(1);
+		const [message, details] = mockedFatal.mock.calls[0] ?? [];
+		expect(message).toBe('Invalid environment configuration');
+		expect(details?.some((detail) => detail.includes('REDIS_URL'))).toBe(true);
 	});
 
 	it('rejects a too-short JWT access secret', async () => {

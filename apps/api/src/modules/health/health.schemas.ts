@@ -17,5 +17,6 @@ export const readyHealthSchema = Type.Object({
 	timestamp: Type.Number(),
 	services: Type.Object({
 		postgres: serviceHealthSchema,
+		redis: serviceHealthSchema,
 	}),
 });

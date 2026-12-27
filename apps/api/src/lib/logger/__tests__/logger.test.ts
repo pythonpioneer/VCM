@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import pino from 'pino';
 import { describe, expect, it } from 'vitest';
+import { createFakeRedisService } from '../../../__tests__/helpers/redis.ts';
 
 const { default: buildApp } = await import('#/app.ts');
 const { flushAppLogs, flushLogger } = await import('#/lib/logger/flush.ts');
@@ -112,7 +113,7 @@ describe('logger', () => {
 				},
 			},
 		);
-		const app = await buildApp({ loggerInstance: logger });
+		const app = await buildApp({ loggerInstance: logger, redis: createFakeRedisService() });
 
 		app.get('/context', async () => ({ ok: true }));
 
@@ -140,6 +141,7 @@ describe('logger', () => {
 					},
 				},
 			),
+			redis: createFakeRedisService(),
 		});
 
 		app.get('/boom', async () => {
@@ -248,7 +250,7 @@ describe('logger flushing', () => {
 			},
 		};
 		const logger = pino({ level: 'silent' }, stream);
-		const app = await buildApp({ loggerInstance: logger });
+		const app = await buildApp({ loggerInstance: logger, redis: createFakeRedisService() });
 
 		try {
 			await flushAppLogs(app);

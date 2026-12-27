@@ -9,6 +9,7 @@ import {
 	type EmployeeFindMany,
 	type RefreshTokenCreateArgs,
 } from '../../../__tests__/helpers/database.ts';
+import { createFakeRedisService } from '../../../__tests__/helpers/redis.ts';
 import { employeeRow, getSetCookies, TEST_PASSWORD, TEST_PHONE } from './auth.fixtures.ts';
 
 const { default: buildApp } = await import('#/app.ts');
@@ -45,7 +46,11 @@ describe('login route', () => {
 			employeeFindMany,
 			refreshTokenCreate,
 		});
-		const app = await buildApp({ loggerInstance: logger, database });
+		const app = await buildApp({
+			loggerInstance: logger,
+			database,
+			redis: createFakeRedisService(),
+		});
 
 		try {
 			const response = await app.inject({
@@ -130,7 +135,7 @@ describe('login route', () => {
 			employeeFindMany,
 			refreshTokenCreate,
 		});
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -181,7 +186,7 @@ describe('login route', () => {
 			employeeFindMany,
 			refreshTokenCreate,
 		});
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -226,7 +231,7 @@ describe('login route', () => {
 			employeeFindMany,
 			refreshTokenCreate,
 		});
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -267,7 +272,7 @@ describe('login route', () => {
 				employeeFindMany,
 				refreshTokenCreate,
 			});
-			const app = await buildApp({ database });
+			const app = await buildApp({ database, redis: createFakeRedisService() });
 
 			try {
 				const response = await app.inject({
@@ -291,7 +296,10 @@ describe('login route', () => {
 	});
 
 	it('rejects invalid login fields with 400', async () => {
-		const app = await buildApp({ database: createFakeDatabaseService() });
+		const app = await buildApp({
+			database: createFakeDatabaseService(),
+			redis: createFakeRedisService(),
+		});
 
 		try {
 			const response = await app.inject({
@@ -312,7 +320,10 @@ describe('login route', () => {
 
 describe('removed auth routes', () => {
 	it('returns not found for the removed register route', async () => {
-		const app = await buildApp({ database: createFakeDatabaseService() });
+		const app = await buildApp({
+			database: createFakeDatabaseService(),
+			redis: createFakeRedisService(),
+		});
 
 		try {
 			const response = await app.inject({ method: 'POST', url: '/register' });

@@ -7,6 +7,7 @@ import {
 	type LocationCount,
 	type LocationFindMany,
 } from '../../../__tests__/helpers/database.ts';
+import { createFakeRedisService } from '../../../__tests__/helpers/redis.ts';
 
 const { default: buildApp } = await import('#/app.ts');
 
@@ -44,7 +45,7 @@ describe('location routes', () => {
 		const locationFindMany = vi.fn<LocationFindMany>(async () => [locationRow]);
 		const locationCount = vi.fn<LocationCount>(async () => 1);
 		const database = createFakeDatabaseService({ locationFindMany, locationCount });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -80,7 +81,7 @@ describe('location routes', () => {
 		const locationFindMany = vi.fn<LocationFindMany>(async () => []);
 		const locationCount = vi.fn<LocationCount>(async () => 0);
 		const database = createFakeDatabaseService({ locationFindMany, locationCount });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -100,7 +101,7 @@ describe('location routes', () => {
 		const locationFindMany = vi.fn<LocationFindMany>(async () => [locationRow]);
 		const locationCount = vi.fn<LocationCount>(async () => 1);
 		const database = createFakeDatabaseService({ locationFindMany, locationCount });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({ method: 'GET', url: '/locations' });

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createFakeRedisService } from './helpers/redis.ts';
 
 vi.mock('#/lib/logger/logger.ts', async () => {
 	const { default: pino } = await import('pino');
@@ -14,7 +15,7 @@ const { default: buildApp } = await import('#/app.ts');
 
 describe('app in development', () => {
 	it('should expose API documentation routes', async () => {
-		const app = await buildApp();
+		const app = await buildApp({ redis: createFakeRedisService() });
 
 		try {
 			const swagger = await app.inject({ method: 'GET', url: '/swagger/json' });
@@ -28,7 +29,7 @@ describe('app in development', () => {
 	});
 
 	it('documents the refresh token cookie and optional JSON body on auth routes', async () => {
-		const app = await buildApp();
+		const app = await buildApp({ redis: createFakeRedisService() });
 
 		try {
 			const swagger = await app.inject({ method: 'GET', url: '/swagger/json' });

@@ -4,20 +4,20 @@ Vehicle inventory, custody and lifecycle management.
 
 This is a pnpm + Turborepo monorepo:
 
-- `apps/api` — Fastify API (health probes, database plugin, Swagger docs)
+- `apps/api` — Fastify API (health probes, database/Redis plugins, Swagger docs)
 - `apps/web` — React + Vite web app
 - `apps/site` — Next.js public website (landing, docs, articles, mobile app download)
 - `apps/mobile` — React Native + Expo mobile app (Expo Router)
 - `packages/database` — Prisma schema and client
 - `packages/shared` — shared types/contracts
 - `packages/config` — shared TypeScript configs
-- `infrastructure/docker` — local Postgres via Docker Compose
+- `infrastructure/docker` — local Postgres and Redis via Docker Compose
 
 ## Prerequisites
 
 - Node.js 24 (`>=24 <25`)
 - pnpm 10 (`>=10 <11`)
-- Docker (for local Postgres)
+- Docker (for local Postgres and Redis)
 
 ## 1. Install dependencies
 
@@ -25,19 +25,20 @@ This is a pnpm + Turborepo monorepo:
 pnpm install
 ```
 
-## 2. Start Postgres
+## 2. Start Postgres and Redis
 
 ```bash
 docker compose -f infrastructure/docker/docker-compose.yml up -d
 ```
 
-This starts Postgres 17 on `localhost:5432` with:
+This starts:
 
-- database: `vcm`
-- user: `vcm`
-- password: `vcm`
+- Postgres 17 on `localhost:5432` with database `vcm`, user `vcm`, password `vcm`.
+- Redis 8 on `localhost:6379` with append-only persistence.
 
-Check it is healthy:
+At API startup, both dependencies are pinged once and their connection result is logged.
+
+Check they are healthy:
 
 ```bash
 docker compose -f infrastructure/docker/docker-compose.yml ps
@@ -56,6 +57,7 @@ SERVICE_VERSION=0.0.1
 LOG_LEVEL=info
 LOG_SAMPLE_RATE=1
 DATABASE_URL=postgresql://vcm:vcm@localhost:5432/vcm
+REDIS_URL=redis://localhost:6379
 SEED_DUMMY_EMPLOYEES=true
 SEED_EMPLOYEE_PASSWORD=<dev-only-password-min-7-chars>
 ```
@@ -177,9 +179,9 @@ Web routes are `/login`, `/employees`, and `/profile`. Mobile uses `/login`, `/(
 | Method | Path             | Purpose                                                                                              |
 | ------ | ---------------- | ---------------------------------------------------------------------------------------------------- |
 | GET    | `/live`          | Liveness probe                                                                                       |
-| GET    | `/health`        | Readiness probe (checks DB)                                                                          |
-| GET    | `/ready`         | Readiness probe (checks DB)                                                                          |
-| GET    | `/startup`       | Startup probe (checks DB)                                                                            |
+| GET    | `/health`        | Readiness probe (checks Postgres and Redis)                                                          |
+| GET    | `/ready`         | Readiness probe (checks Postgres and Redis)                                                          |
+| GET    | `/startup`       | Startup probe (checks Postgres and Redis)                                                            |
 | POST   | `/auth/login`    | Authenticate with `identifier` and `password`; returns tokens and the employee summary               |
 | POST   | `/auth/refresh`  | Rotate the refresh token via HttpOnly cookie (web) or JSON `refreshToken` body (mobile)              |
 | POST   | `/auth/logout`   | Revoke the session refresh token                                                                     |
@@ -221,7 +223,7 @@ pnpm check
 pnpm lint
 ```
 
-`pnpm test` runs the workspace Vitest suites (API, site, shared, web, and mobile). API tests mock DB calls and do not require a running Postgres. Individual suites can be run with `pnpm --filter <package> test`.
+`pnpm test` runs the workspace Vitest suites (API, site, shared, web, and mobile). API tests mock database and Redis calls and do not require running Postgres or Redis. Individual suites can be run with `pnpm --filter <package> test`.
 
 ## Stopping services
 
@@ -229,4 +231,4 @@ pnpm lint
 docker compose -f infrastructure/docker/docker-compose.yml down
 ```
 
-Add `-v` to also remove the Postgres volume/data.
+Add `-v` to also remove the Postgres and Redis volumes/data.

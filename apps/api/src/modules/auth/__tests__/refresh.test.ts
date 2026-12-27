@@ -8,6 +8,7 @@ import {
 	type RefreshTokenFindUniqueArgs,
 	type RefreshTokenUpdateManyArgs,
 } from '../../../__tests__/helpers/database.ts';
+import { createFakeRedisService } from '../../../__tests__/helpers/redis.ts';
 import {
 	createStoredRefreshToken,
 	employeeRow,
@@ -35,7 +36,7 @@ describe('refresh route', () => {
 			refreshTokenFindUnique,
 			refreshTokenUpdateMany,
 		});
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -92,7 +93,7 @@ describe('refresh route', () => {
 			refreshTokenFindUnique,
 			refreshTokenUpdateMany,
 		});
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -126,7 +127,7 @@ describe('refresh route', () => {
 			refreshTokenUpdateMany,
 			refreshTokenCreate,
 		});
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -170,7 +171,7 @@ describe('refresh route', () => {
 				refreshTokenFindUnique,
 				refreshTokenUpdateMany,
 			});
-			const app = await buildApp({ database });
+			const app = await buildApp({ database, redis: createFakeRedisService() });
 
 			try {
 				const request =
@@ -221,7 +222,7 @@ describe('refresh route', () => {
 			refreshTokenUpdateMany,
 			refreshTokenCreate,
 		});
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({

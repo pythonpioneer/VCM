@@ -11,6 +11,7 @@ import {
 	type EmployeeFindUnique,
 	type LocationFindUnique,
 } from '../../../__tests__/helpers/database.ts';
+import { createFakeRedisService } from '../../../__tests__/helpers/redis.ts';
 
 const { default: buildApp } = await import('#/app.ts');
 
@@ -72,7 +73,7 @@ describe('employee routes', () => {
 		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
 		const employeeCount = vi.fn<EmployeeCount>(async () => 1);
 		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -115,7 +116,7 @@ describe('employee routes', () => {
 		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => []);
 		const employeeCount = vi.fn<EmployeeCount>(async () => 0);
 		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -139,7 +140,7 @@ describe('employee routes', () => {
 		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => []);
 		const employeeCount = vi.fn<EmployeeCount>(async () => 0);
 		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -159,7 +160,7 @@ describe('employee routes', () => {
 		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
 		const employeeCount = vi.fn<EmployeeCount>(async () => 1);
 		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -187,7 +188,7 @@ describe('employee routes', () => {
 		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
 		const employeeCount = vi.fn<EmployeeCount>(async () => 1);
 		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -217,7 +218,7 @@ describe('employee routes', () => {
 		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
 		const employeeCount = vi.fn<EmployeeCount>(async () => 3);
 		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -249,7 +250,7 @@ describe('employee routes', () => {
 		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
 		const employeeCount = vi.fn<EmployeeCount>(async () => 1);
 		const database = createFakeDatabaseService({ employeeFindMany, employeeCount });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -269,7 +270,7 @@ describe('employee routes', () => {
 	it('rejects requests without an access token', async () => {
 		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
 		const database = createFakeDatabaseService({ employeeFindMany });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({ method: 'GET', url: '/employees' });
@@ -285,7 +286,7 @@ describe('employee routes', () => {
 	it('does not fall back to a cookie when the Authorization header is malformed', async () => {
 		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
 		const database = createFakeDatabaseService({ employeeFindMany });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -307,7 +308,7 @@ describe('employee routes', () => {
 	it('rejects malformed and expired access tokens', async () => {
 		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
 		const database = createFakeDatabaseService({ employeeFindMany });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const invalidResponse = await app.inject({
@@ -341,7 +342,7 @@ describe('employee routes', () => {
 	it('rejects access tokens with an unknown role', async () => {
 		const employeeFindMany = vi.fn<EmployeeFindMany>(async () => [employeeRow]);
 		const database = createFakeDatabaseService({ employeeFindMany });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -397,7 +398,7 @@ describe('create employee route', () => {
 			isActive: true,
 		}));
 		const database = createFakeDatabaseService({ employeeCreate, locationFindUnique });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -459,7 +460,7 @@ describe('create employee route', () => {
 	it('returns 403 for a non-admin employee', async () => {
 		const employeeCreate = vi.fn<EmployeeCreate>(async () => createdEmployee);
 		const database = createFakeDatabaseService({ employeeCreate });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -482,7 +483,7 @@ describe('create employee route', () => {
 	it('returns 401 when unauthenticated', async () => {
 		const employeeCreate = vi.fn<EmployeeCreate>(async () => createdEmployee);
 		const database = createFakeDatabaseService({ employeeCreate });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -501,7 +502,7 @@ describe('create employee route', () => {
 	it('returns 400 for an invalid create payload', async () => {
 		const employeeCreate = vi.fn<EmployeeCreate>(async () => createdEmployee);
 		const database = createFakeDatabaseService({ employeeCreate });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -532,7 +533,7 @@ describe('create employee route', () => {
 			.mockResolvedValueOnce(null)
 			.mockResolvedValueOnce({ id: locationId, isActive: false });
 		const database = createFakeDatabaseService({ employeeCreate, locationFindUnique });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const headers = bearerHeaders(createAccessToken({ role: EmployeeRole.ADMIN }));
@@ -572,7 +573,7 @@ describe('create employee route', () => {
 			isActive: true,
 		}));
 		const database = createFakeDatabaseService({ employeeCreate, locationFindUnique });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -596,7 +597,7 @@ describe('current employee route', () => {
 	it('returns the authenticated employee without critical information', async () => {
 		const employeeFindUnique = vi.fn<EmployeeFindUnique>(async () => employeeRow);
 		const database = createFakeDatabaseService({ employeeFindUnique });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({
@@ -634,7 +635,7 @@ describe('current employee route', () => {
 	it('returns 401 when unauthenticated', async () => {
 		const employeeFindUnique = vi.fn<EmployeeFindUnique>(async () => employeeRow);
 		const database = createFakeDatabaseService({ employeeFindUnique });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const response = await app.inject({ method: 'GET', url: '/employees/me' });
@@ -652,7 +653,7 @@ describe('current employee route', () => {
 			.mockResolvedValueOnce(null)
 			.mockResolvedValueOnce({ ...employeeRow, isActive: false });
 		const database = createFakeDatabaseService({ employeeFindUnique });
-		const app = await buildApp({ database });
+		const app = await buildApp({ database, redis: createFakeRedisService() });
 
 		try {
 			const headers = bearerHeaders(

@@ -1,5 +1,6 @@
 import pino from 'pino';
 import { describe, expect, it } from 'vitest';
+import { createFakeRedisService } from '../../../__tests__/helpers/redis.ts';
 
 const { default: buildApp } = await import('#/app.ts');
 
@@ -14,6 +15,7 @@ describe('error handler', () => {
 					},
 				},
 			),
+			redis: createFakeRedisService(),
 		});
 
 		app.get('/bad', async () => {

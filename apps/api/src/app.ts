@@ -14,12 +14,14 @@ import { env } from '#/config/env/env.ts';
 import { createDatabaseService, type DatabaseService } from '#/lib/db/database.ts';
 import registerErrorHandler from '#/lib/errors/error-handler.ts';
 import loggerInstance from '#/lib/logger/logger.ts';
+import { createRedisService, type RedisService } from '#/lib/redis/redis.ts';
 import authModule from '#/modules/auth/index.ts';
 import employeeModule from '#/modules/employee/index.ts';
 import healthModule from '#/modules/health/index.ts';
 import { authenticatePlugin } from './plugins/auth/authenticate.plugin.ts';
 import databasePlugin from './plugins/database/database.plugin.ts';
 import { authorizePlugin } from './plugins/rbac/authorize.plugin.ts';
+import redisPlugin from './plugins/redis/redis.plugin.ts';
 
 export default async function buildApp(options?: IOptions) {
 	const app = Fastify({
@@ -98,6 +100,17 @@ export default async function buildApp(options?: IOptions) {
 			? { database: options.database }
 			: { createDatabase: () => createDatabaseService(env.DATABASE_URL) },
 	);
+	await app.register(
+		redisPlugin,
+		options?.redis
+			? { redis: options.redis }
+			: {
+					createRedis: () =>
+						createRedisService(env.REDIS_URL, {
+							onError: (error) => app.log.error({ err: error }, 'Redis client error'),
+						}),
+				},
+	);
 	await app.register(authenticatePlugin);
 	await app.register(authorizePlugin);
 
@@ -113,4 +126,5 @@ export default async function buildApp(options?: IOptions) {
 interface IOptions {
 	loggerInstance?: FastifyBaseLogger;
 	database?: DatabaseService;
+	redis?: RedisService;
 }
