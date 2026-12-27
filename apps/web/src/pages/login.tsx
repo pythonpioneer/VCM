@@ -1,9 +1,36 @@
-import { useNavigate } from 'react-router';
+import { getLandingRoute } from '@vcm/shared/contracts';
+import { Navigate, useNavigate } from 'react-router';
 import { ThemeToggle } from '@/components/theme-toggle.tsx';
+import { retryWebSessionBootstrap } from '@/features/auth/auth-session.ts';
+import {
+	SessionLoadingScreen,
+	SessionRestoreErrorScreen,
+} from '@/features/auth/components/auth-gates.tsx';
 import { LoginForm } from '@/features/auth/components/login-form.tsx';
+import { useAuthSession } from '@/features/auth/hooks/use-auth-session.ts';
 
 export function LoginPage() {
 	const navigate = useNavigate();
+	const session = useAuthSession();
+
+	if (session.status === 'loading') {
+		return <SessionLoadingScreen label="Checking your session…" />;
+	}
+
+	if (session.status === 'error') {
+		return (
+			<SessionRestoreErrorScreen
+				message={session.error ?? 'Unable to restore your session right now.'}
+				onRetry={() => {
+					retryWebSessionBootstrap().catch(() => undefined);
+				}}
+			/>
+		);
+	}
+
+	if (session.status === 'authenticated' && session.employee !== null) {
+		return <Navigate to={getLandingRoute(session.employee.role)} replace />;
+	}
 
 	return (
 		<main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[var(--bg)] px-4 py-10 text-[var(--text)] sm:px-6">
@@ -31,8 +58,21 @@ export function LoginPage() {
 					</p>
 				</div>
 
+				{session.notice === 'session-expired' && (
+					<div
+						role="alert"
+						className="mb-4 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm leading-5 text-[var(--danger-text)]"
+					>
+						Your session expired. Sign in again to continue.
+					</div>
+				)}
+
 				<div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[0_20px_80px_rgba(15,23,42,0.10)] backdrop-blur-xl dark:shadow-[0_20px_80px_rgba(0,0,0,0.45)] sm:p-8">
-					<LoginForm onSuccess={() => navigate('/home', { replace: true })} />
+					<LoginForm
+						onSuccess={(employee) =>
+							navigate(getLandingRoute(employee.role), { replace: true })
+						}
+					/>
 				</div>
 
 				<p className="mt-6 text-center text-xs text-[var(--text-subtle)]">

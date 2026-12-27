@@ -1,12 +1,13 @@
 import type { FormEvent } from 'react';
 import { useId, useRef, useState } from 'react';
 import { getLoginErrorMessage } from '../auth.service.ts';
+import { establishWebSession } from '../auth-session.ts';
 import { useLogin } from '../hooks/use-login.ts';
-import type { LoginFieldErrors } from '../types.ts';
+import type { AuthEmployee, LoginFieldErrors } from '../types.ts';
 import { hasFieldErrors, validateLoginInput } from '../validation.ts';
 
 interface LoginFormProps {
-	onSuccess: () => void;
+	onSuccess: (employee: AuthEmployee) => void;
 }
 
 export function LoginForm({ onSuccess }: LoginFormProps) {
@@ -65,8 +66,9 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
 		login.mutate(
 			{ identifier, password },
 			{
-				onSuccess: () => {
-					onSuccess();
+				onSuccess: (session) => {
+					establishWebSession(session);
+					onSuccess(session.employee);
 				},
 				onError: (error) => {
 					setSubmitError(getLoginErrorMessage(error));
@@ -128,7 +130,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
 					aria-describedby={
 						fieldErrors.identifier !== undefined ? identifierErrorId : undefined
 					}
-					className="w-full rounded-xl border border-[var(--border)] bg-[var(--input)] px-4 py-3 text-sm text-[var(--text)] placeholder:text-[var(--text)]0 shadow-sm outline-none transition focus:border-sky-500/50 dark:focus:border-sky-400/60 focus:ring-4 focus:ring-sky-500/10 disabled:cursor-not-allowed disabled:opacity-60"
+					className="w-full rounded-xl border border-[var(--border)] bg-[var(--input)] px-4 py-3 text-sm text-[var(--text)] placeholder:text-[var(--text-subtle)] shadow-sm outline-none transition focus:border-sky-500/50 dark:focus:border-sky-400/60 focus:ring-4 focus:ring-sky-500/10 disabled:cursor-not-allowed disabled:opacity-60"
 				/>
 				{fieldErrors.identifier !== undefined && (
 					<p id={identifierErrorId} className="text-sm text-[var(--danger-text)]">
@@ -162,7 +164,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
 						aria-describedby={
 							fieldErrors.password !== undefined ? passwordErrorId : undefined
 						}
-						className="w-full rounded-xl border border-[var(--border)] bg-[var(--input)] px-4 py-3 pr-16 text-sm text-[var(--text)] placeholder:text-[var(--text)]0 shadow-sm outline-none transition focus:border-sky-500/50 dark:focus:border-sky-400/60 focus:ring-4 focus:ring-sky-500/10 disabled:cursor-not-allowed disabled:opacity-60"
+						className="w-full rounded-xl border border-[var(--border)] bg-[var(--input)] px-4 py-3 pr-16 text-sm text-[var(--text)] placeholder:text-[var(--text-subtle)] shadow-sm outline-none transition focus:border-sky-500/50 dark:focus:border-sky-400/60 focus:ring-4 focus:ring-sky-500/10 disabled:cursor-not-allowed disabled:opacity-60"
 					/>
 					<button
 						type="button"
@@ -196,7 +198,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
 				{login.isPending ? 'Signing in…' : 'Sign in'}
 			</button>
 
-			<p className="border-t border-[var(--border)] pt-5 text-center text-xs leading-5 text-[var(--text)]0">
+			<p className="border-t border-[var(--border)] pt-5 text-center text-xs leading-5 text-[var(--text-subtle)]">
 				Access is limited to authorized VCM employees.
 			</p>
 		</form>

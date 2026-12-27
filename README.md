@@ -103,6 +103,8 @@ pnpm --filter @vcm/mobile start
 - Web (Vite): http://localhost:3001
 - Mobile: Expo dev server on http://localhost:3002 (press `i` for iOS simulator, `a` for Android emulator, or scan the QR with Expo Go)
 
+In development, mobile derives the API host from Expo's dev server host and uses port `8000`, so physical devices and emulators do not call their own localhost (Android emulator loopback maps to `10.0.2.2`). Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to override it for a custom host, staging, or production.
+
 ### Development ports
 
 Each app reads its local port from its own `.env` file (ignored by git):
@@ -160,18 +162,33 @@ Seeded locations: `PROC-GGN` (procurement point), `YARD-GGN` (yard), `WH-GGN` an
 
 All dummy employees share the password from `SEED_EMPLOYEE_PASSWORD`, stored as an Argon2id hash (`node:crypto`) with a unique salt per employee. Passwords and hashes are never logged. Only fictional data belongs in this seed.
 
+## Web and mobile access
+
+Web (`apps/web`) and mobile (`apps/mobile`) share contracts from `packages/shared/contracts` and expose matching authenticated flows:
+
+- `ADMIN`: employee directory with search/location filters, admin-only employee creation, and own profile.
+- `OPERATIONS_MANAGER`: employee directory with search/location filters and own profile.
+- `WAREHOUSE_EMPLOYEE`, `RUNNER`, `WORKSHOP_EMPLOYEE`, `SHOWROOM_EMPLOYEE`, `VIEWER`: own profile.
+
+Web routes are `/login`, `/employees`, and `/profile`. Mobile uses `/login`, `/(app)/employees`, and `/(app)/profile` with role-based redirects after sign-in. Web sessions use HttpOnly cookies; mobile stores the session in Expo SecureStore and authenticates with bearer tokens. Sign-out clears local server state only after the API accepts logout.
+
 ## API endpoints
 
-| Method | Path         | Purpose                                                                |
-| ------ | ------------ | ---------------------------------------------------------------------- |
-| GET    | `/live`      | Liveness probe                                                         |
-| GET    | `/health`    | Readiness probe (checks DB)                                            |
-| GET    | `/ready`     | Readiness probe (checks DB)                                            |
-| GET    | `/startup`   | Startup probe (checks DB)                                              |
-| GET    | `/employees` | Lists employees ordered by code without `passwordHash` or `qrCode`     |
-| POST   | `/login`     | Development stub: logs redacted login input and returns `{ received }` |
+| Method | Path             | Purpose                                                                                              |
+| ------ | ---------------- | ---------------------------------------------------------------------------------------------------- |
+| GET    | `/live`          | Liveness probe                                                                                       |
+| GET    | `/health`        | Readiness probe (checks DB)                                                                          |
+| GET    | `/ready`         | Readiness probe (checks DB)                                                                          |
+| GET    | `/startup`       | Startup probe (checks DB)                                                                            |
+| POST   | `/auth/login`    | Authenticate with `identifier` and `password`; returns tokens and the employee summary               |
+| POST   | `/auth/refresh`  | Rotate the refresh token via HttpOnly cookie (web) or JSON `refreshToken` body (mobile)              |
+| POST   | `/auth/logout`   | Revoke the session refresh token                                                                     |
+| GET    | `/employees`     | Authenticated employee directory; supports `search`, `locationCode`, `locationName`; returns `{ employees, total }` |
+| GET    | `/employees/me`  | Current authenticated employee profile                                                               |
+| POST   | `/employees`     | Create an employee with an active location (requires `ADMIN`)                                        |
+| GET    | `/locations`     | List configured operational locations; returns `{ locations, total }`                                |
 
-Authentication is not implemented yet: `/login` only logs redacted input, and `/employees` is unauthenticated. Keep these endpoints limited to local development until authentication and authorization are added.
+Protected endpoints require authentication and role permissions on the API; the frontends do not enforce access on their own.
 
 ## Database (Prisma)
 
@@ -202,7 +219,7 @@ pnpm check
 pnpm lint
 ```
 
-`pnpm test` runs the API and site Vitest suites (no running Postgres required; DB calls are mocked).
+`pnpm test` runs the workspace Vitest suites (API, site, shared, web, and mobile). API tests mock DB calls and do not require a running Postgres. Individual suites can be run with `pnpm --filter <package> test`.
 
 ## Stopping services
 

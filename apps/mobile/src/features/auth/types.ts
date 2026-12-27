@@ -1,10 +1,12 @@
+import type { EmployeeRole } from '@vcm/shared/contracts';
+
 export interface AuthEmployee {
 	id: string;
 	employeeCode: string;
 	name: string;
 	email: string;
 	phone: string | null;
-	role: string;
+	role: EmployeeRole;
 	locationId: string | null;
 }
 

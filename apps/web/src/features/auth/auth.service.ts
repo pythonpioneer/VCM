@@ -1,3 +1,4 @@
+import { isEmployeeRole } from '@vcm/shared/contracts';
 import { ApiError, apiRequest } from '@/lib/api-client.ts';
 import type { AuthEmployee, LoginInput, LoginResponse } from './types.ts';
 
@@ -13,12 +14,12 @@ function isAuthEmployee(value: unknown): value is AuthEmployee {
 		typeof value.name === 'string' &&
 		typeof value.email === 'string' &&
 		(value.phone === null || typeof value.phone === 'string') &&
-		typeof value.role === 'string' &&
+		isEmployeeRole(value.role) &&
 		(value.locationId === null || typeof value.locationId === 'string')
 	);
 }
 
-function isLoginResponse(value: unknown): value is LoginResponse {
+export function isLoginResponse(value: unknown): value is LoginResponse {
 	return (
 		isRecord(value) &&
 		typeof value.accessToken === 'string' &&

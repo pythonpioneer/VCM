@@ -23,6 +23,13 @@ export interface EmployeeFindFirstQuery {
 
 export type EmployeeFindFirst = (query: EmployeeFindFirstQuery) => Promise<unknown>;
 
+export interface EmployeeFindUniqueQuery {
+	where: { id: string };
+	select?: Record<string, boolean>;
+}
+
+export type EmployeeFindUnique = (query: EmployeeFindUniqueQuery) => Promise<unknown>;
+
 export interface EmployeeCreateArgs {
 	data: {
 		employeeCode: string;
@@ -37,6 +44,16 @@ export interface EmployeeCreateArgs {
 }
 
 export type EmployeeCreate = (args: EmployeeCreateArgs) => Promise<unknown>;
+
+export interface LocationFindManyQuery {
+	where?: Record<string, unknown>;
+	select?: Record<string, boolean>;
+	orderBy?: { code?: 'asc' | 'desc' };
+}
+
+export type LocationFindMany = (query: LocationFindManyQuery) => Promise<unknown[]>;
+
+export type LocationCount = () => Promise<number>;
 
 export interface LocationFindUniqueQuery {
 	where: { id: string };
@@ -71,7 +88,10 @@ export interface FakeDatabaseOptions {
 	employeeFindMany?: EmployeeFindMany;
 	employeeCount?: EmployeeCount;
 	employeeFindFirst?: EmployeeFindFirst;
+	employeeFindUnique?: EmployeeFindUnique;
 	employeeCreate?: EmployeeCreate;
+	locationFindMany?: LocationFindMany;
+	locationCount?: LocationCount;
 	locationFindUnique?: LocationFindUnique;
 	refreshTokenCreate?: (args: RefreshTokenCreateArgs) => Promise<unknown>;
 	refreshTokenFindUnique?: (args: RefreshTokenFindUniqueArgs) => Promise<unknown>;
@@ -90,9 +110,14 @@ export function createFakeDatabaseService(
 		...(options?.employeeFindFirst === undefined
 			? {}
 			: { findFirst: options.employeeFindFirst }),
+		...(options?.employeeFindUnique === undefined
+			? {}
+			: { findUnique: options.employeeFindUnique }),
 		...(options?.employeeCreate === undefined ? {} : { create: options.employeeCreate }),
 	};
 	const location = {
+		...(options?.locationFindMany === undefined ? {} : { findMany: options.locationFindMany }),
+		...(options?.locationCount === undefined ? {} : { count: options.locationCount }),
 		...(options?.locationFindUnique === undefined
 			? {}
 			: { findUnique: options.locationFindUnique }),

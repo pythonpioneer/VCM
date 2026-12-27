@@ -8,6 +8,7 @@ import {
 	type EmployeeCount,
 	type EmployeeCreate,
 	type EmployeeFindMany,
+	type EmployeeFindUnique,
 	type LocationFindUnique,
 } from '../../../__tests__/helpers/database.ts';
 
@@ -585,6 +586,95 @@ describe('create employee route', () => {
 			expect(response.json()).toMatchObject({
 				message: 'Employee code or email already exists',
 			});
+		} finally {
+			await app.close();
+		}
+	});
+});
+
+describe('current employee route', () => {
+	it('returns the authenticated employee without critical information', async () => {
+		const employeeFindUnique = vi.fn<EmployeeFindUnique>(async () => employeeRow);
+		const database = createFakeDatabaseService({ employeeFindUnique });
+		const app = await buildApp({ database });
+
+		try {
+			const response = await app.inject({
+				method: 'GET',
+				url: '/employees/me',
+				headers: bearerHeaders(
+					createAccessToken({ role: EmployeeRole.WAREHOUSE_EMPLOYEE }),
+				),
+			});
+
+			expect(response.statusCode).toBe(200);
+			expect(response.json()).toEqual(publicEmployee);
+			expect(response.body).not.toContain('passwordHash');
+			expect(response.body).not.toContain('qrCode');
+			expect(employeeFindUnique).toHaveBeenCalledWith({
+				where: { id: employeeRow.id },
+				select: {
+					id: true,
+					employeeCode: true,
+					name: true,
+					email: true,
+					phone: true,
+					role: true,
+					locationId: true,
+					isActive: true,
+					createdAt: true,
+					updatedAt: true,
+				},
+			});
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('returns 401 when unauthenticated', async () => {
+		const employeeFindUnique = vi.fn<EmployeeFindUnique>(async () => employeeRow);
+		const database = createFakeDatabaseService({ employeeFindUnique });
+		const app = await buildApp({ database });
+
+		try {
+			const response = await app.inject({ method: 'GET', url: '/employees/me' });
+
+			expect(response.statusCode).toBe(401);
+			expect(employeeFindUnique).not.toHaveBeenCalled();
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('returns 401 when the employee is missing or inactive', async () => {
+		const employeeFindUnique = vi.fn<EmployeeFindUnique>();
+		employeeFindUnique
+			.mockResolvedValueOnce(null)
+			.mockResolvedValueOnce({ ...employeeRow, isActive: false });
+		const database = createFakeDatabaseService({ employeeFindUnique });
+		const app = await buildApp({ database });
+
+		try {
+			const headers = bearerHeaders(
+				createAccessToken({ role: EmployeeRole.WAREHOUSE_EMPLOYEE }),
+			);
+			const missingResponse = await app.inject({
+				method: 'GET',
+				url: '/employees/me',
+				headers,
+			});
+			const inactiveResponse = await app.inject({
+				method: 'GET',
+				url: '/employees/me',
+				headers,
+			});
+
+			for (const response of [missingResponse, inactiveResponse]) {
+				expect(response.statusCode).toBe(401);
+				expect(response.json()).toMatchObject({
+					message: 'Employee account not found or inactive',
+				});
+			}
 		} finally {
 			await app.close();
 		}

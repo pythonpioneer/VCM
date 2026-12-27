@@ -95,6 +95,16 @@ export async function findAllEmployees(
 	return { employees, total };
 }
 
+export async function findEmployeeById(
+	database: DatabaseService,
+	employeeId: string,
+): Promise<EmployeeRecord | null> {
+	return database.client.employee.findUnique({
+		where: { id: employeeId },
+		select: employeePublicSelect,
+	});
+}
+
 export async function findLocationById(
 	database: DatabaseService,
 	locationId: string,

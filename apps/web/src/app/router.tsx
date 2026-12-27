@@ -1,18 +1,56 @@
+import { getLandingRoute } from '@vcm/shared/contracts';
 import { createBrowserRouter, Navigate } from 'react-router';
-import { HomePage } from '@/pages/home.tsx';
+import { AppShell } from '@/components/app-shell.tsx';
+import { RequireAuth, RequireEmployeeDirectory } from '@/features/auth/components/auth-gates.tsx';
+import { useAuthSession } from '@/features/auth/hooks/use-auth-session.ts';
+import { EmployeesPage } from '@/pages/employees.tsx';
 import { LoginPage } from '@/pages/login.tsx';
+import { ProfilePage } from '@/pages/profile.tsx';
+
+function LandingRedirect() {
+	const session = useAuthSession();
+	if (session.employee === null) {
+		return <Navigate to="/login" replace />;
+	}
+	return <Navigate to={getLandingRoute(session.employee.role)} replace />;
+}
 
 export const router = createBrowserRouter([
-	{
-		path: '/',
-		element: <Navigate to="/login" replace />,
-	},
 	{
 		path: '/login',
 		element: <LoginPage />,
 	},
 	{
-		path: '/home',
-		element: <HomePage />,
+		element: (
+			<RequireAuth>
+				<AppShell />
+			</RequireAuth>
+		),
+		children: [
+			{
+				path: '/',
+				element: <LandingRedirect />,
+			},
+			{
+				path: '/home',
+				element: <LandingRedirect />,
+			},
+			{
+				path: '/employees',
+				element: (
+					<RequireEmployeeDirectory>
+						<EmployeesPage />
+					</RequireEmployeeDirectory>
+				),
+			},
+			{
+				path: '/profile',
+				element: <ProfilePage />,
+			},
+			{
+				path: '*',
+				element: <Navigate to="/" replace />,
+			},
+		],
 	},
 ]);

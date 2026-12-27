@@ -20,6 +20,9 @@
 	--danger-bg: rgba(239, 68, 68, 0.08);
 	--danger-border: rgba(239, 68, 68, 0.25);
 	--danger-text: #b91c1c;
+	--success-bg: rgba(16, 185, 129, 0.1);
+	--success-border: rgba(16, 185, 129, 0.28);
+	--success-text: #047857;
 }
 
 .dark {
@@ -40,6 +43,9 @@
 	--danger-bg: rgba(239, 68, 68, 0.12);
 	--danger-border: rgba(239, 68, 68, 0.35);
 	--danger-text: #fecaca;
+	--success-bg: rgba(16, 185, 129, 0.12);
+	--success-border: rgba(16, 185, 129, 0.35);
+	--success-text: #a7f3d0;
 }
 
 html,

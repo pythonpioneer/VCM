@@ -9,10 +9,13 @@
 		"android": "node ./scripts/start-expo.mjs --android",
 		"ios": "node ./scripts/start-expo.mjs --ios",
 		"web": "node ./scripts/start-expo.mjs --web",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run --reporter=tree",
+		"test:watch": "vitest"
 	},
 	"dependencies": {
 		"@tanstack/react-query": "5.108.9",
+		"@vcm/shared": "workspace:*",
 		"expo": "~58.1.5",
 		"expo-constants": "~58.0.16",
 		"expo-linking": "~58.0.18",
@@ -33,6 +36,7 @@
 	},
 	"devDependencies": {
 		"@types/react": "~19.3.0",
-		"typescript": "~6.0.3"
+		"typescript": "~6.0.3",
+		"vitest": "5.1.2"
 	}
 }

@@ -1,16 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { AuthProvider } from '@/features/auth/components/auth-provider';
+import { queryClient } from '@/lib/query-client';
 import { ThemeProvider, useTheme } from '@/theme/theme-provider';
-
-const queryClient = new QueryClient({
-	defaultOptions: {
-		queries: {
-			retry: 1,
-			staleTime: 30_000,
-		},
-	},
-});
 
 function RootStack() {
 	const { theme, colors } = useTheme();
@@ -31,7 +24,9 @@ export default function RootLayout() {
 	return (
 		<QueryClientProvider client={queryClient}>
 			<ThemeProvider>
-				<RootStack />
+				<AuthProvider>
+					<RootStack />
+				</AuthProvider>
 			</ThemeProvider>
 		</QueryClientProvider>
 	);

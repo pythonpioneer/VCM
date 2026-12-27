@@ -21,6 +21,9 @@ export interface AppColors {
 	errorBorder: string;
 	errorText: string;
 	inlineError: string;
+	successBackground: string;
+	successBorder: string;
+	successText: string;
 }
 
 export const themes: Record<ThemeName, AppColors> = {
@@ -45,6 +48,9 @@ export const themes: Record<ThemeName, AppColors> = {
 		errorBorder: 'rgba(239,68,68,0.35)',
 		errorText: '#b91c1c',
 		inlineError: '#dc2626',
+		successBackground: 'rgba(16, 185, 129, 0.10)',
+		successBorder: 'rgba(16, 185, 129, 0.28)',
+		successText: '#047857',
 	},
 	dark: {
 		background: '#020617',
@@ -67,5 +73,8 @@ export const themes: Record<ThemeName, AppColors> = {
 		errorBorder: 'rgba(239,239,68,0.45)',
 		errorText: '#fecaca',
 		inlineError: '#fca5a5',
+		successBackground: 'rgba(16, 185, 129, 0.12)',
+		successBorder: 'rgba(16, 185, 129, 0.35)',
+		successText: '#a7f3d0',
 	},
 };

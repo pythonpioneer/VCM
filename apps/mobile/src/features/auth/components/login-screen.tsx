@@ -15,16 +15,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/theme-provider';
 import { useLogin } from '../hooks/use-login';
 import { getLoginErrorMessage } from '../services/login-errors';
-import type { LoginFieldErrors } from '../types';
+import type { AuthEmployee, LoginFieldErrors } from '../types';
 import { hasFieldErrors, validateLoginInput } from '../validation';
 
 interface LoginScreenProps {
-	onSuccess: () => void;
+	onSuccess: (employee: AuthEmployee) => void;
+	notice?: 'session-expired';
 }
 
 type FocusedField = 'identifier' | 'password' | undefined;
 
-export function LoginScreen({ onSuccess }: LoginScreenProps) {
+export function LoginScreen({ onSuccess, notice }: LoginScreenProps) {
 	const { colors, theme, toggleTheme } = useTheme();
 	const [identifier, setIdentifier] = useState('');
 	const [password, setPassword] = useState('');
@@ -116,6 +117,18 @@ export function LoginScreen({ onSuccess }: LoginScreenProps) {
 									Enter your credentials to access the VCM workspace.
 								</Text>
 							</View>
+
+							{notice === 'session-expired' && submitError === undefined && (
+								<View
+									style={styles.errorBanner}
+									accessibilityRole="alert"
+									accessibilityLiveRegion="polite"
+								>
+									<Text style={styles.errorBannerText}>
+										Your session expired. Sign in again to continue.
+									</Text>
+								</View>
+							)}
 
 							{submitError !== undefined && (
 								<View

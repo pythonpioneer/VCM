@@ -1,0 +1,555 @@
+import {
+	ASSIGNABLE_EMPLOYEE_ROLES,
+	type CreateEmployeeFieldErrors,
+	type CreateEmployeeFormValues,
+	EMPLOYEE_FORM_LIMITS,
+	EMPLOYEE_ROLE_DESCRIPTIONS,
+	EMPLOYEE_ROLE_LABELS,
+	EMPTY_CREATE_EMPLOYEE_FORM,
+	type Employee,
+	isAssignableEmployeeRole,
+	type LocationListItem,
+	parseCreateEmployeeForm,
+} from '@vcm/shared/contracts';
+import { type FormEvent, type MouseEvent, useEffect, useId, useRef, useState } from 'react';
+import { useCreateEmployee } from '../hooks/use-create-employee.ts';
+import { getCreateEmployeeErrorMessage } from '../services/employee.service.ts';
+
+interface CreateEmployeeDialogProps {
+	locations: LocationListItem[];
+	isLocationsLoading: boolean;
+	locationsError: string | undefined;
+	onRetryLocations: () => void;
+	onClose: () => void;
+	onCreated: (employee: Employee) => void;
+}
+
+const inputClass =
+	'w-full min-h-11 rounded-xl border border-[var(--input-border)] bg-[var(--input)] px-3.5 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--text-subtle)] shadow-sm outline-none transition focus:border-sky-500/50 focus:ring-4 focus:ring-sky-500/10 disabled:cursor-not-allowed disabled:opacity-60 dark:focus:border-sky-400/60';
+
+const labelClass = 'block text-sm font-medium text-[var(--text-muted)]';
+
+export function CreateEmployeeDialog({
+	locations,
+	isLocationsLoading,
+	locationsError,
+	onRetryLocations,
+	onClose,
+	onCreated,
+}: CreateEmployeeDialogProps) {
+	const [values, setValues] = useState<CreateEmployeeFormValues>({
+		...EMPTY_CREATE_EMPLOYEE_FORM,
+	});
+	const [errors, setErrors] = useState<CreateEmployeeFieldErrors>({});
+	const [submitError, setSubmitError] = useState<string | undefined>(undefined);
+	const [showPassword, setShowPassword] = useState(false);
+	const dialogRef = useRef<HTMLDialogElement>(null);
+	const employeeCodeRef = useRef<HTMLInputElement>(null);
+	const nameRef = useRef<HTMLInputElement>(null);
+	const emailRef = useRef<HTMLInputElement>(null);
+	const phoneRef = useRef<HTMLInputElement>(null);
+	const passwordRef = useRef<HTMLInputElement>(null);
+	const roleRef = useRef<HTMLSelectElement>(null);
+	const locationRef = useRef<HTMLSelectElement>(null);
+	const formId = useId();
+	const titleId = `${formId}-title`;
+	const descriptionId = `${formId}-description`;
+	const errorId = (field: keyof CreateEmployeeFieldErrors) => `${formId}-${field}-error`;
+	const createEmployee = useCreateEmployee();
+	const activeLocations = locations.filter((location) => location.isActive);
+	const isSubmitDisabled =
+		createEmployee.isPending || isLocationsLoading || activeLocations.length === 0;
+
+	useEffect(() => {
+		const dialog = dialogRef.current;
+		if (dialog !== null && !dialog.open) {
+			dialog.showModal();
+		}
+	}, []);
+
+	function updateField<K extends keyof CreateEmployeeFormValues>(
+		field: K,
+		value: CreateEmployeeFormValues[K],
+	) {
+		setValues((current) => ({ ...current, [field]: value }));
+		setSubmitError(undefined);
+		setErrors((current) => {
+			if (current[field] === undefined) {
+				return current;
+			}
+			const next = { ...current };
+			delete next[field];
+			return next;
+		});
+	}
+
+	function focusFirstError(fieldErrors: CreateEmployeeFieldErrors) {
+		const fieldOrder: Array<keyof CreateEmployeeFieldErrors> = [
+			'employeeCode',
+			'name',
+			'email',
+			'phone',
+			'password',
+			'role',
+			'locationId',
+		];
+		const firstInvalid = fieldOrder.find((field) => fieldErrors[field] !== undefined);
+		switch (firstInvalid) {
+			case 'employeeCode':
+				employeeCodeRef.current?.focus();
+				break;
+			case 'name':
+				nameRef.current?.focus();
+				break;
+			case 'email':
+				emailRef.current?.focus();
+				break;
+			case 'phone':
+				phoneRef.current?.focus();
+				break;
+			case 'password':
+				passwordRef.current?.focus();
+				break;
+			case 'role':
+				roleRef.current?.focus();
+				break;
+			case 'locationId':
+				locationRef.current?.focus();
+				break;
+			default:
+				break;
+		}
+	}
+
+	function handleSubmit(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		if (createEmployee.isPending) {
+			return;
+		}
+
+		setSubmitError(undefined);
+		const result = parseCreateEmployeeForm(values);
+		if (!result.ok) {
+			setErrors(result.errors);
+			focusFirstError(result.errors);
+			return;
+		}
+
+		setErrors({});
+		createEmployee.mutate(result.data, {
+			onSuccess: (employee) => {
+				onCreated(employee);
+			},
+			onError: (error) => {
+				setSubmitError(getCreateEmployeeErrorMessage(error));
+			},
+		});
+	}
+
+	function handleBackdropMouseDown(event: MouseEvent<HTMLDialogElement>) {
+		if (event.target === event.currentTarget && !createEmployee.isPending) {
+			onClose();
+		}
+	}
+
+	const selectedRoleDescription =
+		values.role !== '' ? EMPLOYEE_ROLE_DESCRIPTIONS[values.role] : undefined;
+
+	return (
+		<dialog
+			ref={dialogRef}
+			aria-labelledby={titleId}
+			aria-describedby={descriptionId}
+			onCancel={(event) => {
+				event.preventDefault();
+				if (!createEmployee.isPending) {
+					onClose();
+				}
+			}}
+			onMouseDown={handleBackdropMouseDown}
+			className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-3xl border border-[var(--border)] bg-[var(--surface-solid)] p-0 text-[var(--text)] shadow-[0_24px_100px_rgba(15,23,42,0.28)] backdrop:bg-slate-950/55 backdrop:backdrop-blur-sm dark:shadow-[0_24px_100px_rgba(0,0,0,0.65)]"
+		>
+			<div className="p-5 sm:p-7">
+				<div className="flex items-start justify-between gap-4">
+					<div>
+						<p className="text-xs font-semibold tracking-[0.2em] text-sky-700 uppercase dark:text-sky-300">
+							Admin
+						</p>
+						<h2 id={titleId} className="mt-1.5 text-2xl font-semibold tracking-tight">
+							Add employee
+						</h2>
+						<p
+							id={descriptionId}
+							className="mt-1.5 text-sm leading-6 text-[var(--text-subtle)]"
+						>
+							Create an account and assign an operational role and location.
+						</p>
+					</div>
+					<button
+						type="button"
+						onClick={onClose}
+						disabled={createEmployee.isPending}
+						aria-label="Close add employee dialog"
+						className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border)] text-lg text-[var(--text-muted)] transition hover:text-[var(--text)] focus:outline-none focus:ring-4 focus:ring-sky-500/20 disabled:cursor-not-allowed disabled:opacity-60"
+					>
+						×
+					</button>
+				</div>
+
+				<form noValidate onSubmit={handleSubmit} className="mt-6 space-y-5">
+					{submitError !== undefined && (
+						<div
+							role="alert"
+							className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm leading-5 text-[var(--danger-text)]"
+						>
+							{submitError}
+						</div>
+					)}
+
+					<div className="grid gap-4 sm:grid-cols-2">
+						<div className="space-y-1.5">
+							<label htmlFor={`${formId}-employeeCode`} className={labelClass}>
+								Employee code
+							</label>
+							<input
+								ref={employeeCodeRef}
+								id={`${formId}-employeeCode`}
+								name="employeeCode"
+								type="text"
+								autoComplete="off"
+								autoCapitalize="characters"
+								spellCheck={false}
+								maxLength={EMPLOYEE_FORM_LIMITS.employeeCodeMaxLength}
+								placeholder="e.g. WH-099"
+								value={values.employeeCode}
+								onChange={(event) =>
+									updateField('employeeCode', event.target.value)
+								}
+								disabled={createEmployee.isPending}
+								aria-invalid={errors.employeeCode !== undefined}
+								aria-describedby={
+									errors.employeeCode !== undefined
+										? errorId('employeeCode')
+										: undefined
+								}
+								className={inputClass}
+							/>
+							{errors.employeeCode !== undefined && (
+								<p
+									id={errorId('employeeCode')}
+									className="text-sm text-[var(--danger-text)]"
+								>
+									{errors.employeeCode}
+								</p>
+							)}
+						</div>
+
+						<div className="space-y-1.5">
+							<label htmlFor={`${formId}-name`} className={labelClass}>
+								Full name
+							</label>
+							<input
+								ref={nameRef}
+								id={`${formId}-name`}
+								name="name"
+								type="text"
+								autoComplete="name"
+								maxLength={EMPLOYEE_FORM_LIMITS.nameMaxLength}
+								placeholder="e.g. Priya Sharma"
+								value={values.name}
+								onChange={(event) => updateField('name', event.target.value)}
+								disabled={createEmployee.isPending}
+								aria-invalid={errors.name !== undefined}
+								aria-describedby={
+									errors.name !== undefined ? errorId('name') : undefined
+								}
+								className={inputClass}
+							/>
+							{errors.name !== undefined && (
+								<p
+									id={errorId('name')}
+									className="text-sm text-[var(--danger-text)]"
+								>
+									{errors.name}
+								</p>
+							)}
+						</div>
+
+						<div className="space-y-1.5">
+							<label htmlFor={`${formId}-email`} className={labelClass}>
+								Email
+							</label>
+							<input
+								ref={emailRef}
+								id={`${formId}-email`}
+								name="email"
+								type="email"
+								inputMode="email"
+								autoComplete="email"
+								autoCapitalize="none"
+								autoCorrect="off"
+								spellCheck={false}
+								maxLength={EMPLOYEE_FORM_LIMITS.emailMaxLength}
+								placeholder="name@vcm.test"
+								value={values.email}
+								onChange={(event) => updateField('email', event.target.value)}
+								disabled={createEmployee.isPending}
+								aria-invalid={errors.email !== undefined}
+								aria-describedby={
+									errors.email !== undefined ? errorId('email') : undefined
+								}
+								className={inputClass}
+							/>
+							{errors.email !== undefined && (
+								<p
+									id={errorId('email')}
+									className="text-sm text-[var(--danger-text)]"
+								>
+									{errors.email}
+								</p>
+							)}
+						</div>
+
+						<div className="space-y-1.5">
+							<label htmlFor={`${formId}-phone`} className={labelClass}>
+								Phone{' '}
+								<span className="font-normal text-[var(--text-subtle)]">
+									(optional)
+								</span>
+							</label>
+							<input
+								ref={phoneRef}
+								id={`${formId}-phone`}
+								name="phone"
+								type="tel"
+								inputMode="tel"
+								autoComplete="tel"
+								maxLength={EMPLOYEE_FORM_LIMITS.phoneMaxLength}
+								placeholder="+91 98765 43210"
+								value={values.phone}
+								onChange={(event) => updateField('phone', event.target.value)}
+								disabled={createEmployee.isPending}
+								aria-invalid={errors.phone !== undefined}
+								aria-describedby={
+									errors.phone !== undefined ? errorId('phone') : undefined
+								}
+								className={inputClass}
+							/>
+							{errors.phone !== undefined && (
+								<p
+									id={errorId('phone')}
+									className="text-sm text-[var(--danger-text)]"
+								>
+									{errors.phone}
+								</p>
+							)}
+						</div>
+					</div>
+
+					<div className="space-y-1.5">
+						<label htmlFor={`${formId}-password`} className={labelClass}>
+							Temporary password
+						</label>
+						<div className="relative">
+							<input
+								ref={passwordRef}
+								id={`${formId}-password`}
+								name="password"
+								type={showPassword ? 'text' : 'password'}
+								autoComplete="new-password"
+								autoCapitalize="none"
+								autoCorrect="off"
+								spellCheck={false}
+								maxLength={EMPLOYEE_FORM_LIMITS.passwordMaxLength}
+								placeholder={`${EMPLOYEE_FORM_LIMITS.passwordMinLength}–${EMPLOYEE_FORM_LIMITS.passwordMaxLength} characters`}
+								value={values.password}
+								onChange={(event) => updateField('password', event.target.value)}
+								disabled={createEmployee.isPending}
+								aria-invalid={errors.password !== undefined}
+								aria-describedby={
+									errors.password !== undefined
+										? errorId('password')
+										: `${formId}-password-help`
+								}
+								className={`${inputClass} pr-20`}
+							/>
+							<button
+								type="button"
+								onClick={() => setShowPassword((visible) => !visible)}
+								disabled={createEmployee.isPending}
+								aria-label={showPassword ? 'Hide password' : 'Show password'}
+								className="absolute inset-y-1.5 right-1.5 rounded-lg px-3 text-xs font-semibold text-[var(--text-muted)] transition hover:bg-[var(--bg-soft)] hover:text-[var(--text)] focus:outline-none focus:ring-2 focus:ring-sky-500/30 disabled:cursor-not-allowed disabled:opacity-60"
+							>
+								{showPassword ? 'Hide' : 'Show'}
+							</button>
+						</div>
+						{errors.password !== undefined ? (
+							<p
+								id={errorId('password')}
+								className="text-sm text-[var(--danger-text)]"
+							>
+								{errors.password}
+							</p>
+						) : (
+							<p
+								id={`${formId}-password-help`}
+								className="text-xs text-[var(--text-subtle)]"
+							>
+								Share this password with the employee through a secure channel.
+							</p>
+						)}
+					</div>
+
+					<div className="grid gap-4 sm:grid-cols-2">
+						<div className="space-y-1.5">
+							<label htmlFor={`${formId}-role`} className={labelClass}>
+								Role
+							</label>
+							<select
+								ref={roleRef}
+								id={`${formId}-role`}
+								name="role"
+								value={values.role}
+								onChange={(event) => {
+									const nextRole = event.target.value;
+									updateField(
+										'role',
+										isAssignableEmployeeRole(nextRole) ? nextRole : '',
+									);
+								}}
+								disabled={createEmployee.isPending}
+								aria-invalid={errors.role !== undefined}
+								aria-describedby={
+									errors.role !== undefined
+										? errorId('role')
+										: `${formId}-role-help`
+								}
+								className={inputClass}
+							>
+								<option value="">Select a role</option>
+								{ASSIGNABLE_EMPLOYEE_ROLES.map((role) => (
+									<option key={role} value={role}>
+										{EMPLOYEE_ROLE_LABELS[role]}
+									</option>
+								))}
+							</select>
+							{errors.role !== undefined ? (
+								<p
+									id={errorId('role')}
+									className="text-sm text-[var(--danger-text)]"
+								>
+									{errors.role}
+								</p>
+							) : (
+								<p
+									id={`${formId}-role-help`}
+									className="text-xs leading-5 text-[var(--text-subtle)]"
+								>
+									{selectedRoleDescription ??
+										'Choose the access level for this employee.'}
+								</p>
+							)}
+						</div>
+
+						<div className="space-y-1.5">
+							<label htmlFor={`${formId}-locationId`} className={labelClass}>
+								Primary location
+							</label>
+							<select
+								ref={locationRef}
+								id={`${formId}-locationId`}
+								name="locationId"
+								value={values.locationId}
+								onChange={(event) => updateField('locationId', event.target.value)}
+								disabled={
+									createEmployee.isPending ||
+									isLocationsLoading ||
+									locationsError !== undefined
+								}
+								aria-invalid={errors.locationId !== undefined}
+								aria-describedby={
+									errors.locationId !== undefined
+										? errorId('locationId')
+										: `${formId}-location-help`
+								}
+								className={inputClass}
+							>
+								<option value="">
+									{isLocationsLoading
+										? 'Loading locations…'
+										: locationsError !== undefined
+											? 'Locations unavailable'
+											: activeLocations.length === 0
+												? 'No active locations'
+												: 'Select a location'}
+								</option>
+								{activeLocations.map((location) => (
+									<option key={location.id} value={location.id}>
+										{location.name} ({location.code})
+									</option>
+								))}
+							</select>
+							{errors.locationId !== undefined ? (
+								<p
+									id={errorId('locationId')}
+									className="text-sm text-[var(--danger-text)]"
+								>
+									{errors.locationId}
+								</p>
+							) : null}
+							{locationsError !== undefined && (
+								<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs leading-5 text-[var(--danger-text)]">
+									<span>{locationsError}</span>
+									<button
+										type="button"
+										onClick={onRetryLocations}
+										disabled={isLocationsLoading}
+										className="font-semibold underline underline-offset-2 focus:outline-none focus:ring-2 focus:ring-sky-500/30 disabled:opacity-60"
+									>
+										Retry
+									</button>
+								</div>
+							)}
+							{locationsError === undefined &&
+								!isLocationsLoading &&
+								activeLocations.length === 0 && (
+									<p
+										id={`${formId}-location-help`}
+										className="text-xs leading-5 text-[var(--text-subtle)]"
+									>
+										No active locations are available. Ask an administrator to
+										configure one first.
+									</p>
+								)}
+						</div>
+					</div>
+
+					<div className="flex flex-col-reverse gap-3 border-t border-[var(--border)] pt-5 sm:flex-row sm:justify-end">
+						<button
+							type="button"
+							onClick={onClose}
+							disabled={createEmployee.isPending}
+							className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-solid)] px-4 text-sm font-semibold text-[var(--text-muted)] transition hover:text-[var(--text)] focus:outline-none focus:ring-4 focus:ring-sky-500/20 disabled:cursor-not-allowed disabled:opacity-60"
+						>
+							Cancel
+						</button>
+						<button
+							type="submit"
+							disabled={isSubmitDisabled}
+							aria-busy={createEmployee.isPending}
+							className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--accent-text)] shadow-lg shadow-sky-500/15 transition hover:bg-[var(--accent-hover)] focus:outline-none focus:ring-4 focus:ring-sky-500/20 disabled:cursor-not-allowed disabled:opacity-60"
+						>
+							{createEmployee.isPending && (
+								<span
+									aria-hidden="true"
+									className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--accent-text)]/20 border-t-[var(--accent-text)]"
+								/>
+							)}
+							{createEmployee.isPending ? 'Creating employee…' : 'Create employee'}
+						</button>
+					</div>
+				</form>
+			</div>
+		</dialog>
+	);
+}

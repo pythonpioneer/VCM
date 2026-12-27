@@ -27,6 +27,23 @@ export const employeeListOptions: FastifySchema = {
 	},
 };
 
+export const employeeMeOptions: FastifySchema = {
+	tags: ['Employees'],
+	summary: 'Get current employee',
+	description:
+		'Returns the authenticated employee record without critical information. Password ' +
+		'hashes and employee QR codes are excluded.',
+	response: {
+		[StatusCode.OK]: {
+			description: 'Authenticated employee without critical credential or QR fields.',
+			...employeeListItemSchema,
+		},
+		[StatusCode.UNAUTHORIZED]: {
+			description: 'Missing or invalid access token, or inactive employee account.',
+		},
+	},
+};
+
 export const employeeCreateOptions: FastifySchema = {
 	tags: ['Employees'],
 	summary: 'Create employee',

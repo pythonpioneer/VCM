@@ -2,9 +2,10 @@ import type { Static } from '@sinclair/typebox';
 import type { EmployeeRole } from '@vcm/database/client';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { StatusCode } from '#/constants/statusCode.ts';
+import { HttpError } from '#/lib/errors/http-error.ts';
 import type { EmployeeRecord } from './employee.repo.ts';
 import type { employeeCreateBodySchema, employeeListQuerySchema } from './employee.schemas.ts';
-import { createEmployee, listEmployees } from './employee.service.ts';
+import { createEmployee, getCurrentEmployee, listEmployees } from './employee.service.ts';
 
 export type CreateEmployeeBody = Static<typeof employeeCreateBodySchema>;
 export type ListEmployeesQuery = Static<typeof employeeListQuerySchema>;
@@ -60,4 +61,16 @@ export async function createEmployeeController(
 ): Promise<void> {
 	const employee = await createEmployee(request.server.database, request.body);
 	reply.code(StatusCode.CREATED).send(toEmployeeListItem(employee));
+}
+
+export async function getCurrentEmployeeController(
+	request: FastifyRequest,
+): Promise<EmployeeListItem> {
+	const employeeId = request.auth?.employeeId;
+	if (employeeId === undefined) {
+		throw new HttpError(StatusCode.UNAUTHORIZED, 'Authentication required');
+	}
+
+	const employee = await getCurrentEmployee(request.server.database, employeeId);
+	return toEmployeeListItem(employee);
 }

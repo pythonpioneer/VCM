@@ -5,6 +5,12 @@
 		"outDir": "dist",
 		"allowImportingTsExtensions": true
 	},
-	"include": ["validationSchema/**/*.ts"],
-	"exclude": ["node_modules", "dist"]
+	"include": [
+		"validationSchema/**/*.ts",
+		"contracts/**/*.ts"
+	],
+	"exclude": [
+		"node_modules",
+		"dist"
+	]
 }

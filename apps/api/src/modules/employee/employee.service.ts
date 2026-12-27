@@ -8,6 +8,7 @@ import {
 	type EmployeeListResult,
 	type EmployeeRecord,
 	findAllEmployees,
+	findEmployeeById,
 	findLocationById,
 } from './employee.repo.ts';
 
@@ -35,6 +36,17 @@ export async function listEmployees(
 		locationCode: normalizeFilter(input.locationCode),
 		locationName: normalizeFilter(input.locationName),
 	});
+}
+
+export async function getCurrentEmployee(
+	database: DatabaseService,
+	employeeId: string,
+): Promise<EmployeeRecord> {
+	const employee = await findEmployeeById(database, employeeId);
+	if (employee === null || !employee.isActive) {
+		throw new HttpError(StatusCode.UNAUTHORIZED, 'Employee account not found or inactive');
+	}
+	return employee;
 }
 
 export interface CreateEmployeeInput {

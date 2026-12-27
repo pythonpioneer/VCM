@@ -5,15 +5,19 @@
 	"type": "module",
 	"description": "Shared types, schemas, and contracts for VCM",
 	"exports": {
-		"./validationSchema/fields": "./validationSchema/fields.schema.ts"
+		"./validationSchema/fields": "./validationSchema/fields.schema.ts",
+		"./contracts": "./contracts/index.ts"
 	},
 	"scripts": {
+		"test": "vitest run --reporter=tree",
+		"test:watch": "vitest",
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
 		"@sinclair/typebox": "0.34.52"
 	},
 	"devDependencies": {
-		"@vcm/config": "workspace:*"
+		"@vcm/config": "workspace:*",
+		"vitest": "5.1.2"
 	}
 }
