@@ -20,7 +20,10 @@ export default function vehicleRoutes(app: FastifyInstance) {
 		'/',
 		{
 			schema: vehicleListOptions,
-			preHandler: [app.authenticate, app.authorize([Permission.VEHICLE_READ_ANY])],
+			preHandler: [
+				app.authenticate,
+				app.authorizeAny([Permission.VEHICLE_READ_ANY, Permission.VEHICLE_READ_LOCATION]),
+			],
 		},
 		listVehiclesController,
 	);
@@ -29,7 +32,10 @@ export default function vehicleRoutes(app: FastifyInstance) {
 		'/:vehicleId',
 		{
 			schema: vehicleGetOptions,
-			preHandler: [app.authenticate, app.authorize([Permission.VEHICLE_READ_ANY])],
+			preHandler: [
+				app.authenticate,
+				app.authorizeAny([Permission.VEHICLE_READ_ANY, Permission.VEHICLE_READ_LOCATION]),
+			],
 		},
 		getVehicleController,
 	);
@@ -38,7 +44,7 @@ export default function vehicleRoutes(app: FastifyInstance) {
 		'/:vehicleId/qr',
 		{
 			schema: vehicleQrCodeOptions,
-			preHandler: [app.authenticate, app.authorize([Permission.VEHICLE_READ_ANY])],
+			preHandler: [app.authenticate, app.authorize([Permission.VEHICLE_QR_READ])],
 		},
 		getVehicleQrCodeController,
 	);
