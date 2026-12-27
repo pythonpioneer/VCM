@@ -170,7 +170,7 @@ Web (`apps/web`) and mobile (`apps/mobile`) share contracts from `packages/share
 - `OPERATIONS_MANAGER`: employee directory with search/location filters and own profile.
 - `WAREHOUSE_EMPLOYEE`, `RUNNER`, `WORKSHOP_EMPLOYEE`, `SHOWROOM_EMPLOYEE`, `VIEWER`: own profile.
 
-Web routes are `/login`, `/employees`, and `/profile`. Mobile uses `/login`, `/(app)/employees`, and `/(app)/profile` with role-based redirects after sign-in. Web sessions use HttpOnly cookies; mobile stores the session in Expo SecureStore and authenticates with bearer tokens. Sign-out clears local server state only after the API accepts logout.
+Web routes are `/login`, `/employees`, and `/profile`. Mobile uses `/login`, `/(app)/employees`, and `/(app)/profile` with role-based redirects after sign-in. Both authenticated apps show a profile avatar that opens `/profile` and a hamburger navigation drawer containing role-appropriate links, appearance controls, and sign-out. Web sessions use HttpOnly cookies; mobile stores the session in Expo SecureStore and authenticates with bearer tokens. Sign-out clears local server state only after the API accepts logout.
 
 ## API endpoints
 
