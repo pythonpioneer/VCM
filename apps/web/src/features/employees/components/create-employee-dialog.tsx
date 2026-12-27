@@ -253,6 +253,117 @@ export function CreateEmployeeDialog({
 
 					<div className="grid gap-4 sm:grid-cols-2">
 						<div className="space-y-1.5">
+							<label htmlFor={`${formId}-role`} className={labelClass}>
+								Role
+							</label>
+							<select
+								ref={roleRef}
+								id={`${formId}-role`}
+								name="role"
+								value={values.role}
+								onChange={(event) => handleRoleChange(event.target.value)}
+								disabled={createEmployee.isPending}
+								aria-invalid={errors.role !== undefined}
+								aria-describedby={
+									errors.role !== undefined ? errorId('role') : `${formId}-role-help`
+								}
+								className={inputClass}
+							>
+								<option value="">Select a role</option>
+								{ASSIGNABLE_EMPLOYEE_ROLES.map((role) => (
+									<option key={role} value={role}>
+										{EMPLOYEE_ROLE_LABELS[role]} ({getAssignableEmployeeCodePrefix(role)})
+									</option>
+								))}
+							</select>
+							{errors.role !== undefined ? (
+								<p id={errorId('role')} className="text-sm text-[var(--danger-text)]">
+									{errors.role}
+								</p>
+							) : (
+								<p id={`${formId}-role-help`} className="text-xs leading-5 text-[var(--text-subtle)]">
+									{selectedRoleDescription ?? 'Choose the access level for this employee.'}
+								</p>
+							)}
+						</div>
+
+						<div className="space-y-1.5">
+							<label htmlFor={`${formId}-locationId`} className={labelClass}>
+								Primary location{' '}
+								{selectedRole !== null && !locationRequired ? (
+									<span className="font-normal text-[var(--text-subtle)]">(optional)</span>
+								) : null}
+							</label>
+							<select
+								ref={locationRef}
+								id={`${formId}-locationId`}
+								name="locationId"
+								value={values.locationId}
+								onChange={(event) => updateField('locationId', event.target.value)}
+								disabled={
+									createEmployee.isPending ||
+									isLocationsLoading ||
+									locationsError !== undefined ||
+									locationForbidden
+								}
+								aria-invalid={errors.locationId !== undefined}
+								aria-describedby={
+									errors.locationId !== undefined ? errorId('locationId') : `${formId}-location-help`
+								}
+								className={inputClass}
+							>
+								<option value="">
+									{locationForbidden
+										? 'No location for runner'
+										: isLocationsLoading
+											? 'Loading locations…'
+											: locationsError !== undefined
+												? 'Locations unavailable'
+												: activeLocations.length === 0
+													? selectedRole === null
+														? 'Select a role first'
+														: 'No matching active locations'
+													: locationRequired
+														? 'Select a location'
+														: 'No location (optional)'}
+								</option>
+								{!locationForbidden &&
+									activeLocations.map((location) => (
+										<option key={location.id} value={location.id}>
+											{location.name} ({location.code})
+										</option>
+									))}
+							</select>
+							{errors.locationId !== undefined ? (
+								<p id={errorId('locationId')} className="text-sm text-[var(--danger-text)]">
+									{errors.locationId}
+								</p>
+							) : null}
+							{locationsError !== undefined && !locationForbidden && (
+								<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs leading-5 text-[var(--danger-text)]">
+									<span>{locationsError}</span>
+									<button type="button" onClick={onRetryLocations} disabled={isLocationsLoading} className="font-semibold underline underline-offset-2 focus:outline-none focus:ring-2 focus:ring-sky-500/30 disabled:opacity-60">Retry</button>
+								</div>
+							)}
+							{locationsError === undefined && !isLocationsLoading && !locationForbidden && (
+								<p id={`${formId}-location-help`} className="text-xs leading-5 text-[var(--text-subtle)]">
+									{selectedRole === null
+										? 'Select a role to see valid locations.'
+										: activeLocations.length === 0
+											? 'No active locations match this role. Ask an administrator to configure one.'
+											: locationRequired
+												? 'Only locations valid for the selected role are shown.'
+												: 'Location is optional for this role. Only matching locations are shown.'}
+								</p>
+							)}
+							{locationForbidden && (
+								<p id={`${formId}-location-help`} className="text-xs leading-5 text-[var(--text-subtle)]">
+									Runners are not assigned a location.
+								</p>
+							)}
+						</div>
+
+						<div className="space-y-1.5">
 							<label htmlFor={`${formId}-employeeCodeSuffix`} className={labelClass}>
 								Employee code
 							</label>
@@ -274,139 +385,39 @@ export function CreateEmployeeDialog({
 									placeholder={rolePrefix ? '001' : 'Select a role first'}
 									value={values.employeeCodeSuffix}
 									onChange={(event) =>
-										updateField(
-											'employeeCodeSuffix',
-											normalizeEmployeeCodeSuffix(event.target.value).replace(/\D/g, ''),
-										)
+										updateField('employeeCodeSuffix', normalizeEmployeeCodeSuffix(event.target.value).replace(/\D/g, ''))
 									}
 									disabled={createEmployee.isPending}
 									aria-invalid={errors.employeeCodeSuffix !== undefined}
-									aria-describedby={
-										errors.employeeCodeSuffix !== undefined
-											? errorId('employeeCodeSuffix')
-											: `${formId}-employeeCode-help`
-									}
+									aria-describedby={errors.employeeCodeSuffix !== undefined ? errorId('employeeCodeSuffix') : `${formId}-employeeCode-help`}
 									className={inputClass}
 								/>
 							</div>
 							{errors.employeeCodeSuffix !== undefined ? (
-								<p
-									id={errorId('employeeCodeSuffix')}
-									className="text-sm text-[var(--danger-text)]"
-								>
-									{errors.employeeCodeSuffix}
-								</p>
+								<p id={errorId('employeeCodeSuffix')} className="text-sm text-[var(--danger-text)]">{errors.employeeCodeSuffix}</p>
 							) : (
-								<p
-									id={`${formId}-employeeCode-help`}
-									className="text-xs leading-5 text-[var(--text-subtle)]"
-								>
-									{rolePrefix
-										? `Prefix ${rolePrefix}- is locked. Enter numbers only (e.g. 001).`
-										: 'Select a role to set the employee code prefix.'}
+								<p id={`${formId}-employeeCode-help`} className="text-xs leading-5 text-[var(--text-subtle)]">
+									{rolePrefix ? `Prefix ${rolePrefix}- is locked. Enter numbers only (e.g. 001).` : 'Select a role to set the employee code prefix.'}
 								</p>
 							)}
 						</div>
 
 						<div className="space-y-1.5">
-							<label htmlFor={`${formId}-name`} className={labelClass}>
-								Full name
-							</label>
-							<input
-								ref={nameRef}
-								id={`${formId}-name`}
-								name="name"
-								type="text"
-								autoComplete="name"
-								maxLength={EMPLOYEE_FORM_LIMITS.nameMaxLength}
-								placeholder="e.g. Priya Sharma"
-								value={values.name}
-								onChange={(event) => updateField('name', event.target.value)}
-								disabled={createEmployee.isPending}
-								aria-invalid={errors.name !== undefined}
-								aria-describedby={
-									errors.name !== undefined ? errorId('name') : undefined
-								}
-								className={inputClass}
-							/>
-							{errors.name !== undefined && (
-								<p
-									id={errorId('name')}
-									className="text-sm text-[var(--danger-text)]"
-								>
-									{errors.name}
-								</p>
-							)}
+							<label htmlFor={`${formId}-name`} className={labelClass}>Full name</label>
+							<input ref={nameRef} id={`${formId}-name`} name="name" type="text" autoComplete="name" maxLength={EMPLOYEE_FORM_LIMITS.nameMaxLength} placeholder="e.g. Priya Sharma" value={values.name} onChange={(event) => updateField('name', event.target.value)} disabled={createEmployee.isPending} aria-invalid={errors.name !== undefined} aria-describedby={errors.name !== undefined ? errorId('name') : undefined} className={inputClass} />
+							{errors.name !== undefined && <p id={errorId('name')} className="text-sm text-[var(--danger-text)]">{errors.name}</p>}
 						</div>
 
 						<div className="space-y-1.5">
-							<label htmlFor={`${formId}-email`} className={labelClass}>
-								Email
-							</label>
-							<input
-								ref={emailRef}
-								id={`${formId}-email`}
-								name="email"
-								type="email"
-								inputMode="email"
-								autoComplete="email"
-								autoCapitalize="none"
-								autoCorrect="off"
-								spellCheck={false}
-								maxLength={EMPLOYEE_FORM_LIMITS.emailMaxLength}
-								placeholder="name@vcm.test"
-								value={values.email}
-								onChange={(event) => updateField('email', event.target.value)}
-								disabled={createEmployee.isPending}
-								aria-invalid={errors.email !== undefined}
-								aria-describedby={
-									errors.email !== undefined ? errorId('email') : undefined
-								}
-								className={inputClass}
-							/>
-							{errors.email !== undefined && (
-								<p
-									id={errorId('email')}
-									className="text-sm text-[var(--danger-text)]"
-								>
-									{errors.email}
-								</p>
-							)}
+							<label htmlFor={`${formId}-email`} className={labelClass}>Email</label>
+							<input ref={emailRef} id={`${formId}-email`} name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={EMPLOYEE_FORM_LIMITS.emailMaxLength} placeholder="name@vcm.test" value={values.email} onChange={(event) => updateField('email', event.target.value)} disabled={createEmployee.isPending} aria-invalid={errors.email !== undefined} aria-describedby={errors.email !== undefined ? errorId('email') : undefined} className={inputClass} />
+							{errors.email !== undefined && <p id={errorId('email')} className="text-sm text-[var(--danger-text)]">{errors.email}</p>}
 						</div>
 
 						<div className="space-y-1.5">
-							<label htmlFor={`${formId}-phone`} className={labelClass}>
-								Phone{' '}
-								<span className="font-normal text-[var(--text-subtle)]">
-									(optional)
-								</span>
-							</label>
-							<input
-								ref={phoneRef}
-								id={`${formId}-phone`}
-								name="phone"
-								type="tel"
-								inputMode="tel"
-								autoComplete="tel"
-								maxLength={EMPLOYEE_FORM_LIMITS.phoneMaxLength}
-								placeholder="+91 98765 43210"
-								value={values.phone}
-								onChange={(event) => updateField('phone', event.target.value)}
-								disabled={createEmployee.isPending}
-								aria-invalid={errors.phone !== undefined}
-								aria-describedby={
-									errors.phone !== undefined ? errorId('phone') : undefined
-								}
-								className={inputClass}
-							/>
-							{errors.phone !== undefined && (
-								<p
-									id={errorId('phone')}
-									className="text-sm text-[var(--danger-text)]"
-								>
-									{errors.phone}
-								</p>
-							)}
+							<label htmlFor={`${formId}-phone`} className={labelClass}>Phone <span className="font-normal text-[var(--text-subtle)]">(optional)</span></label>
+							<input ref={phoneRef} id={`${formId}-phone`} name="phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={EMPLOYEE_FORM_LIMITS.phoneMaxLength} placeholder="+91 98765 43210" value={values.phone} onChange={(event) => updateField('phone', event.target.value)} disabled={createEmployee.isPending} aria-invalid={errors.phone !== undefined} aria-describedby={errors.phone !== undefined ? errorId('phone') : undefined} className={inputClass} />
+							{errors.phone !== undefined && <p id={errorId('phone')} className="text-sm text-[var(--danger-text)]">{errors.phone}</p>}
 						</div>
 					</div>
 
@@ -464,145 +475,7 @@ export function CreateEmployeeDialog({
 						)}
 					</div>
 
-					<div className="grid gap-4 sm:grid-cols-2">
-						<div className="space-y-1.5">
-							<label htmlFor={`${formId}-role`} className={labelClass}>
-								Role
-							</label>
-							<select
-								ref={roleRef}
-								id={`${formId}-role`}
-								name="role"
-								value={values.role}
-								onChange={(event) => handleRoleChange(event.target.value)}
-								disabled={createEmployee.isPending}
-								aria-invalid={errors.role !== undefined}
-								aria-describedby={
-									errors.role !== undefined
-										? errorId('role')
-										: `${formId}-role-help`
-								}
-								className={inputClass}
-							>
-								<option value="">Select a role</option>
-								{ASSIGNABLE_EMPLOYEE_ROLES.map((role) => (
-									<option key={role} value={role}>
-										{EMPLOYEE_ROLE_LABELS[role]} ({getAssignableEmployeeCodePrefix(role)})
-									</option>
-								))}
-							</select>
-							{errors.role !== undefined ? (
-								<p
-									id={errorId('role')}
-									className="text-sm text-[var(--danger-text)]"
-								>
-									{errors.role}
-								</p>
-							) : (
-								<p
-									id={`${formId}-role-help`}
-									className="text-xs leading-5 text-[var(--text-subtle)]"
-								>
-									{selectedRoleDescription ??
-										'Choose the access level for this employee.'}
-								</p>
-							)}
-						</div>
 
-						<div className="space-y-1.5">
-							<label htmlFor={`${formId}-locationId`} className={labelClass}>
-								Primary location{' '}
-								{selectedRole !== null && !locationRequired ? (
-									<span className="font-normal text-[var(--text-subtle)]">(optional)</span>
-								) : null}
-							</label>
-							<select
-								ref={locationRef}
-								id={`${formId}-locationId`}
-								name="locationId"
-								value={values.locationId}
-								onChange={(event) => updateField('locationId', event.target.value)}
-								disabled={
-									createEmployee.isPending ||
-									isLocationsLoading ||
-									locationsError !== undefined ||
-									locationForbidden
-								}
-								aria-invalid={errors.locationId !== undefined}
-								aria-describedby={
-									errors.locationId !== undefined
-										? errorId('locationId')
-										: `${formId}-location-help`
-								}
-								className={inputClass}
-							>
-								<option value="">
-									{locationForbidden
-										? 'No location for runner'
-										: isLocationsLoading
-											? 'Loading locations…'
-											: locationsError !== undefined
-												? 'Locations unavailable'
-												: activeLocations.length === 0
-													? selectedRole === null
-														? 'Select a role first'
-														: 'No matching active locations'
-													: locationRequired
-														? 'Select a location'
-														: 'No location (optional)'}
-								</option>
-								{!locationForbidden &&
-									activeLocations.map((location) => (
-										<option key={location.id} value={location.id}>
-											{location.name} ({location.code})
-										</option>
-									))}
-							</select>
-							{errors.locationId !== undefined ? (
-								<p
-									id={errorId('locationId')}
-									className="text-sm text-[var(--danger-text)]"
-								>
-									{errors.locationId}
-								</p>
-							) : null}
-							{locationsError !== undefined && !locationForbidden && (
-								<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs leading-5 text-[var(--danger-text)]">
-									<span>{locationsError}</span>
-									<button
-										type="button"
-										onClick={onRetryLocations}
-										disabled={isLocationsLoading}
-										className="font-semibold underline underline-offset-2 focus:outline-none focus:ring-2 focus:ring-sky-500/30 disabled:opacity-60"
-									>
-										Retry
-									</button>
-								</div>
-							)}
-							{locationsError === undefined && !isLocationsLoading && !locationForbidden && (
-								<p
-									id={`${formId}-location-help`}
-									className="text-xs leading-5 text-[var(--text-subtle)]"
-								>
-									{selectedRole === null
-										? 'Select a role to see valid locations.'
-										: activeLocations.length === 0
-											? 'No active locations match this role. Ask an administrator to configure one.'
-											: locationRequired
-												? 'Only locations valid for the selected role are shown.'
-												: 'Location is optional for this role. Only matching locations are shown.'}
-								</p>
-							)}
-							{locationForbidden && (
-								<p
-									id={`${formId}-location-help`}
-									className="text-xs leading-5 text-[var(--text-subtle)]"
-								>
-									Runners are not assigned a location.
-								</p>
-							)}
-						</div>
-					</div>
 
 					<div className="flex flex-col-reverse gap-3 border-t border-[var(--border)] pt-5 sm:flex-row sm:justify-end">
 						<button
