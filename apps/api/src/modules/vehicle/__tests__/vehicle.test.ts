@@ -520,3 +520,221 @@ it('returns 400 for invalid vehicle id param', async () => {
 		await app.close();
 	}
 });
+
+it('returns full vehicle history for admin/ops by id', async () => {
+	const vehicleFindUnique = vi.fn(async () => ({
+		id: vehicleRow.id,
+		vehicleCode: vehicleRow.vehicleCode,
+		registrationNumber: vehicleRow.registrationNumber,
+		status: vehicleRow.status,
+	}));
+	const movementFindMany = vi.fn(async () => [
+		{
+			id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+			handoverId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+			medium: 'RUNNER',
+			logisticServiceVehicleNumber: null,
+			fromType: 'LOCATION',
+			fromLocation: {
+				id: locationId,
+				code: 'PROC-GGN',
+				name: 'Procurement Point - Gurgaon',
+				type: LocationType.PROCUREMENT_POINT,
+			},
+			fromEmployee: null,
+			toType: 'EMPLOYEE',
+			toLocation: null,
+			toEmployee: {
+				id: '22222222-2222-4222-8222-222222222222',
+				employeeCode: 'RN-001',
+				name: 'Runner One',
+			},
+			initiatedBy: { id: employeeId, employeeCode: 'ADM-001', name: 'Rajesh Menon' },
+			acceptedBy: {
+				id: '22222222-2222-4222-8222-222222222222',
+				employeeCode: 'RN-001',
+				name: 'Runner One',
+			},
+			remarks: 'pickup',
+			movedAt: new Date('2026-12-27T01:00:00.000Z'),
+		},
+	]);
+	const statusFindMany = vi.fn(async () => [
+		{
+			id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+			handoverId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+			fromStatus: VehicleStatus.PROCURED,
+			toStatus: VehicleStatus.IN_TRANSIT,
+			changedBy: {
+				id: '22222222-2222-4222-8222-222222222222',
+				employeeCode: 'RN-001',
+				name: 'Runner One',
+			},
+			changedAt: new Date('2026-12-27T01:00:00.000Z'),
+		},
+	]);
+	const handoverFindMany = vi.fn(async () => [
+		{
+			id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+			status: 'ACCEPTED',
+			medium: 'RUNNER',
+			logisticServiceVehicleNumber: null,
+			fromType: 'LOCATION',
+			fromLocation: {
+				id: locationId,
+				code: 'PROC-GGN',
+				name: 'Procurement Point - Gurgaon',
+				type: LocationType.PROCUREMENT_POINT,
+			},
+			fromEmployee: null,
+			toType: 'EMPLOYEE',
+			toLocation: null,
+			toEmployee: {
+				id: '22222222-2222-4222-8222-222222222222',
+				employeeCode: 'RN-001',
+				name: 'Runner One',
+			},
+			targetLocation: {
+				id: '55555555-5555-4555-8555-555555555556',
+				code: 'STR-GGN',
+				name: 'Store - Gurgaon',
+				type: LocationType.STORE,
+			},
+			initiatedBy: { id: employeeId, employeeCode: 'ADM-001', name: 'Rajesh Menon' },
+			respondedBy: {
+				id: '22222222-2222-4222-8222-222222222222',
+				employeeCode: 'RN-001',
+				name: 'Runner One',
+			},
+			remarks: 'pickup',
+			expiresAt: new Date('2026-12-27T00:10:00.000Z'),
+			createdAt: new Date('2026-12-27T00:00:00.000Z'),
+			respondedAt: new Date('2026-12-27T01:00:00.000Z'),
+		},
+	]);
+	const database = createFakeDatabaseService({
+		vehicleFindUnique,
+		vehicleMovementFindMany: movementFindMany,
+		vehicleStatusHistoryFindMany: statusFindMany,
+		vehicleHandoverFindMany: handoverFindMany,
+	} as never);
+	const app = await buildApp({ database, redis: createFakeRedisService() });
+	try {
+		const response = await app.inject({
+			method: 'GET',
+			url: `/vehicles/${vehicleRow.id}/history`,
+			headers: { authorization: `Bearer ${createAccessToken(EmployeeRole.ADMIN)}` },
+		});
+		expect(response.statusCode).toBe(200);
+		const body = response.json();
+		expect(body.vehicle).toEqual({
+			id: vehicleRow.id,
+			vehicleCode: vehicleRow.vehicleCode,
+			registrationNumber: vehicleRow.registrationNumber,
+			status: vehicleRow.status,
+		});
+		expect(body.movements).toHaveLength(1);
+		expect(body.movements[0].movedAt).toBe('2026-12-27T01:00:00.000Z');
+		expect(body.statusHistory[0].fromStatus).toBe(VehicleStatus.PROCURED);
+		expect(body.handovers[0].status).toBe('ACCEPTED');
+		expect(movementFindMany).toHaveBeenCalledWith(
+			expect.objectContaining({
+				where: { vehicleId: vehicleRow.id },
+				orderBy: [{ movedAt: 'desc' }, { id: 'desc' }],
+			}),
+		);
+		expect(statusFindMany).toHaveBeenCalledWith(
+			expect.objectContaining({
+				where: { vehicleId: vehicleRow.id },
+				orderBy: [{ changedAt: 'desc' }, { id: 'desc' }],
+			}),
+		);
+		expect(handoverFindMany).toHaveBeenCalledWith(
+			expect.objectContaining({
+				where: { vehicleId: vehicleRow.id },
+				orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+			}),
+		);
+	} finally {
+		await app.close();
+	}
+});
+
+it('returns full vehicle history by registration number (case-insensitive lookup)', async () => {
+	const vehicleFindFirst = vi.fn(async () => ({
+		id: vehicleRow.id,
+		vehicleCode: vehicleRow.vehicleCode,
+		registrationNumber: vehicleRow.registrationNumber,
+		status: vehicleRow.status,
+	}));
+	const database = createFakeDatabaseService({
+		vehicleFindFirst,
+		vehicleMovementFindMany: vi.fn(async () => []),
+		vehicleStatusHistoryFindMany: vi.fn(async () => []),
+		vehicleHandoverFindMany: vi.fn(async () => []),
+	} as never);
+	const app = await buildApp({ database, redis: createFakeRedisService() });
+	try {
+		const response = await app.inject({
+			method: 'GET',
+			url: `/vehicles/registration/${vehicleRow.registrationNumber?.toLowerCase()}/history`,
+			headers: {
+				authorization: `Bearer ${createAccessToken(EmployeeRole.OPERATIONS_MANAGER)}`,
+			},
+		});
+		expect(response.statusCode).toBe(200);
+		expect(response.json().vehicle.id).toBe(vehicleRow.id);
+		expect(vehicleFindFirst).toHaveBeenCalledWith(
+			expect.objectContaining({
+				where: {
+					registrationNumber: {
+						equals: vehicleRow.registrationNumber,
+						mode: 'insensitive',
+					},
+				},
+			}),
+		);
+	} finally {
+		await app.close();
+	}
+});
+
+it('rejects vehicle history for roles without vehicle:read:history', async () => {
+	const vehicleFindUnique = vi.fn(async () => vehicleRow);
+	const database = createFakeDatabaseService({ vehicleFindUnique } as never);
+	const app = await buildApp({ database, redis: createFakeRedisService() });
+	try {
+		const response = await app.inject({
+			method: 'GET',
+			url: `/vehicles/${vehicleRow.id}/history`,
+			headers: {
+				authorization: `Bearer ${createAccessToken(EmployeeRole.WAREHOUSE_EMPLOYEE)}`,
+			},
+		});
+		expect(response.statusCode).toBe(403);
+		expect(vehicleFindUnique).not.toHaveBeenCalled();
+	} finally {
+		await app.close();
+	}
+});
+
+it('returns 404 when vehicle history target is missing', async () => {
+	const vehicleFindUnique = vi.fn(async () => null);
+	const database = createFakeDatabaseService({
+		vehicleFindUnique,
+		vehicleMovementFindMany: vi.fn(async () => []),
+		vehicleStatusHistoryFindMany: vi.fn(async () => []),
+		vehicleHandoverFindMany: vi.fn(async () => []),
+	} as never);
+	const app = await buildApp({ database, redis: createFakeRedisService() });
+	try {
+		const response = await app.inject({
+			method: 'GET',
+			url: `/vehicles/${vehicleRow.id}/history`,
+			headers: { authorization: `Bearer ${createAccessToken(EmployeeRole.ADMIN)}` },
+		});
+		expect(response.statusCode).toBe(404);
+	} finally {
+		await app.close();
+	}
+});

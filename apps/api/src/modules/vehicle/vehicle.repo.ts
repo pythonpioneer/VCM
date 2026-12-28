@@ -1,4 +1,11 @@
-import type { Prisma, VehicleStatus } from '@vcm/database/client';
+import type {
+	CustodyType,
+	HandoverMedium,
+	HandoverStatus,
+	LocationType,
+	Prisma,
+	VehicleStatus,
+} from '@vcm/database/client';
 import type { DatabaseService } from '#/lib/db/database.ts';
 import type { VehicleAccessScope } from './vehicle.access.ts';
 
@@ -57,6 +64,79 @@ export interface VehicleListResult {
 	total: number;
 }
 
+export interface VehicleHistoryVehicle {
+	id: string;
+	vehicleCode: string;
+	registrationNumber: string | null;
+	status: VehicleStatus;
+}
+
+export interface HistoryLocationSummary {
+	id: string;
+	code: string;
+	name: string;
+	type: LocationType;
+}
+
+export interface HistoryEmployeeSummary {
+	id: string;
+	employeeCode: string;
+	name: string;
+}
+
+export interface VehicleMovementHistoryRecord {
+	id: string;
+	handoverId: string;
+	medium: HandoverMedium;
+	logisticServiceVehicleNumber: string | null;
+	fromType: CustodyType;
+	fromLocation: HistoryLocationSummary | null;
+	fromEmployee: HistoryEmployeeSummary | null;
+	toType: CustodyType;
+	toLocation: HistoryLocationSummary | null;
+	toEmployee: HistoryEmployeeSummary | null;
+	initiatedBy: HistoryEmployeeSummary;
+	acceptedBy: HistoryEmployeeSummary;
+	remarks: string | null;
+	movedAt: Date;
+}
+
+export interface VehicleStatusHistoryRecord {
+	id: string;
+	handoverId: string;
+	fromStatus: VehicleStatus;
+	toStatus: VehicleStatus;
+	changedBy: HistoryEmployeeSummary;
+	changedAt: Date;
+}
+
+export interface VehicleHandoverTrailRecord {
+	id: string;
+	status: HandoverStatus;
+	medium: HandoverMedium;
+	logisticServiceVehicleNumber: string | null;
+	fromType: CustodyType;
+	fromLocation: HistoryLocationSummary | null;
+	fromEmployee: HistoryEmployeeSummary | null;
+	toType: CustodyType;
+	toLocation: HistoryLocationSummary | null;
+	toEmployee: HistoryEmployeeSummary | null;
+	targetLocation: HistoryLocationSummary | null;
+	initiatedBy: HistoryEmployeeSummary;
+	respondedBy: HistoryEmployeeSummary | null;
+	remarks: string | null;
+	expiresAt: Date | null;
+	createdAt: Date;
+	respondedAt: Date | null;
+}
+
+export interface VehicleHistoryResult {
+	vehicle: VehicleHistoryVehicle;
+	movements: VehicleMovementHistoryRecord[];
+	statusHistory: VehicleStatusHistoryRecord[];
+	handovers: VehicleHandoverTrailRecord[];
+}
+
 const vehiclePublicSelect = {
 	id: true,
 	vehicleCode: true,
@@ -81,6 +161,72 @@ const vehiclePublicSelect = {
 } as const;
 
 const vehicleDetailSelect = vehiclePublicSelect;
+
+const vehicleHistoryVehicleSelect = {
+	id: true,
+	vehicleCode: true,
+	registrationNumber: true,
+	status: true,
+} as const;
+
+const historyLocationSelect = {
+	id: true,
+	code: true,
+	name: true,
+	type: true,
+} as const;
+
+const historyEmployeeSelect = {
+	id: true,
+	employeeCode: true,
+	name: true,
+} as const;
+
+const vehicleMovementHistorySelect = {
+	id: true,
+	handoverId: true,
+	medium: true,
+	logisticServiceVehicleNumber: true,
+	fromType: true,
+	fromLocation: { select: historyLocationSelect },
+	fromEmployee: { select: historyEmployeeSelect },
+	toType: true,
+	toLocation: { select: historyLocationSelect },
+	toEmployee: { select: historyEmployeeSelect },
+	initiatedBy: { select: historyEmployeeSelect },
+	acceptedBy: { select: historyEmployeeSelect },
+	remarks: true,
+	movedAt: true,
+} as const;
+
+const vehicleStatusHistorySelect = {
+	id: true,
+	handoverId: true,
+	fromStatus: true,
+	toStatus: true,
+	changedBy: { select: historyEmployeeSelect },
+	changedAt: true,
+} as const;
+
+const vehicleHandoverTrailSelect = {
+	id: true,
+	status: true,
+	medium: true,
+	logisticServiceVehicleNumber: true,
+	fromType: true,
+	fromLocation: { select: historyLocationSelect },
+	fromEmployee: { select: historyEmployeeSelect },
+	toType: true,
+	toLocation: { select: historyLocationSelect },
+	toEmployee: { select: historyEmployeeSelect },
+	targetLocation: { select: historyLocationSelect },
+	initiatedBy: { select: historyEmployeeSelect },
+	respondedBy: { select: historyEmployeeSelect },
+	remarks: true,
+	expiresAt: true,
+	createdAt: true,
+	respondedAt: true,
+} as const;
 
 interface VehicleRow {
 	id: string;
@@ -186,6 +332,69 @@ export async function createVehicleRecord(
 		select: vehicleDetailSelect,
 	});
 	return toVehicleRecord(row);
+}
+
+function normalizeRegistrationNumber(registrationNumber: string): string {
+	return registrationNumber.trim().toUpperCase();
+}
+
+export async function findVehicleHistoryById(
+	database: DatabaseService,
+	vehicleId: string,
+): Promise<VehicleHistoryResult | null> {
+	return findVehicleHistory(database, { id: vehicleId });
+}
+
+export async function findVehicleHistoryByRegistrationNumber(
+	database: DatabaseService,
+	registrationNumber: string,
+): Promise<VehicleHistoryResult | null> {
+	const vehicle = await database.client.vehicle.findFirst({
+		where: {
+			registrationNumber: {
+				equals: normalizeRegistrationNumber(registrationNumber),
+				mode: 'insensitive',
+			},
+		},
+		select: vehicleHistoryVehicleSelect,
+	});
+	return vehicle === null ? null : loadVehicleHistory(database, vehicle);
+}
+
+async function findVehicleHistory(
+	database: DatabaseService,
+	where: Prisma.VehicleWhereUniqueInput,
+): Promise<VehicleHistoryResult | null> {
+	const vehicle = await database.client.vehicle.findUnique({
+		where,
+		select: vehicleHistoryVehicleSelect,
+	});
+	return vehicle === null ? null : loadVehicleHistory(database, vehicle);
+}
+
+async function loadVehicleHistory(
+	database: DatabaseService,
+	vehicle: VehicleHistoryVehicle,
+): Promise<VehicleHistoryResult> {
+	const [movements, statusHistory, handovers] = await Promise.all([
+		database.client.vehicleMovement.findMany({
+			where: { vehicleId: vehicle.id },
+			select: vehicleMovementHistorySelect,
+			orderBy: [{ movedAt: 'desc' }, { id: 'desc' }],
+		}),
+		database.client.vehicleStatusHistory.findMany({
+			where: { vehicleId: vehicle.id },
+			select: vehicleStatusHistorySelect,
+			orderBy: [{ changedAt: 'desc' }, { id: 'desc' }],
+		}),
+		database.client.vehicleHandover.findMany({
+			where: { vehicleId: vehicle.id },
+			select: vehicleHandoverTrailSelect,
+			orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+		}),
+	]);
+
+	return { vehicle, movements, statusHistory, handovers };
 }
 
 function getVehicleScopeWhere(scope: VehicleAccessScope): Prisma.VehicleWhereInput {

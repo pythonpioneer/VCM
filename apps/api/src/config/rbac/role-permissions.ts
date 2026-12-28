@@ -63,7 +63,6 @@ export const rolePermissions: Record<EmployeeRole, readonly Permission[]> = {
 		Permission.EMPLOYEE_READ_SELF,
 
 		Permission.VEHICLE_READ_LOCATION,
-		Permission.VEHICLE_READ_HISTORY,
 
 		Permission.CUSTODY_TRANSFER,
 		Permission.CUSTODY_ACCEPT,
@@ -76,7 +75,6 @@ export const rolePermissions: Record<EmployeeRole, readonly Permission[]> = {
 		Permission.EMPLOYEE_READ_SELF,
 
 		Permission.VEHICLE_READ_LOCATION,
-		Permission.VEHICLE_READ_HISTORY,
 
 		Permission.CUSTODY_TRANSFER,
 		Permission.CUSTODY_ACCEPT,
@@ -89,7 +87,6 @@ export const rolePermissions: Record<EmployeeRole, readonly Permission[]> = {
 		Permission.EMPLOYEE_READ_SELF,
 
 		Permission.VEHICLE_READ_LOCATION,
-		Permission.VEHICLE_READ_HISTORY,
 
 		Permission.CUSTODY_TRANSFER,
 		Permission.CUSTODY_ACCEPT,
@@ -102,7 +99,6 @@ export const rolePermissions: Record<EmployeeRole, readonly Permission[]> = {
 		Permission.EMPLOYEE_READ_SELF,
 
 		Permission.VEHICLE_READ_LOCATION,
-		Permission.VEHICLE_READ_HISTORY,
 
 		Permission.CUSTODY_TRANSFER,
 		Permission.CUSTODY_ACCEPT,
@@ -115,7 +111,6 @@ export const rolePermissions: Record<EmployeeRole, readonly Permission[]> = {
 		Permission.EMPLOYEE_READ_SELF,
 
 		Permission.VEHICLE_READ_LOCATION,
-		Permission.VEHICLE_READ_HISTORY,
 
 		Permission.CUSTODY_READ_LOCATION,
 

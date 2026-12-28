@@ -108,11 +108,29 @@ export type VehicleHandoverFindFirst = (query: VehicleHandoverFindFirstQuery) =>
 
 export interface VehicleHandoverFindManyQuery {
 	where?: Record<string, unknown>;
-	orderBy?: Record<string, 'asc' | 'desc'>;
+	orderBy?: Record<string, 'asc' | 'desc'> | Array<Record<string, 'asc' | 'desc'>>;
 	select?: Record<string, unknown>;
 }
 
 export type VehicleHandoverFindMany = (query: VehicleHandoverFindManyQuery) => Promise<unknown[]>;
+
+export interface VehicleMovementFindManyQuery {
+	where?: Record<string, unknown>;
+	orderBy?: Record<string, 'asc' | 'desc'> | Array<Record<string, 'asc' | 'desc'>>;
+	select?: Record<string, unknown>;
+}
+
+export type VehicleMovementFindMany = (query: VehicleMovementFindManyQuery) => Promise<unknown[]>;
+
+export interface VehicleStatusHistoryFindManyQuery {
+	where?: Record<string, unknown>;
+	orderBy?: Record<string, 'asc' | 'desc'> | Array<Record<string, 'asc' | 'desc'>>;
+	select?: Record<string, unknown>;
+}
+
+export type VehicleStatusHistoryFindMany = (
+	query: VehicleStatusHistoryFindManyQuery,
+) => Promise<unknown[]>;
 
 export interface VehicleHandoverUpdateManyArgs {
 	where?: Record<string, unknown>;
@@ -170,7 +188,9 @@ export interface FakeDatabaseOptions {
 	vehicleHandoverFindMany?: VehicleHandoverFindMany;
 	vehicleHandoverUpdateMany?: VehicleHandoverUpdateMany;
 	vehicleMovementCreate?: RecordCreate;
+	vehicleMovementFindMany?: VehicleMovementFindMany;
 	vehicleStatusHistoryCreate?: RecordCreate;
+	vehicleStatusHistoryFindMany?: VehicleStatusHistoryFindMany;
 	refreshTokenCreate?: (args: RefreshTokenCreateArgs) => Promise<unknown>;
 	refreshTokenFindUnique?: (args: RefreshTokenFindUniqueArgs) => Promise<unknown>;
 	refreshTokenUpdateMany?: (args: RefreshTokenUpdateManyArgs) => Promise<{ count: number }>;
@@ -227,11 +247,17 @@ export function createFakeDatabaseService(
 		...(options?.vehicleMovementCreate === undefined
 			? {}
 			: { create: options.vehicleMovementCreate }),
+		...(options?.vehicleMovementFindMany === undefined
+			? {}
+			: { findMany: options.vehicleMovementFindMany }),
 	};
 	const vehicleStatusHistory = {
 		...(options?.vehicleStatusHistoryCreate === undefined
 			? {}
 			: { create: options.vehicleStatusHistoryCreate }),
+		...(options?.vehicleStatusHistoryFindMany === undefined
+			? {}
+			: { findMany: options.vehicleStatusHistoryFindMany }),
 	};
 	const refreshToken = {
 		...(options?.refreshTokenCreate === undefined

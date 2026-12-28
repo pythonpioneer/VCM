@@ -44,7 +44,7 @@ Use the repository's pinned package-manager version, Node.js version, and existi
 - Expo SecureStore for sensitive credentials
 - Zustand only when shared client state is genuinely required
 
-### Optional web application
+### Web application
 
 - React.js and Vite
 - TypeScript
@@ -54,7 +54,7 @@ Use the repository's pinned package-manager version, Node.js version, and existi
 
 > The web and mobile app contain the same things with similar ui (except later we will add admin control to the web section)
 
-### AI assistant
+### AI assistant (out of scope for now)
 
 - Existing Fastify API
 - AI provider SDK or Vercel AI SDK, selected when implementing the feature
@@ -71,7 +71,9 @@ Treat this as a target architecture, not a claim about existing files.
 ├── apps/
 │   ├── api/                    # Fastify backend
 │   ├── mobile/                 # React Native + Expo
+│   ├── site/                   # NextJS for SEO and Mobile/Web application distribution & docs
 │   └── web/                    # ReactJS
+│
 ├── packages/
 │   ├── contracts/              # Shared API schemas and DTOs
 │   └── config/                 # Shared configuration where appropriate

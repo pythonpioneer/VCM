@@ -5,17 +5,29 @@ import { StatusCode } from '#/constants/statusCode.ts';
 import { HttpError } from '#/lib/errors/http-error.ts';
 import { getVehicleQrCode } from '#/modules/qr/qr.service.ts';
 import { getVehicleAccessScope } from './vehicle.access.ts';
-import type { VehicleDetailRecord, VehicleRecord } from './vehicle.repo.ts';
+import type { VehicleDetailRecord, VehicleHistoryResult, VehicleRecord } from './vehicle.repo.ts';
 import type {
 	vehicleCreateBodySchema,
+	vehicleHistoryParamsSchema,
 	vehicleListQuerySchema,
 	vehicleParamsSchema,
+	vehicleRegistrationHistoryParamsSchema,
 } from './vehicle.schema.ts';
-import { createVehicle, getVehicleById, listVehicles } from './vehicle.service.ts';
+import {
+	createVehicle,
+	getVehicleById,
+	getVehicleHistoryById,
+	getVehicleHistoryByRegistrationNumber,
+	listVehicles,
+} from './vehicle.service.ts';
 
 export type CreateVehicleBody = Static<typeof vehicleCreateBodySchema>;
 export type VehicleParams = Static<typeof vehicleParamsSchema>;
 export type ListVehiclesQuery = Static<typeof vehicleListQuerySchema>;
+export type VehicleHistoryParams = Static<typeof vehicleHistoryParamsSchema>;
+export type VehicleRegistrationHistoryParams = Static<
+	typeof vehicleRegistrationHistoryParamsSchema
+>;
 
 export interface VehicleListItem {
 	id: string;
@@ -111,6 +123,47 @@ export async function getVehicleQrCodeController(
 	request: FastifyRequest<{ Params: { registrationNumber: string } }>,
 ): Promise<{ qrCode: string }> {
 	return getVehicleQrCode(request.server.database, request.params.registrationNumber);
+}
+
+function toIso(value: Date | null): string | null {
+	return value === null ? null : value.toISOString();
+}
+
+function toVehicleHistoryResponse(history: VehicleHistoryResult) {
+	return {
+		vehicle: history.vehicle,
+		movements: history.movements.map((movement) => ({
+			...movement,
+			movedAt: movement.movedAt.toISOString(),
+		})),
+		statusHistory: history.statusHistory.map((entry) => ({
+			...entry,
+			changedAt: entry.changedAt.toISOString(),
+		})),
+		handovers: history.handovers.map((handover) => ({
+			...handover,
+			expiresAt: toIso(handover.expiresAt),
+			createdAt: handover.createdAt.toISOString(),
+			respondedAt: toIso(handover.respondedAt),
+		})),
+	};
+}
+
+export async function getVehicleHistoryController(
+	request: FastifyRequest<{ Params: VehicleHistoryParams }>,
+) {
+	const history = await getVehicleHistoryById(request.server.database, request.params.vehicleId);
+	return toVehicleHistoryResponse(history);
+}
+
+export async function getVehicleHistoryByRegistrationController(
+	request: FastifyRequest<{ Params: VehicleRegistrationHistoryParams }>,
+) {
+	const history = await getVehicleHistoryByRegistrationNumber(
+		request.server.database,
+		request.params.registrationNumber,
+	);
+	return toVehicleHistoryResponse(history);
 }
 
 export async function createVehicleController(

@@ -4,16 +4,22 @@ import {
 	type CreateVehicleBody,
 	createVehicleController,
 	getVehicleController,
+	getVehicleHistoryByRegistrationController,
+	getVehicleHistoryController,
 	getVehicleQrCodeController,
 	type ListVehiclesQuery,
 	listVehiclesController,
+	type VehicleHistoryParams,
 	type VehicleParams,
+	type VehicleRegistrationHistoryParams,
 } from './vehicle.controller.ts';
 import {
 	vehicleCreateOptions,
 	vehicleGetOptions,
+	vehicleHistoryOptions,
 	vehicleListOptions,
 	vehicleQrCodeOptions,
+	vehicleRegistrationHistoryOptions,
 } from './vehicle.option.ts';
 
 export default function vehicleRoutes(app: FastifyInstance) {
@@ -36,6 +42,24 @@ export default function vehicleRoutes(app: FastifyInstance) {
 			preHandler: [app.authenticate, app.authorize([Permission.VEHICLE_READ_ANY])],
 		},
 		getVehicleController,
+	);
+
+	app.get<{ Params: VehicleHistoryParams }>(
+		'/:vehicleId/history',
+		{
+			schema: vehicleHistoryOptions,
+			preHandler: [app.authenticate, app.authorize([Permission.VEHICLE_READ_HISTORY])],
+		},
+		getVehicleHistoryController,
+	);
+
+	app.get<{ Params: VehicleRegistrationHistoryParams }>(
+		'/registration/:registrationNumber/history',
+		{
+			schema: vehicleRegistrationHistoryOptions,
+			preHandler: [app.authenticate, app.authorize([Permission.VEHICLE_READ_HISTORY])],
+		},
+		getVehicleHistoryByRegistrationController,
 	);
 
 	app.get<{ Params: { registrationNumber: string } }>(

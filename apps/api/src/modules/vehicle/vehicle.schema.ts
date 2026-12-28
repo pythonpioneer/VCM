@@ -1,5 +1,11 @@
 import { Type } from '@sinclair/typebox';
-import { VehicleStatus } from '@vcm/database/client';
+import {
+	CustodyType,
+	HandoverMedium,
+	HandoverStatus,
+	LocationType,
+	VehicleStatus,
+} from '@vcm/database/client';
 import { fields } from '@vcm/shared/validationSchema/fields';
 
 // Public vehicle projection used by list and detail responses. QR payloads are
@@ -64,4 +70,88 @@ export const vehicleParamsSchema = Type.Object({
 
 export const vehicleQrCodeResponseSchema = Type.Object({
 	qrCode: fields.uuid,
+});
+
+export const vehicleHistoryParamsSchema = Type.Object({
+	vehicleId: fields.uuid,
+});
+
+export const vehicleRegistrationHistoryParamsSchema = Type.Object({
+	registrationNumber: fields.registrationNumber,
+});
+
+const vehicleHistoryVehicleSchema = Type.Object({
+	id: fields.uuid,
+	vehicleCode: fields.vehicleCode,
+	registrationNumber: fields.nullableRegistrationNumber,
+	status: Type.Enum(VehicleStatus),
+});
+
+const historyLocationSchema = Type.Object({
+	id: fields.uuid,
+	code: fields.locationCode,
+	name: fields.locationName,
+	type: Type.Enum(LocationType),
+});
+
+const historyEmployeeSchema = Type.Object({
+	id: fields.uuid,
+	employeeCode: fields.employeeCode,
+	name: fields.employeeName,
+});
+
+const nullableHistoryLocationSchema = Type.Union([historyLocationSchema, Type.Null()]);
+const nullableHistoryEmployeeSchema = Type.Union([historyEmployeeSchema, Type.Null()]);
+
+export const vehicleMovementHistoryItemSchema = Type.Object({
+	id: fields.uuid,
+	handoverId: fields.uuid,
+	medium: Type.Enum(HandoverMedium),
+	logisticServiceVehicleNumber: Type.Union([Type.String(), Type.Null()]),
+	fromType: Type.Enum(CustodyType),
+	fromLocation: nullableHistoryLocationSchema,
+	fromEmployee: nullableHistoryEmployeeSchema,
+	toType: Type.Enum(CustodyType),
+	toLocation: nullableHistoryLocationSchema,
+	toEmployee: nullableHistoryEmployeeSchema,
+	initiatedBy: historyEmployeeSchema,
+	acceptedBy: historyEmployeeSchema,
+	remarks: Type.Union([Type.String(), Type.Null()]),
+	movedAt: fields.timestamp,
+});
+
+export const vehicleStatusHistoryItemSchema = Type.Object({
+	id: fields.uuid,
+	handoverId: fields.uuid,
+	fromStatus: Type.Enum(VehicleStatus),
+	toStatus: Type.Enum(VehicleStatus),
+	changedBy: historyEmployeeSchema,
+	changedAt: fields.timestamp,
+});
+
+export const vehicleHandoverTrailItemSchema = Type.Object({
+	id: fields.uuid,
+	status: Type.Enum(HandoverStatus),
+	medium: Type.Enum(HandoverMedium),
+	logisticServiceVehicleNumber: Type.Union([Type.String(), Type.Null()]),
+	fromType: Type.Enum(CustodyType),
+	fromLocation: nullableHistoryLocationSchema,
+	fromEmployee: nullableHistoryEmployeeSchema,
+	toType: Type.Enum(CustodyType),
+	toLocation: nullableHistoryLocationSchema,
+	toEmployee: nullableHistoryEmployeeSchema,
+	targetLocation: nullableHistoryLocationSchema,
+	initiatedBy: historyEmployeeSchema,
+	respondedBy: nullableHistoryEmployeeSchema,
+	remarks: Type.Union([Type.String(), Type.Null()]),
+	expiresAt: Type.Union([fields.timestamp, Type.Null()]),
+	createdAt: fields.timestamp,
+	respondedAt: Type.Union([fields.timestamp, Type.Null()]),
+});
+
+export const vehicleHistoryResponseSchema = Type.Object({
+	vehicle: vehicleHistoryVehicleSchema,
+	movements: Type.Array(vehicleMovementHistoryItemSchema),
+	statusHistory: Type.Array(vehicleStatusHistoryItemSchema),
+	handovers: Type.Array(vehicleHandoverTrailItemSchema),
 });

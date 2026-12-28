@@ -1,14 +1,16 @@
-import type { FastifySchema } from 'fastify';
 import { Type } from '@sinclair/typebox';
+import type { FastifySchema } from 'fastify';
 import { StatusCode } from '#/constants/statusCode.ts';
-import { fields } from '@vcm/shared/validationSchema/fields';
 import {
 	vehicleCreateBodySchema,
 	vehicleDetailSchema,
+	vehicleHistoryParamsSchema,
+	vehicleHistoryResponseSchema,
 	vehicleListQuerySchema,
 	vehicleListResponseSchema,
 	vehicleParamsSchema,
 	vehicleQrCodeResponseSchema,
+	vehicleRegistrationHistoryParamsSchema,
 } from './vehicle.schema.ts';
 
 export const vehicleListOptions: FastifySchema = {
@@ -77,6 +79,44 @@ export const vehicleGetOptions: FastifySchema = {
 		[StatusCode.NOT_FOUND]: {
 			description: 'Vehicle not found.',
 		},
+	},
+};
+
+export const vehicleHistoryOptions: FastifySchema = {
+	tags: ['Vehicles'],
+	summary: 'Get vehicle custody trail',
+	description:
+		'Returns full custody trail for a vehicle by vehicle ID, including immutable movements, ' +
+		'status history, and handover attempts (pending/accepted/rejected/cancelled/expired) ordered newest-first.',
+	params: vehicleHistoryParamsSchema,
+	response: {
+		[StatusCode.OK]: {
+			description: 'Vehicle custody trail.',
+			...vehicleHistoryResponseSchema,
+		},
+		[StatusCode.BAD_REQUEST]: { description: 'Invalid vehicle ID.' },
+		[StatusCode.UNAUTHORIZED]: { description: 'Missing or invalid access token.' },
+		[StatusCode.FORBIDDEN]: { description: 'Insufficient permissions.' },
+		[StatusCode.NOT_FOUND]: { description: 'Vehicle not found.' },
+	},
+};
+
+export const vehicleRegistrationHistoryOptions: FastifySchema = {
+	tags: ['Vehicles'],
+	summary: 'Get vehicle custody trail by registration number',
+	description:
+		'Returns full custody trail for a vehicle by registration number (case-insensitive), including ' +
+		'movements, status history, and all handover attempts ordered newest-first.',
+	params: vehicleRegistrationHistoryParamsSchema,
+	response: {
+		[StatusCode.OK]: {
+			description: 'Vehicle custody trail.',
+			...vehicleHistoryResponseSchema,
+		},
+		[StatusCode.BAD_REQUEST]: { description: 'Invalid registration number.' },
+		[StatusCode.UNAUTHORIZED]: { description: 'Missing or invalid access token.' },
+		[StatusCode.FORBIDDEN]: { description: 'Insufficient permissions.' },
+		[StatusCode.NOT_FOUND]: { description: 'Vehicle not found.' },
 	},
 };
 

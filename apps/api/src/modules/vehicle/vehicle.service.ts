@@ -15,7 +15,10 @@ import {
 	createVehicleRecord,
 	findAllVehicles,
 	findVehicleById,
+	findVehicleHistoryById,
+	findVehicleHistoryByRegistrationNumber,
 	type VehicleDetailRecord,
+	type VehicleHistoryResult,
 	type VehicleListFilters,
 	type VehicleListResult,
 } from './vehicle.repo.ts';
@@ -144,6 +147,29 @@ export async function getVehicleById(
 		throw new HttpError(StatusCode.NOT_FOUND, 'Vehicle not found');
 	}
 	return vehicle;
+}
+
+export async function getVehicleHistoryById(
+	database: DatabaseService,
+	vehicleId: string,
+): Promise<VehicleHistoryResult> {
+	const history = await findVehicleHistoryById(database, vehicleId);
+	if (history === null) {
+		throw new HttpError(StatusCode.NOT_FOUND, 'Vehicle not found');
+	}
+	return history;
+}
+
+export async function getVehicleHistoryByRegistrationNumber(
+	database: DatabaseService,
+	registrationNumber: string,
+): Promise<VehicleHistoryResult> {
+	const normalized = normalizeRequired(registrationNumber, 'Registration number');
+	const history = await findVehicleHistoryByRegistrationNumber(database, normalized);
+	if (history === null) {
+		throw new HttpError(StatusCode.NOT_FOUND, 'Vehicle not found');
+	}
+	return history;
 }
 
 export async function createVehicle(
