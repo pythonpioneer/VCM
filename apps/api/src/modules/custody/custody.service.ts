@@ -23,11 +23,14 @@ import {
 	findLivePendingHandoverForRunner,
 	findLocationForHandover,
 	findPendingHandoverForVehicle,
+	findPendingHandovers,
 	findRunnerCustodyVehicle,
 	findVehicleForHandover,
 	type HandoverRecord,
 	markHandoverExpired,
 	markVehicleInTransitForLogistics,
+	type PendingHandoverListResult,
+	type PendingHandoverScope,
 	updateVehicleCustodyForAcceptance,
 } from './custody.repo.ts';
 
@@ -59,6 +62,34 @@ function requireRole(auth: AuthContext): EmployeeRole {
 		throw new HttpError(StatusCode.UNAUTHORIZED, 'Authentication required');
 	}
 	return auth.role;
+}
+
+// Pending handovers are visible only to the recipients who can accept them.
+function resolvePendingHandoverScope(auth: AuthContext): PendingHandoverScope {
+	const role = requireRole(auth);
+
+	if (isGlobalCustodyManager(role)) {
+		return { type: 'ALL' };
+	}
+	if (role === EmployeeRole.RUNNER) {
+		return { type: 'EMPLOYEE', employeeId: auth.employeeId };
+	}
+	if (isLocationEmployeeRole(role)) {
+		if (!auth.locationId) {
+			throw new HttpError(StatusCode.FORBIDDEN, 'No location assigned to employee');
+		}
+		return { type: 'LOCATION', locationId: auth.locationId };
+	}
+
+	throw new HttpError(StatusCode.FORBIDDEN, 'You are not allowed to view pending handovers');
+}
+
+export async function listPendingHandoversService(
+	database: DatabaseService,
+	auth: AuthContext,
+): Promise<PendingHandoverListResult> {
+	const scope = resolvePendingHandoverScope(auth);
+	return findPendingHandovers(database, scope, new Date());
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

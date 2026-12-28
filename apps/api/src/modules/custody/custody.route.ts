@@ -4,11 +4,13 @@ import {
 	acceptHandoverController,
 	createHandoverController,
 	dropoffHandoverController,
+	listPendingHandoversController,
 } from './custody.controller.ts';
 import {
 	acceptHandoverOptions,
 	createHandoverOptions,
 	dropoffHandoverOptions,
+	pendingHandoverListOptions,
 } from './custody.option.ts';
 import type {
 	AcceptHandoverBody,
@@ -17,6 +19,15 @@ import type {
 } from './custody.schema.ts';
 
 export default function custodyRoutes(app: FastifyInstance) {
+	app.get(
+		'/handovers/pending',
+		{
+			schema: pendingHandoverListOptions,
+			preHandler: [app.authenticate, app.authorize([Permission.CUSTODY_ACCEPT])],
+		},
+		listPendingHandoversController,
+	);
+
 	app.post<{ Body: CreateHandoverBody }>(
 		'/handovers',
 		{

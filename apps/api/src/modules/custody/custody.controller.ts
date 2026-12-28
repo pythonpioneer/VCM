@@ -4,16 +4,23 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { StatusCode } from '#/constants/statusCode.ts';
 import { HttpError } from '#/lib/errors/http-error.ts';
 import { invalidateVehicleListCache } from '#/modules/vehicle/vehicle.cache.ts';
-import type { HandoverRecord } from './custody.repo.ts';
+import type {
+	HandoverEmployeeSummary,
+	HandoverLocationSummary,
+	HandoverRecord,
+	PendingHandoverRecord,
+} from './custody.repo.ts';
 import type {
 	AcceptHandoverBody,
 	CreateHandoverBody,
 	DropoffHandoverBody,
+	PendingHandoverListResponse,
 } from './custody.schema.ts';
 import {
 	acceptHandoverService,
 	createHandoverService,
 	dropoffHandoverService,
+	listPendingHandoversService,
 } from './custody.service.ts';
 
 function requireEmployeeId(request: FastifyRequest): NonNullable<FastifyRequest['auth']> {
@@ -44,6 +51,57 @@ function toHandoverResponse(handover: HandoverRecord) {
 		expiresAt: handover.expiresAt?.toISOString() ?? null,
 		createdAt: handover.createdAt.toISOString(),
 		respondedAt: handover.respondedAt?.toISOString() ?? null,
+	};
+}
+
+function toLocationSummary(location: HandoverLocationSummary | null) {
+	return location === null
+		? null
+		: {
+				id: location.id,
+				code: location.code,
+				name: location.name,
+				type: location.type,
+			};
+}
+
+function toEmployeeSummary(employee: HandoverEmployeeSummary) {
+	return {
+		id: employee.id,
+		employeeCode: employee.employeeCode,
+		name: employee.name,
+	};
+}
+
+function toPendingHandoverResponse(handover: PendingHandoverRecord) {
+	return {
+		...toHandoverResponse(handover),
+		vehicle: {
+			id: handover.vehicle.id,
+			vehicleCode: handover.vehicle.vehicleCode,
+			brand: handover.vehicle.brand,
+			model: handover.vehicle.model,
+			variant: handover.vehicle.variant,
+			color: handover.vehicle.color,
+			registrationNumber: handover.vehicle.registrationNumber,
+			status: handover.vehicle.status,
+		},
+		fromLocation: toLocationSummary(handover.fromLocation),
+		toLocation: toLocationSummary(handover.toLocation),
+		targetLocation: toLocationSummary(handover.targetLocation),
+		toEmployee: handover.toEmployee === null ? null : toEmployeeSummary(handover.toEmployee),
+		initiatedBy: toEmployeeSummary(handover.initiatedBy),
+	};
+}
+
+export async function listPendingHandoversController(
+	request: FastifyRequest,
+): Promise<PendingHandoverListResponse> {
+	const auth = requireEmployeeId(request);
+	const result = await listPendingHandoversService(request.server.database, auth);
+	return {
+		handovers: result.handovers.map(toPendingHandoverResponse),
+		total: result.total,
 	};
 }
 

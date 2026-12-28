@@ -106,6 +106,14 @@ export interface VehicleHandoverFindFirstQuery {
 
 export type VehicleHandoverFindFirst = (query: VehicleHandoverFindFirstQuery) => Promise<unknown>;
 
+export interface VehicleHandoverFindManyQuery {
+	where?: Record<string, unknown>;
+	orderBy?: Record<string, 'asc' | 'desc'>;
+	select?: Record<string, unknown>;
+}
+
+export type VehicleHandoverFindMany = (query: VehicleHandoverFindManyQuery) => Promise<unknown[]>;
+
 export interface VehicleHandoverUpdateManyArgs {
 	where?: Record<string, unknown>;
 	data: Record<string, unknown>;
@@ -159,6 +167,7 @@ export interface FakeDatabaseOptions {
 	vehicleUpdateMany?: VehicleUpdateMany;
 	vehicleHandoverCreate?: VehicleHandoverCreate;
 	vehicleHandoverFindFirst?: VehicleHandoverFindFirst;
+	vehicleHandoverFindMany?: VehicleHandoverFindMany;
 	vehicleHandoverUpdateMany?: VehicleHandoverUpdateMany;
 	vehicleMovementCreate?: RecordCreate;
 	vehicleStatusHistoryCreate?: RecordCreate;
@@ -207,6 +216,9 @@ export function createFakeDatabaseService(
 		...(options?.vehicleHandoverFindFirst === undefined
 			? {}
 			: { findFirst: options.vehicleHandoverFindFirst }),
+		...(options?.vehicleHandoverFindMany === undefined
+			? {}
+			: { findMany: options.vehicleHandoverFindMany }),
 		...(options?.vehicleHandoverUpdateMany === undefined
 			? {}
 			: { updateMany: options.vehicleHandoverUpdateMany }),

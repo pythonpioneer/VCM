@@ -1,5 +1,5 @@
 import {
-	type CustodyType,
+	CustodyType,
 	type EmployeeRole,
 	type HandoverMedium,
 	HandoverStatus,
@@ -8,6 +8,7 @@ import {
 	VehicleStatus,
 } from '@vcm/database/client';
 import { StatusCode } from '#/constants/statusCode.ts';
+import type { DatabaseService } from '#/lib/db/database.ts';
 import { HttpError } from '#/lib/errors/http-error.ts';
 
 export interface VehicleForHandover {
@@ -48,6 +49,49 @@ export interface HandoverRecord {
 	expiresAt: Date | null;
 	createdAt: Date;
 	respondedAt: Date | null;
+}
+
+export type PendingHandoverScope =
+	| { type: 'ALL' }
+	| { type: 'EMPLOYEE'; employeeId: string }
+	| { type: 'LOCATION'; locationId: string };
+
+export interface HandoverVehicleSummary {
+	id: string;
+	vehicleCode: string;
+	brand: string;
+	model: string;
+	variant: string | null;
+	color: string | null;
+	registrationNumber: string | null;
+	status: VehicleStatus;
+}
+
+export interface HandoverLocationSummary {
+	id: string;
+	code: string;
+	name: string;
+	type: LocationType;
+}
+
+export interface HandoverEmployeeSummary {
+	id: string;
+	employeeCode: string;
+	name: string;
+}
+
+export interface PendingHandoverRecord extends HandoverRecord {
+	vehicle: HandoverVehicleSummary;
+	fromLocation: HandoverLocationSummary | null;
+	toLocation: HandoverLocationSummary | null;
+	targetLocation: HandoverLocationSummary | null;
+	toEmployee: HandoverEmployeeSummary | null;
+	initiatedBy: HandoverEmployeeSummary;
+}
+
+export interface PendingHandoverListResult {
+	handovers: PendingHandoverRecord[];
+	total: number;
 }
 
 export interface CreateHandoverRecordInput {
@@ -129,6 +173,40 @@ const handoverSelect = {
 	expiresAt: true,
 	createdAt: true,
 	respondedAt: true,
+} as const;
+
+const handoverVehicleSummarySelect = {
+	id: true,
+	vehicleCode: true,
+	brand: true,
+	model: true,
+	variant: true,
+	color: true,
+	registrationNumber: true,
+	status: true,
+} as const;
+
+const handoverLocationSummarySelect = {
+	id: true,
+	code: true,
+	name: true,
+	type: true,
+} as const;
+
+const handoverEmployeeSummarySelect = {
+	id: true,
+	employeeCode: true,
+	name: true,
+} as const;
+
+const pendingHandoverSelect = {
+	...handoverSelect,
+	vehicle: { select: handoverVehicleSummarySelect },
+	fromLocation: { select: handoverLocationSummarySelect },
+	toLocation: { select: handoverLocationSummarySelect },
+	targetLocation: { select: handoverLocationSummarySelect },
+	toEmployee: { select: handoverEmployeeSummarySelect },
+	initiatedBy: { select: handoverEmployeeSummarySelect },
 } as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -222,6 +300,35 @@ export async function findPendingHandoverForVehicle(
 		orderBy: { createdAt: 'desc' },
 		select: handoverSelect,
 	});
+}
+
+export async function findPendingHandovers(
+	database: DatabaseService,
+	scope: PendingHandoverScope,
+	now: Date,
+): Promise<PendingHandoverListResult> {
+	// Recipient fields are always filtered here so callers cannot widen visibility.
+	const scopeFilter: Prisma.VehicleHandoverWhereInput =
+		scope.type === 'EMPLOYEE'
+			? { toType: CustodyType.EMPLOYEE, toEmployeeId: scope.employeeId }
+			: scope.type === 'LOCATION'
+				? { toType: CustodyType.LOCATION, toLocationId: scope.locationId }
+				: {};
+
+	const where: Prisma.VehicleHandoverWhereInput = {
+		status: HandoverStatus.PENDING,
+		// Expired runner handovers are not actionable; logistics handovers have no expiry.
+		OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+		...scopeFilter,
+	};
+
+	const rows = await database.client.vehicleHandover.findMany({
+		where,
+		orderBy: { createdAt: 'desc' },
+		select: pendingHandoverSelect,
+	});
+
+	return { handovers: rows, total: rows.length };
 }
 
 export async function findLatestAcceptedPickup(

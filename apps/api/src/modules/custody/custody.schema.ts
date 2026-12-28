@@ -1,5 +1,11 @@
 import { type Static, Type } from '@sinclair/typebox';
-import { CustodyType, HandoverMedium, HandoverStatus } from '@vcm/database/client';
+import {
+	CustodyType,
+	HandoverMedium,
+	HandoverStatus,
+	LocationType,
+	VehicleStatus,
+} from '@vcm/database/client';
 import { fields } from '@vcm/shared/validationSchema/fields';
 
 const remarks = Type.Optional(Type.String({ maxLength: 500 }));
@@ -61,6 +67,51 @@ export const handoverResponseSchema = Type.Object({
 	data: handoverResponseDataSchema,
 });
 
+const handoverVehicleSummarySchema = Type.Object({
+	id: fields.uuid,
+	vehicleCode: fields.vehicleCode,
+	brand: fields.vehicleBrand,
+	model: fields.vehicleModel,
+	variant: fields.nullableVehicleVariant,
+	color: fields.nullableVehicleColor,
+	registrationNumber: fields.nullableRegistrationNumber,
+	status: Type.Enum(VehicleStatus),
+});
+
+const handoverLocationSummarySchema = Type.Object({
+	id: fields.uuid,
+	code: fields.locationCode,
+	name: fields.locationName,
+	type: Type.Enum(LocationType),
+});
+
+const handoverEmployeeSummarySchema = Type.Object({
+	id: fields.uuid,
+	employeeCode: fields.employeeCode,
+	name: fields.employeeName,
+});
+
+const nullableHandoverLocationSummarySchema = Type.Union([
+	handoverLocationSummarySchema,
+	Type.Null(),
+]);
+
+const pendingHandoverItemSchema = Type.Object({
+	...handoverResponseDataSchema.properties,
+	vehicle: handoverVehicleSummarySchema,
+	fromLocation: nullableHandoverLocationSummarySchema,
+	toLocation: nullableHandoverLocationSummarySchema,
+	targetLocation: nullableHandoverLocationSummarySchema,
+	toEmployee: Type.Union([handoverEmployeeSummarySchema, Type.Null()]),
+	initiatedBy: handoverEmployeeSummarySchema,
+});
+
+export const pendingHandoverListResponseSchema = Type.Object({
+	handovers: Type.Array(pendingHandoverItemSchema),
+	total: Type.Integer({ minimum: 0 }),
+});
+
+export type PendingHandoverListResponse = Static<typeof pendingHandoverListResponseSchema>;
 export type CreateHandoverBody = Static<typeof createHandoverBodySchema>;
 export type DropoffHandoverBody = Static<typeof dropoffHandoverBodySchema>;
 export type AcceptHandoverBody = Static<typeof acceptHandoverBodySchema>;

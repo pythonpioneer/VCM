@@ -5,6 +5,7 @@ import {
 	createHandoverBodySchema,
 	dropoffHandoverBodySchema,
 	handoverResponseSchema,
+	pendingHandoverListResponseSchema,
 } from './custody.schema.ts';
 
 export const createHandoverOptions: FastifySchema = {
@@ -47,6 +48,26 @@ export const dropoffHandoverOptions: FastifySchema = {
 		[StatusCode.FORBIDDEN]: { description: 'Only a runner holding a vehicle may drop off.' },
 		[StatusCode.CONFLICT]: {
 			description: 'No vehicle in custody, missing destination, or pending handover.',
+		},
+	},
+};
+
+export const pendingHandoverListOptions: FastifySchema = {
+	tags: ['Custody'],
+	summary: 'List pending handovers visible to the caller',
+	description:
+		'Returns live pending handovers enriched with vehicle, location, and employee summaries. ' +
+		'Runners see only pickups assigned to them, location employees see only arrivals targeting ' +
+		'their assigned location, and ADMIN/OPERATIONS_MANAGER see all live pending handovers. ' +
+		'Expired runner requests are excluded while non-expiring logistics requests remain visible.',
+	response: {
+		[StatusCode.OK]: {
+			description: 'Role-scoped live pending handovers and total count.',
+			...pendingHandoverListResponseSchema,
+		},
+		[StatusCode.UNAUTHORIZED]: { description: 'Missing or invalid access token.' },
+		[StatusCode.FORBIDDEN]: {
+			description: 'Insufficient permissions or no assigned location.',
 		},
 	},
 };
