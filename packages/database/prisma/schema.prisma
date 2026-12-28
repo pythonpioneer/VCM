@@ -38,7 +38,6 @@ model Employee {
   email        String       @unique
   passwordHash String
   phone        String?      @unique
-  qrCode       String       @unique @default(uuid()) @db.Uuid
   role         EmployeeRole @default(VIEWER)
   locationId   String?      @db.Uuid
   isActive     Boolean      @default(true)
@@ -55,6 +54,12 @@ model Employee {
   incomingHandovers  VehicleHandover[] @relation("HandoverToEmployee")
   initiatedHandovers VehicleHandover[] @relation("HandoverInitiatedBy")
   respondedHandovers VehicleHandover[] @relation("HandoverRespondedBy")
+
+  movementsFrom     VehicleMovement[]      @relation("MovementFromEmployee")
+  movementsTo       VehicleMovement[]      @relation("MovementToEmployee")
+  movementsInitiated VehicleMovement[]     @relation("MovementInitiatedBy")
+  movementsAccepted VehicleMovement[]      @relation("MovementAcceptedBy")
+  statusChanges     VehicleStatusHistory[] @relation("VehicleStatusChangedBy")
 
   @@index([locationId])
   @@map("employees")
@@ -88,8 +93,11 @@ model Location {
   procuredVehicles Vehicle[]  @relation("VehicleProcurementLocation")
   currentVehicles  Vehicle[]  @relation("VehicleCurrentLocation")
 
-  outgoingHandovers VehicleHandover[] @relation("HandoverFromLocation")
-  incomingHandovers VehicleHandover[] @relation("HandoverToLocation")
+  outgoingHandovers  VehicleHandover[]      @relation("HandoverFromLocation")
+  incomingHandovers  VehicleHandover[]      @relation("HandoverToLocation")
+  targetHandovers    VehicleHandover[]      @relation("HandoverTargetLocation")
+  movementsFrom      VehicleMovement[]      @relation("MovementFromLocation")
+  movementsTo        VehicleMovement[]      @relation("MovementToLocation")
 
   @@index([type])
   @@map("locations")
@@ -107,7 +115,6 @@ model Vehicle {
   variant String?
   color   String?
 
-  qrCode String        @unique @default(uuid()) @db.Uuid
   status VehicleStatus @default(PROCURED)
 
   procurementLocationId String @db.Uuid
@@ -124,7 +131,9 @@ model Vehicle {
   currentLocation     Location? @relation("VehicleCurrentLocation", fields: [currentLocationId], references: [id], onDelete: Restrict)
   currentCustodian    Employee? @relation("VehicleCurrentCustodian", fields: [currentCustodianId], references: [id], onDelete: Restrict)
 
-  handovers VehicleHandover[]
+  handovers     VehicleHandover[]
+  movements     VehicleMovement[]
+  statusHistory VehicleStatusHistory[]
 
   @@index([procurementLocationId])
   @@index([registeredById])
@@ -147,6 +156,7 @@ enum HandoverStatus {
   ACCEPTED
   REJECTED
   CANCELLED
+  EXPIRED
 }
 
 enum CustodyType {
@@ -165,6 +175,12 @@ model VehicleHandover {
   toType       CustodyType
   toLocationId String?     @db.Uuid
   toEmployeeId String?     @db.Uuid
+
+  // Intended destination selected at dispatch; dropoff phases set it to the destination location.
+  targetLocationId String? @db.Uuid
+
+  // Pending handovers not accepted before this instant are expired lazily.
+  expiresAt DateTime @db.Timestamptz(3)
 
   initiatedById String  @db.Uuid
   respondedById String? @db.Uuid
@@ -189,6 +205,11 @@ model VehicleHandover {
 
   respondedBy Employee? @relation("HandoverRespondedBy", fields: [respondedById], references: [id], onDelete: Restrict)
 
+  targetLocation Location? @relation("HandoverTargetLocation", fields: [targetLocationId], references: [id], onDelete: Restrict)
+
+  movement     VehicleMovement?
+  statusHistory VehicleStatusHistory[]
+
   @@index([vehicleId, createdAt])
   @@index([status])
   @@index([toLocationId, status])
@@ -197,5 +218,59 @@ model VehicleHandover {
   @@index([fromEmployeeId, status])
   @@index([initiatedById])
   @@index([respondedById])
+  @@index([targetLocationId])
   @@map("vehicle_handovers")
+}
+
+// Immutable snapshot of a completed custody movement. Rows are written only when
+// a pending handover is accepted and vehicle custody actually changes.
+model VehicleMovement {
+  id         String @id @default(uuid()) @db.Uuid
+  vehicleId  String @db.Uuid
+  handoverId String @unique @db.Uuid
+
+  fromType       CustodyType
+  fromLocationId String?     @db.Uuid
+  fromEmployeeId String?     @db.Uuid
+
+  toType       CustodyType
+  toLocationId String?     @db.Uuid
+  toEmployeeId String?     @db.Uuid
+
+  initiatedById String  @db.Uuid
+  acceptedById  String  @db.Uuid
+  remarks       String?
+  movedAt       DateTime @default(now()) @db.Timestamptz(3)
+
+  vehicle      Vehicle        @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  handover     VehicleHandover @relation(fields: [handoverId], references: [id], onDelete: Restrict)
+  fromLocation Location?      @relation("MovementFromLocation", fields: [fromLocationId], references: [id], onDelete: Restrict)
+  fromEmployee Employee?      @relation("MovementFromEmployee", fields: [fromEmployeeId], references: [id], onDelete: Restrict)
+  toLocation   Location?      @relation("MovementToLocation", fields: [toLocationId], references: [id], onDelete: Restrict)
+  toEmployee   Employee?      @relation("MovementToEmployee", fields: [toEmployeeId], references: [id], onDelete: Restrict)
+  initiatedBy  Employee       @relation("MovementInitiatedBy", fields: [initiatedById], references: [id], onDelete: Restrict)
+  acceptedBy   Employee       @relation("MovementAcceptedBy", fields: [acceptedById], references: [id], onDelete: Restrict)
+
+  @@index([vehicleId, movedAt])
+  @@map("vehicle_movements")
+}
+
+// Immutable audit of vehicle lifecycle status changes caused by custody acceptance.
+model VehicleStatusHistory {
+  id         String @id @default(uuid()) @db.Uuid
+  vehicleId  String @db.Uuid
+  handoverId String @db.Uuid
+
+  fromStatus VehicleStatus
+  toStatus   VehicleStatus
+
+  changedById String   @db.Uuid
+  changedAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  vehicle  Vehicle        @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  handover VehicleHandover @relation(fields: [handoverId], references: [id], onDelete: Restrict)
+  changedBy Employee      @relation("VehicleStatusChangedBy", fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([vehicleId, changedAt])
+  @@map("vehicle_status_history")
 }
