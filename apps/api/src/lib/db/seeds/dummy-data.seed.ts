@@ -133,7 +133,6 @@ export async function seedDummyData(
 			name: fixture.name,
 			email: fixture.email,
 			passwordHash,
-			qrCode: randomUUID(),
 			role: fixture.role,
 			locationId: resolveLocationId(fixture.locationCode, locationIdByCode),
 			isActive: true,
@@ -164,7 +163,6 @@ export async function seedDummyData(
 			model: fixture.model,
 			variant: fixture.variant,
 			color: fixture.color,
-			qrCode: randomUUID(),
 			status: fixture.status,
 			procurementLocationId: resolveRequiredLocationId(
 				fixture.procurementLocationCode,

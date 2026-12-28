@@ -1,25 +1,50 @@
-import { type CustodyType, HandoverStatus } from '@vcm/database/client';
+import {
+	type CustodyType,
+	type EmployeeRole,
+	HandoverStatus,
+	type LocationType,
+	type Prisma,
+	VehicleStatus,
+} from '@vcm/database/client';
 import { StatusCode } from '#/constants/statusCode.ts';
-import type { DatabaseService } from '#/lib/db/database.ts';
 import { HttpError } from '#/lib/errors/http-error.ts';
 
 export interface VehicleForHandover {
 	id: string;
-	status: string;
+	status: VehicleStatus;
 	currentLocationId: string | null;
 	currentCustodianId: string | null;
 }
 
 export interface LocationForHandover {
 	id: string;
-	type: string;
+	type: LocationType;
 	isActive: boolean;
 }
 
 export interface EmployeeForHandover {
 	id: string;
-	role: string;
+	role: EmployeeRole;
 	isActive: boolean;
+}
+
+export interface HandoverRecord {
+	id: string;
+	vehicleId: string;
+	fromType: CustodyType;
+	fromLocationId: string | null;
+	fromEmployeeId: string | null;
+	toType: CustodyType;
+	toLocationId: string | null;
+	toEmployeeId: string | null;
+	targetLocationId: string | null;
+	initiatedById: string;
+	respondedById: string | null;
+	status: HandoverStatus;
+	remarks: string | null;
+	expiresAt: Date;
+	createdAt: Date;
+	respondedAt: Date | null;
 }
 
 export interface CreateHandoverRecordInput {
@@ -30,20 +55,66 @@ export interface CreateHandoverRecordInput {
 	toType: CustodyType;
 	toLocationId: string | null;
 	toEmployeeId: string | null;
+	targetLocationId: string;
 	initiatedById: string;
 	remarks: string | null;
+	expiresAt: Date;
 }
 
-export interface HandoverRecord {
-	id: string;
+export interface UpdateVehicleCustodyInput {
 	vehicleId: string;
-	status: HandoverStatus;
+	fromType: CustodyType;
+	fromLocationId: string | null;
+	fromEmployeeId: string | null;
+	toType: CustodyType;
+	toLocationId: string | null;
+	toEmployeeId: string | null;
+	nextStatus: VehicleStatus;
 }
+
+export interface CreateVehicleMovementInput {
+	vehicleId: string;
+	handoverId: string;
+	fromType: CustodyType;
+	fromLocationId: string | null;
+	fromEmployeeId: string | null;
+	toType: CustodyType;
+	toLocationId: string | null;
+	toEmployeeId: string | null;
+	initiatedById: string;
+	acceptedById: string;
+	remarks: string | null;
+	movedAt: Date;
+}
+
+export interface CreateVehicleStatusHistoryInput {
+	vehicleId: string;
+	handoverId: string;
+	fromStatus: VehicleStatus;
+	toStatus: VehicleStatus;
+	changedById: string;
+	changedAt: Date;
+}
+
+export type CustodyTransactionClient = Prisma.TransactionClient;
 
 const handoverSelect = {
 	id: true,
 	vehicleId: true,
+	fromType: true,
+	fromLocationId: true,
+	fromEmployeeId: true,
+	toType: true,
+	toLocationId: true,
+	toEmployeeId: true,
+	targetLocationId: true,
+	initiatedById: true,
+	respondedById: true,
 	status: true,
+	remarks: true,
+	expiresAt: true,
+	createdAt: true,
+	respondedAt: true,
 } as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -55,10 +126,10 @@ function getPrismaErrorCode(error: unknown): string | undefined {
 }
 
 export async function findVehicleForHandover(
-	database: DatabaseService,
+	client: CustodyTransactionClient,
 	vehicleId: string,
 ): Promise<VehicleForHandover | null> {
-	return database.client.vehicle.findUnique({
+	return client.vehicle.findUnique({
 		where: { id: vehicleId },
 		select: {
 			id: true,
@@ -70,10 +141,10 @@ export async function findVehicleForHandover(
 }
 
 export async function findLocationForHandover(
-	database: DatabaseService,
+	client: CustodyTransactionClient,
 	locationId: string,
 ): Promise<LocationForHandover | null> {
-	return database.client.location.findUnique({
+	return client.location.findUnique({
 		where: { id: locationId },
 		select: {
 			id: true,
@@ -84,10 +155,10 @@ export async function findLocationForHandover(
 }
 
 export async function findEmployeeForHandover(
-	database: DatabaseService,
+	client: CustodyTransactionClient,
 	employeeId: string,
 ): Promise<EmployeeForHandover | null> {
-	return database.client.employee.findUnique({
+	return client.employee.findUnique({
 		where: { id: employeeId },
 		select: {
 			id: true,
@@ -97,12 +168,127 @@ export async function findEmployeeForHandover(
 	});
 }
 
+export async function findRunnerCustodyVehicle(
+	client: CustodyTransactionClient,
+	runnerId: string,
+): Promise<VehicleForHandover | null> {
+	// The DB partial unique index guarantees at most one row, so findFirst is exact.
+	return client.vehicle.findFirst({
+		where: { currentCustodianId: runnerId },
+		select: {
+			id: true,
+			status: true,
+			currentLocationId: true,
+			currentCustodianId: true,
+		},
+	});
+}
+
+export async function findLivePendingHandoverForRunner(
+	client: CustodyTransactionClient,
+	runnerId: string,
+	now: Date,
+): Promise<{ id: string } | null> {
+	return client.vehicleHandover.findFirst({
+		where: {
+			toEmployeeId: runnerId,
+			status: HandoverStatus.PENDING,
+			expiresAt: { gt: now },
+		},
+		select: { id: true },
+	});
+}
+
+export async function findPendingHandoverForVehicle(
+	client: CustodyTransactionClient,
+	vehicleId: string,
+): Promise<HandoverRecord | null> {
+	return client.vehicleHandover.findFirst({
+		where: { vehicleId, status: HandoverStatus.PENDING },
+		orderBy: { createdAt: 'desc' },
+		select: handoverSelect,
+	});
+}
+
+export async function findLatestAcceptedPickup(
+	client: CustodyTransactionClient,
+	vehicleId: string,
+	runnerId: string,
+): Promise<{ targetLocationId: string | null } | null> {
+	return client.vehicleHandover.findFirst({
+		where: {
+			vehicleId,
+			fromType: 'LOCATION',
+			toType: 'EMPLOYEE',
+			toEmployeeId: runnerId,
+			status: HandoverStatus.ACCEPTED,
+		},
+		orderBy: { respondedAt: 'desc' },
+		select: { targetLocationId: true },
+	});
+}
+
+export async function expireStaleHandoversForVehicle(
+	client: CustodyTransactionClient,
+	vehicleId: string,
+	now: Date,
+): Promise<number> {
+	// Lazy timeout cleanup keeps re-initiation unblocked without a background job.
+	const result = await client.vehicleHandover.updateMany({
+		where: {
+			vehicleId,
+			status: HandoverStatus.PENDING,
+			expiresAt: { lte: now },
+		},
+		data: { status: HandoverStatus.EXPIRED },
+	});
+	return result.count;
+}
+
+export async function markHandoverExpired(
+	client: CustodyTransactionClient,
+	handoverId: string,
+	now: Date,
+): Promise<boolean> {
+	const result = await client.vehicleHandover.updateMany({
+		where: {
+			id: handoverId,
+			status: HandoverStatus.PENDING,
+			expiresAt: { lte: now },
+		},
+		data: { status: HandoverStatus.EXPIRED },
+	});
+	return result.count > 0;
+}
+
+export async function claimHandoverForAcceptance(
+	client: CustodyTransactionClient,
+	handoverId: string,
+	acceptedById: string,
+	now: Date,
+): Promise<boolean> {
+	// Conditional update is the concurrency guard: only one scanner can claim it.
+	const result = await client.vehicleHandover.updateMany({
+		where: {
+			id: handoverId,
+			status: HandoverStatus.PENDING,
+			expiresAt: { gt: now },
+		},
+		data: {
+			status: HandoverStatus.ACCEPTED,
+			respondedById: acceptedById,
+			respondedAt: now,
+		},
+	});
+	return result.count === 1;
+}
+
 export async function createHandoverRecord(
-	database: DatabaseService,
+	client: CustodyTransactionClient,
 	input: CreateHandoverRecordInput,
 ): Promise<HandoverRecord> {
 	try {
-		return await database.client.vehicleHandover.create({
+		return await client.vehicleHandover.create({
 			data: {
 				vehicleId: input.vehicleId,
 				fromType: input.fromType,
@@ -111,8 +297,10 @@ export async function createHandoverRecord(
 				toType: input.toType,
 				toLocationId: input.toLocationId,
 				toEmployeeId: input.toEmployeeId,
+				targetLocationId: input.targetLocationId,
 				initiatedById: input.initiatedById,
 				remarks: input.remarks,
+				expiresAt: input.expiresAt,
 				status: HandoverStatus.PENDING,
 			},
 			select: handoverSelect,
@@ -129,4 +317,71 @@ export async function createHandoverRecord(
 
 		throw error;
 	}
+}
+
+export async function updateVehicleCustodyForAcceptance(
+	client: CustodyTransactionClient,
+	input: UpdateVehicleCustodyInput,
+): Promise<boolean> {
+	// Conditional update ensures the vehicle still has the exact source custody
+	// observed by the handover; concurrent custody changes abort the transaction.
+	const result = await client.vehicle.updateMany({
+		where: {
+			id: input.vehicleId,
+			status: { not: VehicleStatus.SOLD },
+			currentLocationId: input.fromType === 'LOCATION' ? input.fromLocationId : null,
+			currentCustodianId: input.fromType === 'EMPLOYEE' ? input.fromEmployeeId : null,
+		},
+		data:
+			input.toType === 'LOCATION'
+				? {
+						currentLocationId: input.toLocationId,
+						currentCustodianId: null,
+						status: input.nextStatus,
+					}
+				: {
+						currentLocationId: null,
+						currentCustodianId: input.toEmployeeId,
+						status: input.nextStatus,
+					},
+	});
+	return result.count === 1;
+}
+
+export async function createVehicleMovement(
+	client: CustodyTransactionClient,
+	input: CreateVehicleMovementInput,
+): Promise<void> {
+	await client.vehicleMovement.create({
+		data: {
+			vehicleId: input.vehicleId,
+			handoverId: input.handoverId,
+			fromType: input.fromType,
+			fromLocationId: input.fromLocationId,
+			fromEmployeeId: input.fromEmployeeId,
+			toType: input.toType,
+			toLocationId: input.toLocationId,
+			toEmployeeId: input.toEmployeeId,
+			initiatedById: input.initiatedById,
+			acceptedById: input.acceptedById,
+			remarks: input.remarks,
+			movedAt: input.movedAt,
+		},
+	});
+}
+
+export async function createVehicleStatusHistory(
+	client: CustodyTransactionClient,
+	input: CreateVehicleStatusHistoryInput,
+): Promise<void> {
+	await client.vehicleStatusHistory.create({
+		data: {
+			vehicleId: input.vehicleId,
+			handoverId: input.handoverId,
+			fromStatus: input.fromStatus,
+			toStatus: input.toStatus,
+			changedById: input.changedById,
+			changedAt: input.changedAt,
+		},
+	});
 }

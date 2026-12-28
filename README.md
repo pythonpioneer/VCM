@@ -176,19 +176,26 @@ Web routes are `/login`, `/employees`, and `/profile`. Mobile uses `/login`, `/(
 
 ## API endpoints
 
-| Method | Path             | Purpose                                                                                              |
-| ------ | ---------------- | ---------------------------------------------------------------------------------------------------- |
-| GET    | `/live`          | Liveness probe                                                                                       |
-| GET    | `/health`        | Readiness probe (checks Postgres and Redis)                                                          |
-| GET    | `/ready`         | Readiness probe (checks Postgres and Redis)                                                          |
-| GET    | `/startup`       | Startup probe (checks Postgres and Redis)                                                            |
-| POST   | `/auth/login`    | Authenticate with `identifier` and `password`; returns tokens and the employee summary               |
-| POST   | `/auth/refresh`  | Rotate the refresh token via HttpOnly cookie (web) or JSON `refreshToken` body (mobile)              |
-| POST   | `/auth/logout`   | Revoke the session refresh token                                                                     |
-| GET    | `/employees`     | Authenticated employee directory; supports `search`, `locationCode`, `locationName`; returns `{ employees, total }` |
-| GET    | `/employees/me`  | Current authenticated employee profile                                                               |
-| POST   | `/employees`     | Create an employee with an active location (requires `ADMIN`)                                        |
-| GET    | `/locations`     | List configured operational locations; returns `{ locations, total }`                                |
+| Method | Path                         | Purpose                                                                                                             |
+| ------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/live`                      | Liveness probe                                                                                                      |
+| GET    | `/health`                    | Readiness probe (checks Postgres and Redis)                                                                         |
+| GET    | `/ready`                     | Readiness probe (checks Postgres and Redis)                                                                         |
+| GET    | `/startup`                   | Startup probe (checks Postgres and Redis)                                                                           |
+| POST   | `/auth/login`                | Authenticate with `identifier` and `password`; returns tokens and the employee summary                              |
+| POST   | `/auth/refresh`              | Rotate the refresh token via HttpOnly cookie (web) or JSON `refreshToken` body (mobile)                             |
+| POST   | `/auth/logout`               | Revoke the session refresh token                                                                                    |
+| GET    | `/employees`                 | Authenticated employee directory; supports `search`, `locationCode`, `locationName`; returns `{ employees, total }` |
+| GET    | `/employees/me`              | Current authenticated employee profile                                                                              |
+| POST   | `/employees`                 | Create an employee with an active location (requires `ADMIN`)                                                       |
+| GET    | `/locations`                 | List configured operational locations; returns `{ locations, total }`                                               |
+| GET    | `/vehicles`                  | List vehicles with role/location scoping, search/filter/sort, and Redis caching                                     |
+| POST   | `/vehicles`                  | Register a vehicle; assigns it to the procurement location with no employee custodian                               |
+| GET    | `/vehicles/:vehicleId`       | Get vehicle details (ADMIN/OPERATIONS_MANAGER)                                                                      |
+| GET    | `/vehicles/:vehicleId/qr`    | Get vehicle QR payload, which is the vehicle ID itself                                                              |
+| POST   | `/custody/handovers`         | Location staff or admin/OM dispatch a vehicle to a runner with an intended destination and 10-minute timer          |
+| POST   | `/custody/handovers/dropoff` | Runner scans the assigned destination location QR to create the runner→location handover                            |
+| POST   | `/custody/handovers/accept`  | Runner or destination location staff/admin/OM scan the bike QR to accept custody                                    |
 
 Protected endpoints require authentication and role permissions on the API; the frontends do not enforce access on their own.
 
@@ -200,9 +207,20 @@ Login identifiers resolve deterministically: email (case-insensitive) takes prec
 
 `GET /employees/me` uses Redis cache-aside with a 6-hour TTL per employee (`employees:me:v1:<employeeId>`). It is TTL-only for now because employee profiles are not editable yet; future admin profile/deactivation updates must invalidate the affected key. Redis read/write failures are logged and do not fail the request; stale profile data is bounded by the TTL.
 
+## Custody transfer flow
+
+QR payloads are entity UUIDs (no separate QR columns): vehicles use `Vehicle.id`, runners use `Employee.id`, and destinations use `Location.id`. `ADMIN`/`OPERATIONS_MANAGER` may initiate dispatch and accept location arrivals, but never act as a runner. Runners hold at most one vehicle at a time (enforced by a partial unique index).
+
+1. Location staff initiate dispatch with vehicle ID, runner ID, and destination location ID. A pending `LOCATION → EMPLOYEE` handover is created and expires after 10 minutes; vehicle custody is unchanged.
+2. The assigned runner scans the bike QR via `/custody/handovers/accept`. Custody moves to the runner, status becomes `IN_TRANSIT`, and a movement + status history row is written atomically.
+3. At the destination, the runner scans the location QR via `/custody/handovers/dropoff`. The location must match the dispatch destination; a pending `EMPLOYEE → LOCATION` handover expires after 10 minutes.
+4. Destination location staff (or admin/OM) accept by scanning the bike QR. Custody moves to the location and status derives from location type (`WAREHOUSE`/`YARD`/`STORE → IN_INVENTORY`, `WORKSHOP → UNDER_REPAIR`, `PROCUREMENT_POINT → PROCURED`).
+
+Expired pending handovers are lazily marked `EXPIRED`; acceptance returns `410` and requires re-initiation. Handover lifecycle rows retain initiation/acceptance/expiry actors and timestamps; `vehicle_movements` and `vehicle_status_history` are immutable snapshots written on acceptance.
+
 ## Database (Prisma)
 
-The schema defines `Employee` and `Location` with committed Prisma migrations under `packages/database/prisma/migrations`. `Employee.phone` has a nullable unique index; applying the migration fails if existing rows contain duplicate phone numbers.
+The schema defines `Employee`, `Location`, `Vehicle`, `VehicleHandover`, `VehicleMovement`, and `VehicleStatusHistory` with committed Prisma migrations under `packages/database/prisma/migrations`. `Employee.phone` has a nullable unique index; applying the migration fails if existing rows contain duplicate phone numbers.
 
 ```bash
 pnpm --filter @vcm/database db:generate

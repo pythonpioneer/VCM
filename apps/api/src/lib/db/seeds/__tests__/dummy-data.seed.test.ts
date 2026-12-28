@@ -30,7 +30,6 @@ interface StoredEmployee {
 	name: string;
 	email: string;
 	passwordHash: string;
-	qrCode: string;
 	role: EmployeeRole;
 	locationId?: string;
 	isActive: boolean;
@@ -46,7 +45,6 @@ interface StoredVehicle {
 	model: string;
 	variant?: string | null;
 	color?: string | null;
-	qrCode: string;
 	status: VehicleStatus;
 	procurementLocationId: string;
 	registeredById: string;
@@ -132,7 +130,6 @@ function createFakeSeedClient(): FakeSeedClient {
 						(employee) =>
 							employee.employeeCode === item.employeeCode ||
 							employee.email === item.email ||
-							employee.qrCode === item.qrCode ||
 							employee.id === item.id,
 					);
 					if (skipDuplicates && conflicts) {
@@ -144,7 +141,6 @@ function createFakeSeedClient(): FakeSeedClient {
 						name: item.name,
 						email: item.email,
 						passwordHash: item.passwordHash,
-						qrCode: item.qrCode ?? '',
 						// Prisma makes role optional when schema provides a default; mirror schema default.
 						role: item.role ?? EmployeeRoleEnum.VIEWER,
 						locationId: item.locationId ?? undefined,
@@ -173,7 +169,6 @@ function createFakeSeedClient(): FakeSeedClient {
 							vehicle.chassisNumber === item.chassisNumber ||
 							vehicle.engineNumber === item.engineNumber ||
 							vehicle.registrationNumber === item.registrationNumber ||
-							vehicle.qrCode === item.qrCode ||
 							vehicle.id === item.id,
 					);
 					if (skipDuplicates && conflicts) {
@@ -189,7 +184,6 @@ function createFakeSeedClient(): FakeSeedClient {
 						model: item.model,
 						variant: item.variant ?? null,
 						color: item.color ?? null,
-						qrCode: item.qrCode ?? '',
 						status: item.status ?? ('PROCURED' as VehicleStatus),
 						procurementLocationId: item.procurementLocationId,
 						registeredById: item.registeredById,
@@ -306,12 +300,10 @@ describe('seedDummyData', () => {
 		}
 
 		expect(locationIdByCode.size).toBe(DUMMY_LOCATIONS.length);
-		expect(new Set(fake.employees.map((employee) => employee.qrCode)).size).toBe(
+		expect(new Set(fake.employees.map((employee) => employee.id)).size).toBe(
 			fake.employees.length,
 		);
-		expect(new Set(fake.vehicles.map((vehicle) => vehicle.qrCode)).size).toBe(
-			fake.vehicles.length,
-		);
+		expect(new Set(fake.vehicles.map((vehicle) => vehicle.id)).size).toBe(fake.vehicles.length);
 
 		const hashes = fake.employees.map((employee) => employee.passwordHash);
 		expect(new Set(hashes).size).toBe(fake.employees.length);

@@ -1,28 +1,80 @@
-import type { Static } from '@sinclair/typebox';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import { StatusCode } from '#/constants/statusCode.ts';
 import { HttpError } from '#/lib/errors/http-error.ts';
-import type { createHandoverBodySchema } from './custody.schema.ts';
-import { createHandoverService } from './custody.service.ts';
+import type { HandoverRecord } from './custody.repo.ts';
+import type {
+	AcceptHandoverBody,
+	CreateHandoverBody,
+	DropoffHandoverBody,
+} from './custody.schema.ts';
+import {
+	acceptHandoverService,
+	createHandoverService,
+	dropoffHandoverService,
+} from './custody.service.ts';
 
-export type CreateHandoverBody = Static<typeof createHandoverBodySchema>;
-
-export async function createHandoverController(
-	request: FastifyRequest<{
-		Body: CreateHandoverBody;
-	}>,
-	reply: FastifyReply,
-) {
+function requireEmployeeId(request: FastifyRequest): NonNullable<FastifyRequest['auth']> {
 	const auth = request.auth;
 	if (!auth) {
 		throw new HttpError(StatusCode.UNAUTHORIZED, 'Authentication required');
 	}
+	return auth;
+}
 
+function toHandoverResponse(handover: HandoverRecord) {
+	return {
+		id: handover.id,
+		vehicleId: handover.vehicleId,
+		status: handover.status,
+		fromType: handover.fromType,
+		fromLocationId: handover.fromLocationId,
+		fromEmployeeId: handover.fromEmployeeId,
+		toType: handover.toType,
+		toLocationId: handover.toLocationId,
+		toEmployeeId: handover.toEmployeeId,
+		targetLocationId: handover.targetLocationId,
+		initiatedById: handover.initiatedById,
+		respondedById: handover.respondedById,
+		remarks: handover.remarks,
+		expiresAt: handover.expiresAt.toISOString(),
+		createdAt: handover.createdAt.toISOString(),
+		respondedAt: handover.respondedAt?.toISOString() ?? null,
+	};
+}
+
+export async function createHandoverController(
+	request: FastifyRequest<{ Body: CreateHandoverBody }>,
+	reply: FastifyReply,
+) {
+	const auth = requireEmployeeId(request);
 	const handover = await createHandoverService(request.server.database, auth, request.body);
-
 	return reply.code(StatusCode.CREATED).send({
 		success: true,
-		data: handover,
+		data: toHandoverResponse(handover),
+	});
+}
+
+export async function dropoffHandoverController(
+	request: FastifyRequest<{ Body: DropoffHandoverBody }>,
+	reply: FastifyReply,
+) {
+	const auth = requireEmployeeId(request);
+	const handover = await dropoffHandoverService(request.server.database, auth, request.body);
+	return reply.code(StatusCode.CREATED).send({
+		success: true,
+		data: toHandoverResponse(handover),
+	});
+}
+
+export async function acceptHandoverController(
+	request: FastifyRequest<{ Body: AcceptHandoverBody }>,
+	reply: FastifyReply,
+) {
+	const auth = requireEmployeeId(request);
+	const handover = await acceptHandoverService(request.server.database, auth, request.body);
+	return reply.code(StatusCode.OK).send({
+		success: true,
+		data: toHandoverResponse(handover),
 	});
 }

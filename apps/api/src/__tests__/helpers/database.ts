@@ -77,12 +77,49 @@ export interface VehicleCreateArgs {
 
 export type VehicleCreate = (args: VehicleCreateArgs) => Promise<unknown>;
 
+export interface VehicleFindFirstQuery {
+	where?: Record<string, unknown>;
+	select?: Record<string, boolean>;
+}
+
+export type VehicleFindFirst = (query: VehicleFindFirstQuery) => Promise<unknown>;
+
+export interface VehicleUpdateManyArgs {
+	where?: Record<string, unknown>;
+	data: Record<string, unknown>;
+}
+
+export type VehicleUpdateMany = (args: VehicleUpdateManyArgs) => Promise<{ count: number }>;
+
 export interface VehicleHandoverCreateArgs {
 	data: Record<string, unknown>;
 	select?: Record<string, boolean>;
 }
 
 export type VehicleHandoverCreate = (args: VehicleHandoverCreateArgs) => Promise<unknown>;
+
+export interface VehicleHandoverFindFirstQuery {
+	where?: Record<string, unknown>;
+	orderBy?: Record<string, 'asc' | 'desc'>;
+	select?: Record<string, boolean>;
+}
+
+export type VehicleHandoverFindFirst = (query: VehicleHandoverFindFirstQuery) => Promise<unknown>;
+
+export interface VehicleHandoverUpdateManyArgs {
+	where?: Record<string, unknown>;
+	data: Record<string, unknown>;
+}
+
+export type VehicleHandoverUpdateMany = (
+	args: VehicleHandoverUpdateManyArgs,
+) => Promise<{ count: number }>;
+
+export interface RecordCreateArgs {
+	data: Record<string, unknown>;
+}
+
+export type RecordCreate = (args: RecordCreateArgs) => Promise<unknown>;
 
 export interface RefreshTokenCreateArgs {
 	data: { employeeId: string; tokenHash: string; expiresAt: Date };
@@ -118,7 +155,13 @@ export interface FakeDatabaseOptions {
 	vehicleCount?: VehicleCount;
 	vehicleFindUnique?: VehicleFindUnique;
 	vehicleCreate?: VehicleCreate;
+	vehicleFindFirst?: VehicleFindFirst;
+	vehicleUpdateMany?: VehicleUpdateMany;
 	vehicleHandoverCreate?: VehicleHandoverCreate;
+	vehicleHandoverFindFirst?: VehicleHandoverFindFirst;
+	vehicleHandoverUpdateMany?: VehicleHandoverUpdateMany;
+	vehicleMovementCreate?: RecordCreate;
+	vehicleStatusHistoryCreate?: RecordCreate;
 	refreshTokenCreate?: (args: RefreshTokenCreateArgs) => Promise<unknown>;
 	refreshTokenFindUnique?: (args: RefreshTokenFindUniqueArgs) => Promise<unknown>;
 	refreshTokenUpdateMany?: (args: RefreshTokenUpdateManyArgs) => Promise<{ count: number }>;
@@ -152,11 +195,31 @@ export function createFakeDatabaseService(
 			? {}
 			: { findUnique: options.vehicleFindUnique }),
 		...(options?.vehicleCreate === undefined ? {} : { create: options.vehicleCreate }),
+		...(options?.vehicleFindFirst === undefined ? {} : { findFirst: options.vehicleFindFirst }),
+		...(options?.vehicleUpdateMany === undefined
+			? {}
+			: { updateMany: options.vehicleUpdateMany }),
 	};
 	const vehicleHandover = {
 		...(options?.vehicleHandoverCreate === undefined
 			? {}
 			: { create: options.vehicleHandoverCreate }),
+		...(options?.vehicleHandoverFindFirst === undefined
+			? {}
+			: { findFirst: options.vehicleHandoverFindFirst }),
+		...(options?.vehicleHandoverUpdateMany === undefined
+			? {}
+			: { updateMany: options.vehicleHandoverUpdateMany }),
+	};
+	const vehicleMovement = {
+		...(options?.vehicleMovementCreate === undefined
+			? {}
+			: { create: options.vehicleMovementCreate }),
+	};
+	const vehicleStatusHistory = {
+		...(options?.vehicleStatusHistoryCreate === undefined
+			? {}
+			: { create: options.vehicleStatusHistoryCreate }),
 	};
 	const refreshToken = {
 		...(options?.refreshTokenCreate === undefined
@@ -174,6 +237,8 @@ export function createFakeDatabaseService(
 		location,
 		vehicle,
 		vehicleHandover,
+		vehicleMovement,
+		vehicleStatusHistory,
 		refreshToken,
 		$transaction: async (callback: unknown) => {
 			if (typeof callback !== 'function') {

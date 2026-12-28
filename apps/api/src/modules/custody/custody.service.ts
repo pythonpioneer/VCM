@@ -1,4 +1,10 @@
-import { CustodyType, EmployeeRole, LocationType, VehicleStatus } from '@vcm/database/client';
+import {
+	CustodyType,
+	EmployeeRole,
+	HandoverStatus,
+	LocationType,
+	VehicleStatus,
+} from '@vcm/database/client';
 
 import { StatusCode } from '#/constants/statusCode.ts';
 import type { DatabaseService } from '#/lib/db/database.ts';
@@ -6,113 +12,179 @@ import { HttpError } from '#/lib/errors/http-error.ts';
 import type { AuthContext } from '#/types/fastify.ts';
 
 import {
+	claimHandoverForAcceptance,
 	createHandoverRecord,
+	createVehicleMovement,
+	createVehicleStatusHistory,
+	expireStaleHandoversForVehicle,
 	findEmployeeForHandover,
+	findLatestAcceptedPickup,
+	findLivePendingHandoverForRunner,
 	findLocationForHandover,
+	findPendingHandoverForVehicle,
+	findRunnerCustodyVehicle,
 	findVehicleForHandover,
+	type HandoverRecord,
+	markHandoverExpired,
+	updateVehicleCustodyForAcceptance,
 } from './custody.repo.ts';
 
-import type { CreateHandoverBody } from './custody.schema.ts';
+import type {
+	AcceptHandoverBody,
+	CreateHandoverBody,
+	DropoffHandoverBody,
+} from './custody.schema.ts';
 
-const LOCATION_EMPLOYEE_ROLES = [
+// Recipients must scan within this window or the initiator must start again.
+export const HANDOVER_TTL_MS = 10 * 60 * 1000;
+
+const LOCATION_EMPLOYEE_ROLES: readonly EmployeeRole[] = [
 	EmployeeRole.WAREHOUSE_EMPLOYEE,
 	EmployeeRole.WORKSHOP_EMPLOYEE,
 	EmployeeRole.SHOWROOM_EMPLOYEE,
-] as const;
+];
+
+function isLocationEmployeeRole(role: EmployeeRole): boolean {
+	return LOCATION_EMPLOYEE_ROLES.includes(role);
+}
+
+function isGlobalCustodyManager(role: EmployeeRole): boolean {
+	return role === EmployeeRole.ADMIN || role === EmployeeRole.OPERATIONS_MANAGER;
+}
+
+function requireRole(auth: AuthContext): EmployeeRole {
+	if (!auth.role) {
+		throw new HttpError(StatusCode.UNAUTHORIZED, 'Authentication required');
+	}
+	return auth.role;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function getPrismaErrorCode(error: unknown): string | undefined {
+	return isRecord(error) && typeof error.code === 'string' ? error.code : undefined;
+}
+
+function rethrowWriteError(error: unknown, conflictMessage: string): never {
+	if (error instanceof HttpError) {
+		throw error;
+	}
+	const code = getPrismaErrorCode(error);
+	if (code === 'P2002') {
+		throw new HttpError(StatusCode.CONFLICT, conflictMessage);
+	}
+	if (code === 'P2003') {
+		throw new HttpError(StatusCode.BAD_REQUEST, 'Referenced custody record is invalid');
+	}
+	throw error;
+}
 
 function normalizeRemarks(remarks: string | undefined): string | null {
 	const normalized = remarks?.trim();
 	return normalized ? normalized : null;
 }
 
-function assertCanInitiateHandover(
-	auth: AuthContext,
-	vehicle: {
-		currentLocationId: string | null;
-		currentCustodianId: string | null;
-	},
-): void {
-	const role = auth.role;
+function getHandoverExpiry(now: Date): Date {
+	return new Date(now.getTime() + HANDOVER_TTL_MS);
+}
 
-	if (!role) {
-		throw new HttpError(StatusCode.UNAUTHORIZED, 'Authentication required');
-	}
-
-	// Administrators and operations managers have global transfer access.
-	if (role === EmployeeRole.ADMIN || role === EmployeeRole.OPERATIONS_MANAGER) {
+function assertCanDispatch(role: EmployeeRole, auth: AuthContext, sourceLocationId: string): void {
+	if (isGlobalCustodyManager(role)) {
 		return;
 	}
-
-	// A runner can transfer only vehicles currently assigned to them.
-	if (role === EmployeeRole.RUNNER) {
-		if (vehicle.currentCustodianId !== auth.employeeId) {
-			throw new HttpError(
-				StatusCode.FORBIDDEN,
-				'You are not the current custodian of this vehicle',
-			);
-		}
-
-		return;
-	}
-
-	// Location employees can transfer vehicles belonging to their location.
-	if (LOCATION_EMPLOYEE_ROLES.includes(role as (typeof LOCATION_EMPLOYEE_ROLES)[number])) {
-		if (!auth.locationId || vehicle.currentLocationId !== auth.locationId) {
+	if (isLocationEmployeeRole(role)) {
+		if (!auth.locationId || auth.locationId !== sourceLocationId) {
 			throw new HttpError(
 				StatusCode.FORBIDDEN,
 				'Vehicle does not belong to your assigned location',
 			);
 		}
-
 		return;
 	}
-
 	throw new HttpError(StatusCode.FORBIDDEN, 'You are not allowed to initiate vehicle handovers');
 }
 
-function getSourceCustody(vehicle: {
-	currentLocationId: string | null;
-	currentCustodianId: string | null;
-}) {
-	const { currentLocationId, currentCustodianId } = vehicle;
-
-	if (currentLocationId && !currentCustodianId) {
-		return {
-			fromType: CustodyType.LOCATION,
-			fromLocationId: currentLocationId,
-			fromEmployeeId: null,
-		};
+function assertCanAcceptHandover(
+	role: EmployeeRole,
+	auth: AuthContext,
+	handover: HandoverRecord,
+): void {
+	if (handover.toType === CustodyType.EMPLOYEE) {
+		// Admin/OM explicitly cannot act as runners; only the assigned runner can pick up.
+		if (role !== EmployeeRole.RUNNER || handover.toEmployeeId !== auth.employeeId) {
+			throw new HttpError(
+				StatusCode.FORBIDDEN,
+				'Only the assigned runner can accept this handover',
+			);
+		}
+		return;
 	}
 
-	if (currentCustodianId && !currentLocationId) {
-		return {
-			fromType: CustodyType.EMPLOYEE,
-			fromLocationId: null,
-			fromEmployeeId: currentCustodianId,
-		};
+	// Location recipients can include global managers accepting on the location's behalf.
+	if (isGlobalCustodyManager(role)) {
+		return;
 	}
+	if (isLocationEmployeeRole(role)) {
+		if (!auth.locationId || auth.locationId !== handover.toLocationId) {
+			throw new HttpError(
+				StatusCode.FORBIDDEN,
+				'Handover is not assigned to your assigned location',
+			);
+		}
+		return;
+	}
+	throw new HttpError(StatusCode.FORBIDDEN, 'You are not allowed to accept this handover');
+}
 
-	// The DB CHECK should prevent this, but keep a defensive domain guard.
-	throw new HttpError(
-		StatusCode.CONFLICT,
-		'Vehicle does not have a valid current custody assignment',
-	);
+function assertWorkflowMatchesTarget(handover: HandoverRecord): void {
+	if (handover.toType === CustodyType.EMPLOYEE) {
+		if (handover.fromType !== CustodyType.LOCATION || !handover.toEmployeeId) {
+			throw new HttpError(StatusCode.CONFLICT, 'Handover does not describe a runner pickup');
+		}
+		return;
+	}
+	if (handover.fromType !== CustodyType.EMPLOYEE || !handover.toLocationId) {
+		throw new HttpError(StatusCode.CONFLICT, 'Handover does not describe a location dropoff');
+	}
+}
+
+function assertVehicleMatchesSource(
+	vehicle: { currentLocationId: string | null; currentCustodianId: string | null },
+	handover: HandoverRecord,
+): void {
+	if (handover.fromType === CustodyType.LOCATION) {
+		if (
+			handover.fromLocationId === null ||
+			vehicle.currentLocationId !== handover.fromLocationId ||
+			vehicle.currentCustodianId !== null
+		) {
+			throw new HttpError(
+				StatusCode.CONFLICT,
+				'Vehicle custody changed since this handover was initiated',
+			);
+		}
+		return;
+	}
+	if (
+		handover.fromEmployeeId === null ||
+		vehicle.currentCustodianId !== handover.fromEmployeeId ||
+		vehicle.currentLocationId !== null
+	) {
+		throw new HttpError(
+			StatusCode.CONFLICT,
+			'Vehicle custody changed since this handover was initiated',
+		);
+	}
 }
 
 /**
- * Derives the vehicle status that will be applied on handover acceptance.
- * Status is intentionally not mutated at initiation; acceptance owns the
- * atomic custody+status transition.
+ * Maps a destination location type to the vehicle status applied on acceptance.
+ * Customer handoffs belong to the sales workflow and are rejected here.
  */
-export function deriveVehicleStatusForAcceptedHandover(
-	destination: { toType: 'EMPLOYEE' } | { toType: 'LOCATION'; locationType: LocationType },
-): VehicleStatus {
-	// Runner has the vehcile custody
-	if (destination.toType === 'EMPLOYEE') {
-		return VehicleStatus.IN_TRANSIT;
-	}
-
-	switch (destination.locationType) {
+export function deriveVehicleStatusForLocationType(locationType: LocationType): VehicleStatus {
+	switch (locationType) {
 		case LocationType.PROCUREMENT_POINT:
 			return VehicleStatus.PROCURED;
 		case LocationType.WORKSHOP:
@@ -122,13 +194,12 @@ export function deriveVehicleStatusForAcceptedHandover(
 		case LocationType.STORE:
 			return VehicleStatus.IN_INVENTORY;
 		case LocationType.CUSTOMER:
-			// Customer handoff is a sales operation; custody transfer must not sell.
 			throw new HttpError(
 				StatusCode.BAD_REQUEST,
 				'Customer transfers must use the sales workflow',
 			);
 		default: {
-			const exhaustive: never = destination.locationType;
+			const exhaustive: never = locationType;
 			throw new Error(`Unsupported location type: ${exhaustive}`);
 		}
 	}
@@ -138,79 +209,293 @@ export async function createHandoverService(
 	database: DatabaseService,
 	auth: AuthContext,
 	input: CreateHandoverBody,
-) {
-	const vehicle = await findVehicleForHandover(database, input.vehicleId);
+): Promise<HandoverRecord> {
+	const actorRole = requireRole(auth);
 
-	if (!vehicle) {
-		throw new HttpError(StatusCode.NOT_FOUND, 'Vehicle not found');
-	}
+	try {
+		return await database.client.$transaction(async (tx) => {
+			const now = new Date();
+			const vehicle = await findVehicleForHandover(tx, input.vehicleId);
 
-	if (vehicle.status === 'SOLD') {
-		throw new HttpError(StatusCode.CONFLICT, 'Sold vehicles cannot be transferred');
-	}
+			if (!vehicle) {
+				throw new HttpError(StatusCode.NOT_FOUND, 'Vehicle not found');
+			}
+			if (vehicle.status === VehicleStatus.SOLD) {
+				throw new HttpError(StatusCode.CONFLICT, 'Sold vehicles cannot be transferred');
+			}
+			if (!vehicle.currentLocationId || vehicle.currentCustodianId !== null) {
+				throw new HttpError(
+					StatusCode.CONFLICT,
+					'Vehicle is not currently held at a location',
+				);
+			}
+			assertCanDispatch(actorRole, auth, vehicle.currentLocationId);
 
-	assertCanInitiateHandover(auth, vehicle);
+			const runner = await findEmployeeForHandover(tx, input.runnerId);
+			if (!runner?.isActive || runner.role !== EmployeeRole.RUNNER) {
+				throw new HttpError(
+					StatusCode.BAD_REQUEST,
+					'Destination runner not found or inactive',
+				);
+			}
 
-	// Source is derived from the persisted vehicle custody, never from client input.
-	const source = getSourceCustody(vehicle);
+			const destination = await findLocationForHandover(tx, input.destinationLocationId);
+			if (!destination?.isActive) {
+				throw new HttpError(
+					StatusCode.BAD_REQUEST,
+					'Destination location not found or inactive',
+				);
+			}
+			// Validate destination eligibility and status mapping before creating the request.
+			deriveVehicleStatusForLocationType(destination.type);
 
-	if (input.toType === 'LOCATION') {
-		const location = await findLocationForHandover(database, input.toLocationId);
+			if (destination.id === vehicle.currentLocationId) {
+				throw new HttpError(
+					StatusCode.BAD_REQUEST,
+					'Vehicle is already at the destination location',
+				);
+			}
 
-		if (!location?.isActive) {
-			throw new HttpError(
-				StatusCode.BAD_REQUEST,
-				'Destination location not found or inactive',
-			);
-		}
+			const runnerCustody = await findRunnerCustodyVehicle(tx, runner.id);
+			if (runnerCustody) {
+				throw new HttpError(StatusCode.CONFLICT, 'Runner already has a vehicle in custody');
+			}
 
-		const locationType = location.type as LocationType;
-		// Validate destination/status mapping now so invalid workflows fail early.
-		deriveVehicleStatusForAcceptedHandover({ toType: 'LOCATION', locationType });
+			const runnerPending = await findLivePendingHandoverForRunner(tx, runner.id, now);
+			if (runnerPending) {
+				throw new HttpError(StatusCode.CONFLICT, 'Runner already has a pending handover');
+			}
 
-		if (source.fromType === CustodyType.LOCATION && source.fromLocationId === location.id) {
-			throw new HttpError(StatusCode.BAD_REQUEST, 'Vehicle is already at this location');
-		}
+			// Expire a timed-out request for this vehicle before replacing it.
+			await expireStaleHandoversForVehicle(tx, vehicle.id, now);
 
-		// Pending handover records intent only; vehicle custody/status remains unchanged.
-		return createHandoverRecord(database, {
-			vehicleId: vehicle.id,
-			...source,
-			toType: CustodyType.LOCATION,
-			toLocationId: location.id,
-			toEmployeeId: null,
-			initiatedById: auth.employeeId,
-			remarks: normalizeRemarks(input.remarks),
+			return createHandoverRecord(tx, {
+				vehicleId: vehicle.id,
+				fromType: CustodyType.LOCATION,
+				fromLocationId: vehicle.currentLocationId,
+				fromEmployeeId: null,
+				toType: CustodyType.EMPLOYEE,
+				toLocationId: null,
+				toEmployeeId: runner.id,
+				targetLocationId: destination.id,
+				initiatedById: auth.employeeId,
+				remarks: normalizeRemarks(input.remarks),
+				expiresAt: getHandoverExpiry(now),
+			});
 		});
+	} catch (error) {
+		rethrowWriteError(error, 'A pending handover already exists for this vehicle');
 	}
+}
 
-	const employee = await findEmployeeForHandover(database, input.toEmployeeId);
-
-	if (!employee?.isActive) {
-		throw new HttpError(StatusCode.BAD_REQUEST, 'Destination employee not found or inactive');
-	}
-
-	if (employee.role !== EmployeeRole.RUNNER) {
+export async function dropoffHandoverService(
+	database: DatabaseService,
+	auth: AuthContext,
+	input: DropoffHandoverBody,
+): Promise<HandoverRecord> {
+	const actorRole = requireRole(auth);
+	if (actorRole !== EmployeeRole.RUNNER) {
 		throw new HttpError(
-			StatusCode.BAD_REQUEST,
-			'Only runners can receive individual vehicle custody',
+			StatusCode.FORBIDDEN,
+			'Only the assigned runner can initiate a location dropoff',
 		);
 	}
 
-	deriveVehicleStatusForAcceptedHandover({ toType: 'EMPLOYEE' });
+	try {
+		return await database.client.$transaction(async (tx) => {
+			const now = new Date();
+			const vehicle = await findRunnerCustodyVehicle(tx, auth.employeeId);
 
-	if (source.fromType === CustodyType.EMPLOYEE && source.fromEmployeeId === employee.id) {
-		throw new HttpError(StatusCode.BAD_REQUEST, 'Vehicle is already assigned to this runner');
+			if (!vehicle) {
+				throw new HttpError(StatusCode.CONFLICT, 'No vehicle is currently in your custody');
+			}
+			if (vehicle.status === VehicleStatus.SOLD) {
+				throw new HttpError(StatusCode.CONFLICT, 'Sold vehicles cannot be transferred');
+			}
+			if (
+				vehicle.currentCustodianId !== auth.employeeId ||
+				vehicle.currentLocationId !== null
+			) {
+				throw new HttpError(StatusCode.CONFLICT, 'Vehicle is not currently held by you');
+			}
+
+			const location = await findLocationForHandover(tx, input.locationId);
+			if (!location?.isActive) {
+				throw new HttpError(
+					StatusCode.BAD_REQUEST,
+					'Destination location not found or inactive',
+				);
+			}
+			deriveVehicleStatusForLocationType(location.type);
+
+			// The destination was fixed when dispatch was initiated; the runner must
+			// scan that exact location QR at arrival.
+			const pickup = await findLatestAcceptedPickup(tx, vehicle.id, auth.employeeId);
+			if (!pickup?.targetLocationId) {
+				throw new HttpError(
+					StatusCode.CONFLICT,
+					'No assigned delivery destination found for this vehicle',
+				);
+			}
+			if (pickup.targetLocationId !== location.id) {
+				throw new HttpError(
+					StatusCode.BAD_REQUEST,
+					'Scanned location does not match the assigned destination',
+				);
+			}
+
+			await expireStaleHandoversForVehicle(tx, vehicle.id, now);
+
+			return createHandoverRecord(tx, {
+				vehicleId: vehicle.id,
+				fromType: CustodyType.EMPLOYEE,
+				fromLocationId: null,
+				fromEmployeeId: auth.employeeId,
+				toType: CustodyType.LOCATION,
+				toLocationId: location.id,
+				toEmployeeId: null,
+				targetLocationId: location.id,
+				initiatedById: auth.employeeId,
+				remarks: null,
+				expiresAt: getHandoverExpiry(now),
+			});
+		});
+	} catch (error) {
+		rethrowWriteError(error, 'A pending handover already exists for this vehicle');
+	}
+}
+
+type AcceptTransactionResult =
+	| { outcome: 'EXPIRED' }
+	| { outcome: 'ACCEPTED'; handover: HandoverRecord };
+
+export async function acceptHandoverService(
+	database: DatabaseService,
+	auth: AuthContext,
+	input: AcceptHandoverBody,
+): Promise<HandoverRecord> {
+	const actorRole = requireRole(auth);
+
+	let result: AcceptTransactionResult;
+	try {
+		result = await database.client.$transaction(async (tx) => {
+			const now = new Date();
+			const vehicle = await findVehicleForHandover(tx, input.vehicleId);
+
+			if (!vehicle) {
+				throw new HttpError(StatusCode.NOT_FOUND, 'Vehicle not found');
+			}
+			if (vehicle.status === VehicleStatus.SOLD) {
+				throw new HttpError(StatusCode.CONFLICT, 'Sold vehicles cannot be transferred');
+			}
+
+			const pending = await findPendingHandoverForVehicle(tx, vehicle.id);
+			if (!pending) {
+				throw new HttpError(
+					StatusCode.CONFLICT,
+					'No pending handover exists for this vehicle',
+				);
+			}
+
+			// Authorization is checked before timeout handling so unrelated users learn nothing.
+			assertCanAcceptHandover(actorRole, auth, pending);
+			assertWorkflowMatchesTarget(pending);
+
+			if (pending.expiresAt.getTime() <= now.getTime()) {
+				// Return (not throw) after committing EXPIRED so the timeout is persisted.
+				await markHandoverExpired(tx, pending.id, now);
+				return { outcome: 'EXPIRED' };
+			}
+
+			assertVehicleMatchesSource(vehicle, pending);
+
+			let nextStatus: VehicleStatus;
+			if (pending.toType === CustodyType.EMPLOYEE) {
+				const heldVehicle = await findRunnerCustodyVehicle(tx, auth.employeeId);
+				if (heldVehicle && heldVehicle.id !== vehicle.id) {
+					throw new HttpError(
+						StatusCode.CONFLICT,
+						'Runner already has a vehicle in custody',
+					);
+				}
+				nextStatus = VehicleStatus.IN_TRANSIT;
+			} else {
+				if (!pending.toLocationId) {
+					throw new HttpError(StatusCode.CONFLICT, 'Handover destination is missing');
+				}
+				const destination = await findLocationForHandover(tx, pending.toLocationId);
+				if (!destination?.isActive) {
+					throw new HttpError(
+						StatusCode.CONFLICT,
+						'Destination location is no longer active',
+					);
+				}
+				nextStatus = deriveVehicleStatusForLocationType(destination.type);
+			}
+
+			const claimed = await claimHandoverForAcceptance(tx, pending.id, auth.employeeId, now);
+			if (!claimed) {
+				throw new HttpError(StatusCode.CONFLICT, 'Handover is no longer pending');
+			}
+
+			const updatedVehicle = await updateVehicleCustodyForAcceptance(tx, {
+				vehicleId: vehicle.id,
+				fromType: pending.fromType,
+				fromLocationId: pending.fromLocationId,
+				fromEmployeeId: pending.fromEmployeeId,
+				toType: pending.toType,
+				toLocationId: pending.toLocationId,
+				toEmployeeId: pending.toEmployeeId,
+				nextStatus,
+			});
+			if (!updatedVehicle) {
+				throw new HttpError(StatusCode.CONFLICT, 'Vehicle custody changed concurrently');
+			}
+
+			// Durable custody history is written in the same transaction as state changes.
+			await createVehicleMovement(tx, {
+				vehicleId: vehicle.id,
+				handoverId: pending.id,
+				fromType: pending.fromType,
+				fromLocationId: pending.fromLocationId,
+				fromEmployeeId: pending.fromEmployeeId,
+				toType: pending.toType,
+				toLocationId: pending.toLocationId,
+				toEmployeeId: pending.toEmployeeId,
+				initiatedById: pending.initiatedById,
+				acceptedById: auth.employeeId,
+				remarks: pending.remarks,
+				movedAt: now,
+			});
+			await createVehicleStatusHistory(tx, {
+				vehicleId: vehicle.id,
+				handoverId: pending.id,
+				fromStatus: vehicle.status,
+				toStatus: nextStatus,
+				changedById: auth.employeeId,
+				changedAt: now,
+			});
+
+			return {
+				outcome: 'ACCEPTED',
+				handover: {
+					...pending,
+					status: HandoverStatus.ACCEPTED,
+					respondedById: auth.employeeId,
+					respondedAt: now,
+				},
+			};
+		});
+	} catch (error) {
+		rethrowWriteError(error, 'Runner already has a vehicle in custody');
 	}
 
-	// Pending handover records intent only; vehicle custody/status remains unchanged.
-	return createHandoverRecord(database, {
-		vehicleId: vehicle.id,
-		...source,
-		toType: CustodyType.EMPLOYEE,
-		toLocationId: null,
-		toEmployeeId: employee.id,
-		initiatedById: auth.employeeId,
-		remarks: normalizeRemarks(input.remarks),
-	});
+	if (result.outcome === 'EXPIRED') {
+		throw new HttpError(
+			StatusCode.GONE,
+			'Handover request has expired. Ask the initiator to start again',
+		);
+	}
+
+	return result.handover;
 }
