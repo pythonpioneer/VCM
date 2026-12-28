@@ -164,6 +164,11 @@ enum CustodyType {
   EMPLOYEE
 }
 
+enum HandoverMedium {
+  RUNNER
+  LOGISTIC_SERVICE
+}
+
 model VehicleHandover {
   id        String @id @default(uuid()) @db.Uuid
   vehicleId String @db.Uuid
@@ -179,8 +184,12 @@ model VehicleHandover {
   // Intended destination selected at dispatch; dropoff phases set it to the destination location.
   targetLocationId String? @db.Uuid
 
-  // Pending handovers not accepted before this instant are expired lazily.
-  expiresAt DateTime @db.Timestamptz(3)
+  // Runner handovers expire; null marks a logistics handover that never expires.
+  expiresAt DateTime? @db.Timestamptz(3)
+
+  // Transport medium and external logistics vehicle number when medium is LOGISTIC_SERVICE.
+  medium                        HandoverMedium @default(RUNNER)
+  logisticServiceVehicleNumber  String?        @db.VarChar(64)
 
   initiatedById String  @db.Uuid
   respondedById String? @db.Uuid
@@ -229,6 +238,10 @@ model VehicleMovement {
   vehicleId  String @db.Uuid
   handoverId String @unique @db.Uuid
 
+  // Preserve how the vehicle moved, including the external logistics vehicle when applicable.
+  medium                        HandoverMedium @default(RUNNER)
+  logisticServiceVehicleNumber  String?        @db.VarChar(64)
+
   fromType       CustodyType
   fromLocationId String?     @db.Uuid
   fromEmployeeId String?     @db.Uuid
@@ -255,7 +268,7 @@ model VehicleMovement {
   @@map("vehicle_movements")
 }
 
-// Immutable audit of vehicle lifecycle status changes caused by custody acceptance.
+// Immutable audit of vehicle lifecycle status changes caused by custody dispatch or acceptance.
 model VehicleStatusHistory {
   id         String @id @default(uuid()) @db.Uuid
   vehicleId  String @db.Uuid

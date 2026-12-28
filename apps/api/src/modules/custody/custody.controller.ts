@@ -26,6 +26,8 @@ function toHandoverResponse(handover: HandoverRecord) {
 	return {
 		id: handover.id,
 		vehicleId: handover.vehicleId,
+		medium: handover.medium,
+		logisticServiceVehicleNumber: handover.logisticServiceVehicleNumber,
 		status: handover.status,
 		fromType: handover.fromType,
 		fromLocationId: handover.fromLocationId,
@@ -37,7 +39,7 @@ function toHandoverResponse(handover: HandoverRecord) {
 		initiatedById: handover.initiatedById,
 		respondedById: handover.respondedById,
 		remarks: handover.remarks,
-		expiresAt: handover.expiresAt.toISOString(),
+		expiresAt: handover.expiresAt?.toISOString() ?? null,
 		createdAt: handover.createdAt.toISOString(),
 		respondedAt: handover.respondedAt?.toISOString() ?? null,
 	};

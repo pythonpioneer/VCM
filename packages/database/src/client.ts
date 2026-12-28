@@ -2,14 +2,15 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client.ts';
 
 export type { Employee, Location } from '../generated/prisma/client.ts';
+export { Prisma } from '../generated/prisma/client.ts';
 export {
 	CustodyType,
 	EmployeeRole,
+	HandoverMedium,
 	HandoverStatus,
 	LocationType,
 	VehicleStatus,
 } from '../generated/prisma/enums.ts';
-export { Prisma } from '../generated/prisma/client.ts';
 export type {
 	EmployeeCreateManyInput,
 	LocationCreateManyInput,

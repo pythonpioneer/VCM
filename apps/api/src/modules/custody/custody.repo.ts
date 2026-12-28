@@ -1,6 +1,7 @@
 import {
 	type CustodyType,
 	type EmployeeRole,
+	type HandoverMedium,
 	HandoverStatus,
 	type LocationType,
 	type Prisma,
@@ -31,6 +32,8 @@ export interface EmployeeForHandover {
 export interface HandoverRecord {
 	id: string;
 	vehicleId: string;
+	medium: HandoverMedium;
+	logisticServiceVehicleNumber: string | null;
 	fromType: CustodyType;
 	fromLocationId: string | null;
 	fromEmployeeId: string | null;
@@ -42,13 +45,15 @@ export interface HandoverRecord {
 	respondedById: string | null;
 	status: HandoverStatus;
 	remarks: string | null;
-	expiresAt: Date;
+	expiresAt: Date | null;
 	createdAt: Date;
 	respondedAt: Date | null;
 }
 
 export interface CreateHandoverRecordInput {
 	vehicleId: string;
+	medium: HandoverMedium;
+	logisticServiceVehicleNumber: string | null;
 	fromType: CustodyType;
 	fromLocationId: string | null;
 	fromEmployeeId: string | null;
@@ -58,7 +63,12 @@ export interface CreateHandoverRecordInput {
 	targetLocationId: string;
 	initiatedById: string;
 	remarks: string | null;
-	expiresAt: Date;
+	expiresAt: Date | null;
+}
+
+export interface MarkVehicleInTransitInput {
+	vehicleId: string;
+	fromLocationId: string;
 }
 
 export interface UpdateVehicleCustodyInput {
@@ -75,6 +85,8 @@ export interface UpdateVehicleCustodyInput {
 export interface CreateVehicleMovementInput {
 	vehicleId: string;
 	handoverId: string;
+	medium: HandoverMedium;
+	logisticServiceVehicleNumber: string | null;
 	fromType: CustodyType;
 	fromLocationId: string | null;
 	fromEmployeeId: string | null;
@@ -101,6 +113,8 @@ export type CustodyTransactionClient = Prisma.TransactionClient;
 const handoverSelect = {
 	id: true,
 	vehicleId: true,
+	medium: true,
+	logisticServiceVehicleNumber: true,
 	fromType: true,
 	fromLocationId: true,
 	fromEmployeeId: true,
@@ -272,7 +286,7 @@ export async function claimHandoverForAcceptance(
 		where: {
 			id: handoverId,
 			status: HandoverStatus.PENDING,
-			expiresAt: { gt: now },
+			OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
 		},
 		data: {
 			status: HandoverStatus.ACCEPTED,
@@ -291,6 +305,8 @@ export async function createHandoverRecord(
 		return await client.vehicleHandover.create({
 			data: {
 				vehicleId: input.vehicleId,
+				medium: input.medium,
+				logisticServiceVehicleNumber: input.logisticServiceVehicleNumber,
 				fromType: input.fromType,
 				fromLocationId: input.fromLocationId,
 				fromEmployeeId: input.fromEmployeeId,
@@ -317,6 +333,23 @@ export async function createHandoverRecord(
 
 		throw error;
 	}
+}
+
+export async function markVehicleInTransitForLogistics(
+	client: CustodyTransactionClient,
+	input: MarkVehicleInTransitInput,
+): Promise<boolean> {
+	// Conditional update protects against concurrent custody changes at the source.
+	const result = await client.vehicle.updateMany({
+		where: {
+			id: input.vehicleId,
+			status: { not: VehicleStatus.SOLD },
+			currentLocationId: input.fromLocationId,
+			currentCustodianId: null,
+		},
+		data: { status: VehicleStatus.IN_TRANSIT },
+	});
+	return result.count === 1;
 }
 
 export async function updateVehicleCustodyForAcceptance(
@@ -356,6 +389,8 @@ export async function createVehicleMovement(
 		data: {
 			vehicleId: input.vehicleId,
 			handoverId: input.handoverId,
+			medium: input.medium,
+			logisticServiceVehicleNumber: input.logisticServiceVehicleNumber,
 			fromType: input.fromType,
 			fromLocationId: input.fromLocationId,
 			fromEmployeeId: input.fromEmployeeId,

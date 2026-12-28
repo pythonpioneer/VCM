@@ -193,7 +193,7 @@ Web routes are `/login`, `/employees`, and `/profile`. Mobile uses `/login`, `/(
 | POST   | `/vehicles`                  | Register a vehicle; assigns it to the procurement location with no employee custodian                               |
 | GET    | `/vehicles/:vehicleId`       | Get vehicle details (ADMIN/OPERATIONS_MANAGER)                                                                      |
 | GET    | `/vehicles/:vehicleId/qr`    | Get vehicle QR payload, which is the vehicle ID itself                                                              |
-| POST   | `/custody/handovers`         | Location staff or admin/OM dispatch a vehicle to a runner with an intended destination and 10-minute timer          |
+| POST   | `/custody/handovers`         | Location staff or admin/OM dispatch a vehicle via runner or logistic service with an intended destination           |
 | POST   | `/custody/handovers/dropoff` | Runner scans the assigned destination location QR to create the runner→location handover                            |
 | POST   | `/custody/handovers/accept`  | Runner or destination location staff/admin/OM scan the bike QR to accept custody                                    |
 
@@ -211,12 +211,21 @@ Login identifiers resolve deterministically: email (case-insensitive) takes prec
 
 QR payloads are entity UUIDs (no separate QR columns): vehicles use `Vehicle.id`, runners use `Employee.id`, and destinations use `Location.id`. `ADMIN`/`OPERATIONS_MANAGER` may initiate dispatch and accept location arrivals, but never act as a runner. Runners hold at most one vehicle at a time (enforced by a partial unique index).
 
+Dispatch supports two transport media (`medium`, default `RUNNER`; if `runnerId` is supplied, `RUNNER` takes precedence over the other fields).
+
+### Runner medium
+
 1. Location staff initiate dispatch with vehicle ID, runner ID, and destination location ID. A pending `LOCATION → EMPLOYEE` handover is created and expires after 10 minutes; vehicle custody is unchanged.
 2. The assigned runner scans the bike QR via `/custody/handovers/accept`. Custody moves to the runner, status becomes `IN_TRANSIT`, and a movement + status history row is written atomically.
 3. At the destination, the runner scans the location QR via `/custody/handovers/dropoff`. The location must match the dispatch destination; a pending `EMPLOYEE → LOCATION` handover expires after 10 minutes.
 4. Destination location staff (or admin/OM) accept by scanning the bike QR. Custody moves to the location and status derives from location type (`WAREHOUSE`/`YARD`/`STORE → IN_INVENTORY`, `WORKSHOP → UNDER_REPAIR`, `PROCUREMENT_POINT → PROCURED`).
 
-Expired pending handovers are lazily marked `EXPIRED`; acceptance returns `410` and requires re-initiation. Handover lifecycle rows retain initiation/acceptance/expiry actors and timestamps; `vehicle_movements` and `vehicle_status_history` are immutable snapshots written on acceptance.
+### Logistic service medium
+
+1. Location staff initiate dispatch with `medium: "LOGISTIC_SERVICE"`, destination location ID, and `logisticServiceVehicleNumber`. A pending `LOCATION → LOCATION` handover is created with `expiresAt: null`; the vehicle immediately becomes `IN_TRANSIT` (status history written atomically) while its current location remains the source until dropoff.
+2. Destination location staff (or admin/OM) scan the bike QR via `/custody/handovers/accept`. There is no expiry or runner pickup/dropoff phase: custody moves to the destination location, status derives from location type, and movement + status history rows record the medium and logistic vehicle number.
+
+Expired runner handovers are lazily marked `EXPIRED`; acceptance returns `410` and requires re-initiation. Logistic service handovers never expire. Handover lifecycle rows retain initiation/acceptance/expiry actors and timestamps; `vehicle_movements` and `vehicle_status_history` are immutable snapshots written atomically with custody changes.
 
 ## Database (Prisma)
 

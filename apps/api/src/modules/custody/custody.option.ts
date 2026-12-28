@@ -9,15 +9,19 @@ import {
 
 export const createHandoverOptions: FastifySchema = {
 	tags: ['Custody'],
-	summary: 'Initiate a location to runner handover',
+	summary: 'Initiate a location handover via runner or logistic service',
 	description:
-		'Location staff scan the vehicle and runner QR IDs and pick the destination location. ' +
-		'Creates a pending handover that expires after 10 minutes; vehicle custody changes only ' +
-		'when the runner scans the vehicle QR via the accept endpoint.',
+		'Location staff scan the vehicle and pick the destination plus a transport medium. ' +
+		'Runner medium (default, and selected when runnerId is present) creates a pending ' +
+		'handover expiring in 10 minutes; vehicle custody changes when the runner scans the ' +
+		'vehicle QR. Logistic service medium records the external vehicle number, immediately ' +
+		'marks the vehicle IN_TRANSIT, and never expires until destination acceptance.',
 	body: createHandoverBodySchema,
 	response: {
 		[StatusCode.CREATED]: handoverResponseSchema,
-		[StatusCode.BAD_REQUEST]: { description: 'Invalid vehicle, runner, or destination data.' },
+		[StatusCode.BAD_REQUEST]: {
+			description: 'Invalid vehicle, runner, logistic service, or destination data.',
+		},
 		[StatusCode.UNAUTHORIZED]: { description: 'Missing or invalid access token.' },
 		[StatusCode.FORBIDDEN]: { description: 'Insufficient permissions or wrong location.' },
 		[StatusCode.NOT_FOUND]: { description: 'Vehicle not found.' },
@@ -51,9 +55,10 @@ export const acceptHandoverOptions: FastifySchema = {
 	tags: ['Custody'],
 	summary: 'Accept a pending handover by scanning the vehicle QR',
 	description:
-		'The assigned runner scans the qr and accepts pickup; location staff or admin/OM accept arrival at the ' +
-		'target location. Custody, vehicle status, movement history, and status history update ' +
-		'atomically. Expired handovers return 410 and must be re-initiated.',
+		'The assigned runner scans the QR and accepts pickup; location staff or admin/OM accept runner ' +
+		'or logistic service arrival at the target location. Custody, vehicle status, movement history, ' +
+		'and status history update atomically. Expired runner handovers return 410; logistic service ' +
+		'handovers do not expire.',
 	body: acceptHandoverBodySchema,
 	response: {
 		[StatusCode.OK]: handoverResponseSchema,

@@ -1,6 +1,7 @@
 import {
 	CustodyType,
 	EmployeeRole,
+	HandoverMedium,
 	HandoverStatus,
 	LocationType,
 	VehicleStatus,
@@ -26,6 +27,7 @@ import {
 	findVehicleForHandover,
 	type HandoverRecord,
 	markHandoverExpired,
+	markVehicleInTransitForLogistics,
 	updateVehicleCustodyForAcceptance,
 } from './custody.repo.ts';
 
@@ -86,6 +88,49 @@ function normalizeRemarks(remarks: string | undefined): string | null {
 	return normalized ? normalized : null;
 }
 
+function normalizeLogisticServiceVehicleNumber(value: string | undefined): string {
+	const normalized = value?.trim() ?? '';
+	if (!normalized) {
+		throw new HttpError(
+			StatusCode.BAD_REQUEST,
+			'Logistic service vehicle number is required for logistic service handovers',
+		);
+	}
+	if (normalized.length > 64) {
+		throw new HttpError(
+			StatusCode.BAD_REQUEST,
+			'Logistic service vehicle number must be at most 64 characters',
+		);
+	}
+	return normalized;
+}
+
+type ResolvedTransport =
+	| { medium: typeof HandoverMedium.RUNNER; runnerId: string }
+	| {
+			medium: typeof HandoverMedium.LOGISTIC_SERVICE;
+			logisticServiceVehicleNumber: string;
+	  };
+
+// Runner ID keeps older clients working and wins when both transport options are supplied.
+function resolveTransport(input: CreateHandoverBody): ResolvedTransport {
+	if (input.runnerId) {
+		return { medium: HandoverMedium.RUNNER, runnerId: input.runnerId };
+	}
+	if (input.medium === HandoverMedium.LOGISTIC_SERVICE) {
+		return {
+			medium: HandoverMedium.LOGISTIC_SERVICE,
+			logisticServiceVehicleNumber: normalizeLogisticServiceVehicleNumber(
+				input.logisticServiceVehicleNumber,
+			),
+		};
+	}
+	throw new HttpError(
+		StatusCode.BAD_REQUEST,
+		'Runner is required when handover medium is RUNNER',
+	);
+}
+
 function getHandoverExpiry(now: Date): Date {
 	return new Date(now.getTime() + HANDOVER_TTL_MS);
 }
@@ -140,8 +185,26 @@ function assertCanAcceptHandover(
 
 function assertWorkflowMatchesTarget(handover: HandoverRecord): void {
 	if (handover.toType === CustodyType.EMPLOYEE) {
-		if (handover.fromType !== CustodyType.LOCATION || !handover.toEmployeeId) {
+		if (
+			handover.medium !== HandoverMedium.RUNNER ||
+			handover.fromType !== CustodyType.LOCATION ||
+			!handover.toEmployeeId
+		) {
 			throw new HttpError(StatusCode.CONFLICT, 'Handover does not describe a runner pickup');
+		}
+		return;
+	}
+	if (handover.medium === HandoverMedium.LOGISTIC_SERVICE) {
+		if (
+			handover.fromType !== CustodyType.LOCATION ||
+			!handover.fromLocationId ||
+			!handover.toLocationId ||
+			!handover.logisticServiceVehicleNumber
+		) {
+			throw new HttpError(
+				StatusCode.CONFLICT,
+				'Handover does not describe a logistic service delivery',
+			);
 		}
 		return;
 	}
@@ -151,14 +214,20 @@ function assertWorkflowMatchesTarget(handover: HandoverRecord): void {
 }
 
 function assertVehicleMatchesSource(
-	vehicle: { currentLocationId: string | null; currentCustodianId: string | null },
+	vehicle: {
+		status: VehicleStatus;
+		currentLocationId: string | null;
+		currentCustodianId: string | null;
+	},
 	handover: HandoverRecord,
 ): void {
 	if (handover.fromType === CustodyType.LOCATION) {
 		if (
 			handover.fromLocationId === null ||
 			vehicle.currentLocationId !== handover.fromLocationId ||
-			vehicle.currentCustodianId !== null
+			vehicle.currentCustodianId !== null ||
+			(handover.medium === HandoverMedium.LOGISTIC_SERVICE &&
+				vehicle.status !== VehicleStatus.IN_TRANSIT)
 		) {
 			throw new HttpError(
 				StatusCode.CONFLICT,
@@ -211,6 +280,7 @@ export async function createHandoverService(
 	input: CreateHandoverBody,
 ): Promise<HandoverRecord> {
 	const actorRole = requireRole(auth);
+	const transport = resolveTransport(input);
 
 	try {
 		return await database.client.$transaction(async (tx) => {
@@ -229,15 +299,8 @@ export async function createHandoverService(
 					'Vehicle is not currently held at a location',
 				);
 			}
-			assertCanDispatch(actorRole, auth, vehicle.currentLocationId);
-
-			const runner = await findEmployeeForHandover(tx, input.runnerId);
-			if (!runner?.isActive || runner.role !== EmployeeRole.RUNNER) {
-				throw new HttpError(
-					StatusCode.BAD_REQUEST,
-					'Destination runner not found or inactive',
-				);
-			}
+			const sourceLocationId = vehicle.currentLocationId;
+			assertCanDispatch(actorRole, auth, sourceLocationId);
 
 			const destination = await findLocationForHandover(tx, input.destinationLocationId);
 			if (!destination?.isActive) {
@@ -249,39 +312,94 @@ export async function createHandoverService(
 			// Validate destination eligibility and status mapping before creating the request.
 			deriveVehicleStatusForLocationType(destination.type);
 
-			if (destination.id === vehicle.currentLocationId) {
+			if (destination.id === sourceLocationId) {
 				throw new HttpError(
 					StatusCode.BAD_REQUEST,
 					'Vehicle is already at the destination location',
 				);
 			}
 
-			const runnerCustody = await findRunnerCustodyVehicle(tx, runner.id);
-			if (runnerCustody) {
-				throw new HttpError(StatusCode.CONFLICT, 'Runner already has a vehicle in custody');
+			if (transport.medium === HandoverMedium.RUNNER) {
+				const runner = await findEmployeeForHandover(tx, transport.runnerId);
+				if (!runner?.isActive || runner.role !== EmployeeRole.RUNNER) {
+					throw new HttpError(
+						StatusCode.BAD_REQUEST,
+						'Destination runner not found or inactive',
+					);
+				}
+
+				const runnerCustody = await findRunnerCustodyVehicle(tx, runner.id);
+				if (runnerCustody) {
+					throw new HttpError(
+						StatusCode.CONFLICT,
+						'Runner already has a vehicle in custody',
+					);
+				}
+
+				const runnerPending = await findLivePendingHandoverForRunner(tx, runner.id, now);
+				if (runnerPending) {
+					throw new HttpError(
+						StatusCode.CONFLICT,
+						'Runner already has a pending handover',
+					);
+				}
+
+				// Expire a timed-out request for this vehicle before replacing it.
+				await expireStaleHandoversForVehicle(tx, vehicle.id, now);
+
+				return createHandoverRecord(tx, {
+					vehicleId: vehicle.id,
+					medium: HandoverMedium.RUNNER,
+					logisticServiceVehicleNumber: null,
+					fromType: CustodyType.LOCATION,
+					fromLocationId: sourceLocationId,
+					fromEmployeeId: null,
+					toType: CustodyType.EMPLOYEE,
+					toLocationId: null,
+					toEmployeeId: runner.id,
+					targetLocationId: destination.id,
+					initiatedById: auth.employeeId,
+					remarks: normalizeRemarks(input.remarks),
+					expiresAt: getHandoverExpiry(now),
+				});
 			}
 
-			const runnerPending = await findLivePendingHandoverForRunner(tx, runner.id, now);
-			if (runnerPending) {
-				throw new HttpError(StatusCode.CONFLICT, 'Runner already has a pending handover');
-			}
-
-			// Expire a timed-out request for this vehicle before replacing it.
+			// Logistics handovers have no pickup scan: the vehicle enters transit immediately.
 			await expireStaleHandoversForVehicle(tx, vehicle.id, now);
-
-			return createHandoverRecord(tx, {
+			const handover = await createHandoverRecord(tx, {
 				vehicleId: vehicle.id,
+				medium: HandoverMedium.LOGISTIC_SERVICE,
+				logisticServiceVehicleNumber: transport.logisticServiceVehicleNumber,
 				fromType: CustodyType.LOCATION,
-				fromLocationId: vehicle.currentLocationId,
+				fromLocationId: sourceLocationId,
 				fromEmployeeId: null,
-				toType: CustodyType.EMPLOYEE,
-				toLocationId: null,
-				toEmployeeId: runner.id,
+				toType: CustodyType.LOCATION,
+				toLocationId: destination.id,
+				toEmployeeId: null,
 				targetLocationId: destination.id,
 				initiatedById: auth.employeeId,
 				remarks: normalizeRemarks(input.remarks),
-				expiresAt: getHandoverExpiry(now),
+				expiresAt: null,
 			});
+
+			const markedInTransit = await markVehicleInTransitForLogistics(tx, {
+				vehicleId: vehicle.id,
+				fromLocationId: sourceLocationId,
+			});
+			if (!markedInTransit) {
+				throw new HttpError(StatusCode.CONFLICT, 'Vehicle custody changed concurrently');
+			}
+
+			await createVehicleStatusHistory(tx, {
+				vehicleId: vehicle.id,
+				handoverId: handover.id,
+				fromStatus: vehicle.status,
+				toStatus: VehicleStatus.IN_TRANSIT,
+				changedById: auth.employeeId,
+				changedAt: now,
+			});
+
+			return handover;
 		});
 	} catch (error) {
 		rethrowWriteError(error, 'A pending handover already exists for this vehicle');
@@ -348,6 +466,8 @@ export async function dropoffHandoverService(
 
 			return createHandoverRecord(tx, {
 				vehicleId: vehicle.id,
+				medium: HandoverMedium.RUNNER,
+				logisticServiceVehicleNumber: null,
 				fromType: CustodyType.EMPLOYEE,
 				fromLocationId: null,
 				fromEmployeeId: auth.employeeId,
@@ -401,7 +521,7 @@ export async function acceptHandoverService(
 			assertCanAcceptHandover(actorRole, auth, pending);
 			assertWorkflowMatchesTarget(pending);
 
-			if (pending.expiresAt.getTime() <= now.getTime()) {
+			if (pending.expiresAt !== null && pending.expiresAt.getTime() <= now.getTime()) {
 				// Return (not throw) after committing EXPIRED so the timeout is persisted.
 				await markHandoverExpired(tx, pending.id, now);
 				return { outcome: 'EXPIRED' };
@@ -456,6 +576,8 @@ export async function acceptHandoverService(
 			await createVehicleMovement(tx, {
 				vehicleId: vehicle.id,
 				handoverId: pending.id,
+				medium: pending.medium,
+				logisticServiceVehicleNumber: pending.logisticServiceVehicleNumber,
 				fromType: pending.fromType,
 				fromLocationId: pending.fromLocationId,
 				fromEmployeeId: pending.fromEmployeeId,

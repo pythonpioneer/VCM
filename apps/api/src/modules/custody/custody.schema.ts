@@ -1,15 +1,17 @@
 import { type Static, Type } from '@sinclair/typebox';
-import { CustodyType, HandoverStatus } from '@vcm/database/client';
+import { CustodyType, HandoverMedium, HandoverStatus } from '@vcm/database/client';
 import { fields } from '@vcm/shared/validationSchema/fields';
 
 const remarks = Type.Optional(Type.String({ maxLength: 500 }));
 
-// Dispatch: a location employee (or admin/OM) scans the bike and runner QR,
-// then selects the intended destination from a dropdown.
+// Dispatch: a location employee (or admin/OM) scans the bike and selects either
+// a runner or a logistic service, plus the intended destination.
 export const createHandoverBodySchema = Type.Object(
 	{
 		vehicleId: fields.uuid,
-		runnerId: fields.uuid,
+		medium: Type.Optional(Type.Enum(HandoverMedium)),
+		runnerId: Type.Optional(fields.uuid),
+		logisticServiceVehicleNumber: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
 		destinationLocationId: fields.uuid,
 		remarks,
 	},
@@ -37,6 +39,8 @@ export const handoverResponseDataSchema = Type.Object({
 	id: fields.uuid,
 	vehicleId: fields.uuid,
 	status: Type.Enum(HandoverStatus),
+	medium: Type.Enum(HandoverMedium),
+	logisticServiceVehicleNumber: Type.Union([Type.String(), Type.Null()]),
 	fromType: Type.Enum(CustodyType),
 	fromLocationId: fields.nullableUuid,
 	fromEmployeeId: fields.nullableUuid,
@@ -47,7 +51,7 @@ export const handoverResponseDataSchema = Type.Object({
 	initiatedById: fields.uuid,
 	respondedById: fields.nullableUuid,
 	remarks: Type.Union([Type.String(), Type.Null()]),
-	expiresAt: fields.timestamp,
+	expiresAt: Type.Union([fields.timestamp, Type.Null()]),
 	createdAt: fields.timestamp,
 	respondedAt: Type.Union([fields.timestamp, Type.Null()]),
 });

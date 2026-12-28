@@ -1,6 +1,7 @@
 import {
 	CustodyType,
 	EmployeeRole,
+	HandoverMedium,
 	HandoverStatus,
 	LocationType,
 	VehicleStatus,
@@ -44,6 +45,8 @@ function makeHandover(overrides: Partial<HandoverRecord> = {}): HandoverRecord {
 	return {
 		id: handoverId,
 		vehicleId,
+		medium: HandoverMedium.RUNNER,
+		logisticServiceVehicleNumber: null,
 		fromType: CustodyType.LOCATION,
 		fromLocationId: originWarehouseId,
 		fromEmployeeId: null,
@@ -90,6 +93,8 @@ describe('custody handover routes', () => {
 		const vehicleHandoverCreate = vi.fn<VehicleHandoverCreate>(async (args) => ({
 			id: handoverId,
 			vehicleId: args.data.vehicleId,
+			medium: args.data.medium,
+			logisticServiceVehicleNumber: args.data.logisticServiceVehicleNumber,
 			fromType: args.data.fromType,
 			fromLocationId: args.data.fromLocationId,
 			fromEmployeeId: args.data.fromEmployeeId,
@@ -140,6 +145,8 @@ describe('custody handover routes', () => {
 				data: {
 					id: handoverId,
 					vehicleId,
+					medium: 'RUNNER',
+					logisticServiceVehicleNumber: null,
 					status: 'PENDING',
 					fromType: 'LOCATION',
 					fromLocationId: originWarehouseId,
@@ -160,6 +167,8 @@ describe('custody handover routes', () => {
 			const createArgs = vehicleHandoverCreate.mock.calls[0]?.[0];
 			expect(createArgs?.data).toMatchObject({
 				vehicleId,
+				medium: HandoverMedium.RUNNER,
+				logisticServiceVehicleNumber: null,
 				fromType: CustodyType.LOCATION,
 				fromLocationId: originWarehouseId,
 				fromEmployeeId: null,
@@ -174,6 +183,297 @@ describe('custody handover routes', () => {
 			const expiry = createArgs?.data.expiresAt as Date;
 			expect(expiry.getTime()).toBeGreaterThanOrEqual(before + HANDOVER_TTL_MS);
 			expect(expiry.getTime()).toBeLessThanOrEqual(after + HANDOVER_TTL_MS);
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('dispatches a logistic service handover and marks the vehicle in transit', async () => {
+		const vehicleFindUnique = vi.fn(async () => ({
+			id: vehicleId,
+			status: VehicleStatus.IN_INVENTORY,
+			currentLocationId: originWarehouseId,
+			currentCustodianId: null,
+		}));
+		const employeeFindUnique = vi.fn(async () => ({
+			id: runnerId,
+			role: EmployeeRole.RUNNER,
+			isActive: true,
+		}));
+		const locationFindUnique = vi.fn(async () => ({
+			id: destinationStoreId,
+			type: LocationType.STORE,
+			isActive: true,
+		}));
+		const vehicleHandoverUpdateMany = vi.fn(async () => ({ count: 0 }));
+		const vehicleHandoverCreate = vi.fn<VehicleHandoverCreate>(async (args) => ({
+			...makeHandover(),
+			...args.data,
+			id: handoverId,
+			status: HandoverStatus.PENDING,
+			respondedById: null,
+			respondedAt: null,
+			createdAt: new Date(),
+		}));
+		const vehicleUpdateMany = vi.fn<VehicleUpdateMany>(async () => ({ count: 1 }));
+		const vehicleStatusHistoryCreate = vi.fn(async () => ({}));
+
+		const database = createFakeDatabaseService({
+			vehicleFindUnique,
+			employeeFindUnique,
+			locationFindUnique,
+			vehicleHandoverUpdateMany,
+			vehicleHandoverCreate,
+			vehicleUpdateMany,
+			vehicleStatusHistoryCreate,
+		} as never);
+		const app = await buildApp({ database, redis: createFakeRedisService() });
+
+		try {
+			const response = await app.inject({
+				method: 'POST',
+				url: '/custody/handovers',
+				headers: {
+					authorization: `Bearer ${token(warehouseEmployeeId, EmployeeRole.WAREHOUSE_EMPLOYEE, originWarehouseId)}`,
+				},
+				payload: {
+					vehicleId,
+					medium: 'LOGISTIC_SERVICE',
+					logisticServiceVehicleNumber: '  TRK-42  ',
+					destinationLocationId: destinationStoreId,
+				},
+			});
+
+			expect(response.statusCode).toBe(201);
+			expect(response.json()).toMatchObject({
+				success: true,
+				data: {
+					id: handoverId,
+					vehicleId,
+					medium: 'LOGISTIC_SERVICE',
+					logisticServiceVehicleNumber: 'TRK-42',
+					status: 'PENDING',
+					fromType: 'LOCATION',
+					fromLocationId: originWarehouseId,
+					fromEmployeeId: null,
+					toType: 'LOCATION',
+					toLocationId: destinationStoreId,
+					toEmployeeId: null,
+					targetLocationId: destinationStoreId,
+					expiresAt: null,
+				},
+			});
+			expect(employeeFindUnique).not.toHaveBeenCalled();
+			expect(vehicleHandoverCreate.mock.calls[0]?.[0].data).toMatchObject({
+				vehicleId,
+				medium: HandoverMedium.LOGISTIC_SERVICE,
+				logisticServiceVehicleNumber: 'TRK-42',
+				fromType: CustodyType.LOCATION,
+				fromLocationId: originWarehouseId,
+				toType: CustodyType.LOCATION,
+				toLocationId: destinationStoreId,
+				targetLocationId: destinationStoreId,
+				expiresAt: null,
+			});
+			expect(vehicleUpdateMany).toHaveBeenCalledWith({
+				where: {
+					id: vehicleId,
+					status: { not: VehicleStatus.SOLD },
+					currentLocationId: originWarehouseId,
+					currentCustodianId: null,
+				},
+				data: { status: VehicleStatus.IN_TRANSIT },
+			});
+			expect(vehicleStatusHistoryCreate).toHaveBeenCalledWith({
+				data: expect.objectContaining({
+					vehicleId,
+					handoverId,
+					fromStatus: VehicleStatus.IN_INVENTORY,
+					toStatus: VehicleStatus.IN_TRANSIT,
+					changedById: warehouseEmployeeId,
+				}),
+			});
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('prefers runner when both transport options are provided', async () => {
+		const employeeFindUnique = vi.fn(async () => ({
+			id: runnerId,
+			role: EmployeeRole.RUNNER,
+			isActive: true,
+		}));
+		const vehicleHandoverCreate = vi.fn<VehicleHandoverCreate>(async (args) => ({
+			...makeHandover(),
+			...args.data,
+			id: handoverId,
+			status: HandoverStatus.PENDING,
+			respondedById: null,
+			respondedAt: null,
+			createdAt: new Date(),
+		}));
+		const vehicleUpdateMany = vi.fn(async () => ({ count: 1 }));
+		const vehicleStatusHistoryCreate = vi.fn(async () => ({}));
+		const database = createFakeDatabaseService({
+			vehicleFindUnique: vi.fn(async () => ({
+				id: vehicleId,
+				status: VehicleStatus.IN_INVENTORY,
+				currentLocationId: originWarehouseId,
+				currentCustodianId: null,
+			})),
+			employeeFindUnique,
+			locationFindUnique: vi.fn(async () => ({
+				id: destinationStoreId,
+				type: LocationType.STORE,
+				isActive: true,
+			})),
+			vehicleFindFirst: vi.fn(async () => null),
+			vehicleHandoverFindFirst: vi.fn(async () => null),
+			vehicleHandoverUpdateMany: vi.fn(async () => ({ count: 0 })),
+			vehicleHandoverCreate,
+			vehicleUpdateMany,
+			vehicleStatusHistoryCreate,
+		} as never);
+		const app = await buildApp({ database, redis: createFakeRedisService() });
+
+		try {
+			const response = await app.inject({
+				method: 'POST',
+				url: '/custody/handovers',
+				headers: {
+					authorization: `Bearer ${token(warehouseEmployeeId, EmployeeRole.WAREHOUSE_EMPLOYEE, originWarehouseId)}`,
+				},
+				payload: {
+					vehicleId,
+					medium: 'LOGISTIC_SERVICE',
+					runnerId,
+					logisticServiceVehicleNumber: 'TRK-42',
+					destinationLocationId: destinationStoreId,
+				},
+			});
+
+			expect(response.statusCode).toBe(201);
+			expect(response.json()).toMatchObject({
+				data: {
+					medium: 'RUNNER',
+					logisticServiceVehicleNumber: null,
+					toType: 'EMPLOYEE',
+					toEmployeeId: runnerId,
+				},
+			});
+			expect(employeeFindUnique).toHaveBeenCalledWith({
+				where: { id: runnerId },
+				select: { id: true, role: true, isActive: true },
+			});
+			const createData = vehicleHandoverCreate.mock.calls[0]?.[0].data;
+			expect(createData).toMatchObject({
+				medium: HandoverMedium.RUNNER,
+				logisticServiceVehicleNumber: null,
+				toType: CustodyType.EMPLOYEE,
+				toEmployeeId: runnerId,
+			});
+			expect(createData?.expiresAt).toBeInstanceOf(Date);
+			expect(vehicleUpdateMany).not.toHaveBeenCalled();
+			expect(vehicleStatusHistoryCreate).not.toHaveBeenCalled();
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('rejects missing runner or logistic service vehicle number', async () => {
+		const vehicleHandoverCreate = vi.fn();
+		const database = createFakeDatabaseService({
+			vehicleFindUnique: vi.fn(async () => ({
+				id: vehicleId,
+				status: VehicleStatus.IN_INVENTORY,
+				currentLocationId: originWarehouseId,
+				currentCustodianId: null,
+			})),
+			locationFindUnique: vi.fn(async () => ({
+				id: destinationStoreId,
+				type: LocationType.STORE,
+				isActive: true,
+			})),
+			vehicleHandoverCreate,
+		} as never);
+		const app = await buildApp({ database, redis: createFakeRedisService() });
+
+		try {
+			const cases = [
+				{
+					payload: { vehicleId, destinationLocationId: destinationStoreId },
+					message: 'Runner is required when handover medium is RUNNER',
+				},
+				{
+					payload: {
+						vehicleId,
+						medium: 'LOGISTIC_SERVICE',
+						logisticServiceVehicleNumber: '   ',
+						destinationLocationId: destinationStoreId,
+					},
+					message:
+						'Logistic service vehicle number is required for logistic service handovers',
+				},
+			];
+
+			for (const testCase of cases) {
+				const response = await app.inject({
+					method: 'POST',
+					url: '/custody/handovers',
+					headers: {
+						authorization: `Bearer ${token(warehouseEmployeeId, EmployeeRole.WAREHOUSE_EMPLOYEE, originWarehouseId)}`,
+					},
+					payload: testCase.payload,
+				});
+				expect(response.statusCode).toBe(400);
+				expect(response.json()).toMatchObject({ message: testCase.message });
+			}
+			expect(vehicleHandoverCreate).not.toHaveBeenCalled();
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('rejects logistics dispatch when vehicle custody changes concurrently', async () => {
+		const database = createFakeDatabaseService({
+			vehicleFindUnique: vi.fn(async () => ({
+				id: vehicleId,
+				status: VehicleStatus.IN_INVENTORY,
+				currentLocationId: originWarehouseId,
+				currentCustodianId: null,
+			})),
+			locationFindUnique: vi.fn(async () => ({
+				id: destinationStoreId,
+				type: LocationType.STORE,
+				isActive: true,
+			})),
+			vehicleHandoverUpdateMany: vi.fn(async () => ({ count: 0 })),
+			vehicleHandoverCreate: vi.fn(async () => makeHandover()),
+			vehicleUpdateMany: vi.fn(async () => ({ count: 0 })),
+			vehicleStatusHistoryCreate: vi.fn(async () => ({})),
+		} as never);
+		const app = await buildApp({ database, redis: createFakeRedisService() });
+
+		try {
+			const response = await app.inject({
+				method: 'POST',
+				url: '/custody/handovers',
+				headers: {
+					authorization: `Bearer ${token(warehouseEmployeeId, EmployeeRole.WAREHOUSE_EMPLOYEE, originWarehouseId)}`,
+				},
+				payload: {
+					vehicleId,
+					medium: 'LOGISTIC_SERVICE',
+					logisticServiceVehicleNumber: 'TRK-42',
+					destinationLocationId: destinationStoreId,
+				},
+			});
+
+			expect(response.statusCode).toBe(409);
+			expect(response.json()).toMatchObject({
+				message: 'Vehicle custody changed concurrently',
+			});
 		} finally {
 			await app.close();
 		}
@@ -530,6 +830,8 @@ describe('custody handover routes', () => {
 			});
 			const createArgs = vehicleHandoverCreate.mock.calls[0]?.[0];
 			expect(createArgs?.data).toMatchObject({
+				medium: HandoverMedium.RUNNER,
+				logisticServiceVehicleNumber: null,
 				fromType: CustodyType.EMPLOYEE,
 				fromLocationId: null,
 				fromEmployeeId: runnerId,
@@ -701,7 +1003,7 @@ describe('custody handover routes', () => {
 				where: {
 					id: handoverId,
 					status: HandoverStatus.PENDING,
-					expiresAt: { gt: expect.any(Date) },
+					OR: [{ expiresAt: null }, { expiresAt: { gt: expect.any(Date) } }],
 				},
 				data: {
 					status: HandoverStatus.ACCEPTED,
@@ -726,6 +1028,8 @@ describe('custody handover routes', () => {
 				data: expect.objectContaining({
 					vehicleId,
 					handoverId,
+					medium: HandoverMedium.RUNNER,
+					logisticServiceVehicleNumber: null,
 					fromType: CustodyType.LOCATION,
 					fromLocationId: originWarehouseId,
 					fromEmployeeId: null,
@@ -748,6 +1052,181 @@ describe('custody handover routes', () => {
 					changedAt: expect.any(Date),
 				}),
 			});
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('accepts a logistic service delivery by target staff without expiry', async () => {
+		const pending = makeHandover({
+			medium: HandoverMedium.LOGISTIC_SERVICE,
+			logisticServiceVehicleNumber: 'TRK-42',
+			fromType: CustodyType.LOCATION,
+			fromLocationId: originWarehouseId,
+			fromEmployeeId: null,
+			toType: CustodyType.LOCATION,
+			toLocationId: destinationStoreId,
+			toEmployeeId: null,
+			targetLocationId: destinationStoreId,
+			initiatedById: warehouseEmployeeId,
+			remarks: null,
+			expiresAt: null,
+		});
+		const vehicleHandoverUpdateMany = vi.fn(async () => ({ count: 1 }));
+		const vehicleUpdateMany = vi.fn<VehicleUpdateMany>(async () => ({ count: 1 }));
+		const vehicleMovementCreate = vi.fn(async () => ({}));
+		const vehicleStatusHistoryCreate = vi.fn(async () => ({}));
+		const database = createFakeDatabaseService({
+			vehicleFindUnique: vi.fn(async () => ({
+				id: vehicleId,
+				status: VehicleStatus.IN_TRANSIT,
+				currentLocationId: originWarehouseId,
+				currentCustodianId: null,
+			})),
+			vehicleHandoverFindFirst: vi.fn(async () => pending),
+			locationFindUnique: vi.fn(async () => ({
+				id: destinationStoreId,
+				type: LocationType.STORE,
+				isActive: true,
+			})),
+			vehicleHandoverUpdateMany,
+			vehicleUpdateMany,
+			vehicleMovementCreate,
+			vehicleStatusHistoryCreate,
+		} as never);
+		const app = await buildApp({ database, redis: createFakeRedisService() });
+
+		try {
+			const response = await app.inject({
+				method: 'POST',
+				url: '/custody/handovers/accept',
+				headers: {
+					authorization: `Bearer ${token(warehouseEmployeeId, EmployeeRole.SHOWROOM_EMPLOYEE, destinationStoreId)}`,
+				},
+				payload: { vehicleId },
+			});
+
+			expect(response.statusCode).toBe(200);
+			expect(response.json()).toMatchObject({
+				success: true,
+				data: {
+					id: handoverId,
+					vehicleId,
+					medium: 'LOGISTIC_SERVICE',
+					logisticServiceVehicleNumber: 'TRK-42',
+					status: 'ACCEPTED',
+					toType: 'LOCATION',
+					toLocationId: destinationStoreId,
+					respondedById: warehouseEmployeeId,
+					expiresAt: null,
+				},
+			});
+			expect(vehicleHandoverUpdateMany).toHaveBeenCalledWith({
+				where: {
+					id: handoverId,
+					status: HandoverStatus.PENDING,
+					OR: [{ expiresAt: null }, { expiresAt: { gt: expect.any(Date) } }],
+				},
+				data: {
+					status: HandoverStatus.ACCEPTED,
+					respondedById: warehouseEmployeeId,
+					respondedAt: expect.any(Date),
+				},
+			});
+			expect(vehicleUpdateMany).toHaveBeenCalledWith({
+				where: {
+					id: vehicleId,
+					status: { not: VehicleStatus.SOLD },
+					currentLocationId: originWarehouseId,
+					currentCustodianId: null,
+				},
+				data: {
+					currentLocationId: destinationStoreId,
+					currentCustodianId: null,
+					status: VehicleStatus.IN_INVENTORY,
+				},
+			});
+			expect(vehicleMovementCreate).toHaveBeenCalledWith({
+				data: expect.objectContaining({
+					vehicleId,
+					handoverId,
+					medium: HandoverMedium.LOGISTIC_SERVICE,
+					logisticServiceVehicleNumber: 'TRK-42',
+					fromType: CustodyType.LOCATION,
+					fromLocationId: originWarehouseId,
+					fromEmployeeId: null,
+					toType: CustodyType.LOCATION,
+					toLocationId: destinationStoreId,
+					toEmployeeId: null,
+					initiatedById: warehouseEmployeeId,
+					acceptedById: warehouseEmployeeId,
+					remarks: null,
+				}),
+			});
+			expect(vehicleStatusHistoryCreate).toHaveBeenCalledWith({
+				data: expect.objectContaining({
+					vehicleId,
+					handoverId,
+					fromStatus: VehicleStatus.IN_TRANSIT,
+					toStatus: VehicleStatus.IN_INVENTORY,
+					changedById: warehouseEmployeeId,
+				}),
+			});
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('rejects logistics acceptance when the vehicle is no longer in transit', async () => {
+		const pending = makeHandover({
+			medium: HandoverMedium.LOGISTIC_SERVICE,
+			logisticServiceVehicleNumber: 'TRK-42',
+			fromType: CustodyType.LOCATION,
+			fromLocationId: originWarehouseId,
+			fromEmployeeId: null,
+			toType: CustodyType.LOCATION,
+			toLocationId: destinationStoreId,
+			toEmployeeId: null,
+			targetLocationId: destinationStoreId,
+			initiatedById: warehouseEmployeeId,
+			expiresAt: null,
+		});
+		const vehicleUpdateMany = vi.fn(async () => ({ count: 1 }));
+		const database = createFakeDatabaseService({
+			vehicleFindUnique: vi.fn(async () => ({
+				id: vehicleId,
+				status: VehicleStatus.IN_INVENTORY,
+				currentLocationId: originWarehouseId,
+				currentCustodianId: null,
+			})),
+			vehicleHandoverFindFirst: vi.fn(async () => pending),
+			locationFindUnique: vi.fn(async () => ({
+				id: destinationStoreId,
+				type: LocationType.STORE,
+				isActive: true,
+			})),
+			vehicleHandoverUpdateMany: vi.fn(async () => ({ count: 1 })),
+			vehicleUpdateMany,
+			vehicleMovementCreate: vi.fn(async () => ({})),
+			vehicleStatusHistoryCreate: vi.fn(async () => ({})),
+		} as never);
+		const app = await buildApp({ database, redis: createFakeRedisService() });
+
+		try {
+			const response = await app.inject({
+				method: 'POST',
+				url: '/custody/handovers/accept',
+				headers: {
+					authorization: `Bearer ${token(warehouseEmployeeId, EmployeeRole.SHOWROOM_EMPLOYEE, destinationStoreId)}`,
+				},
+				payload: { vehicleId },
+			});
+
+			expect(response.statusCode).toBe(409);
+			expect(response.json()).toMatchObject({
+				message: 'Vehicle custody changed since this handover was initiated',
+			});
+			expect(vehicleUpdateMany).not.toHaveBeenCalled();
 		} finally {
 			await app.close();
 		}
@@ -887,6 +1366,19 @@ describe('custody handover routes', () => {
 			targetLocationId: destinationStoreId,
 			initiatedById: runnerId,
 		});
+		const logisticsPending = makeHandover({
+			medium: HandoverMedium.LOGISTIC_SERVICE,
+			logisticServiceVehicleNumber: 'TRK-42',
+			fromType: CustodyType.LOCATION,
+			fromLocationId: originWarehouseId,
+			fromEmployeeId: null,
+			toType: CustodyType.LOCATION,
+			toLocationId: destinationStoreId,
+			toEmployeeId: null,
+			targetLocationId: destinationStoreId,
+			initiatedById: warehouseEmployeeId,
+			expiresAt: null,
+		});
 		const scenarios: Array<{
 			name: string;
 			pending: HandoverRecord;
@@ -908,6 +1400,12 @@ describe('custody handover routes', () => {
 			{
 				name: 'runner accepts location handover',
 				pending: dropoffPending,
+				auth: token(runnerId, EmployeeRole.RUNNER),
+				expected: 403,
+			},
+			{
+				name: 'runner cannot accept logistic service handover',
+				pending: logisticsPending,
 				auth: token(runnerId, EmployeeRole.RUNNER),
 				expected: 403,
 			},
