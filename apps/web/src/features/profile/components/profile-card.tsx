@@ -1,4 +1,5 @@
 import { EMPLOYEE_ROLE_LABELS, type Employee, type LocationListItem } from '@vcm/shared/contracts';
+import { QRCodeSVG } from 'qrcode.react';
 import { RoleBadge } from '@/features/employees/components/role-badge.tsx';
 import { getProfileErrorMessage } from '@/features/employees/services/employee.service.ts';
 import { useLocations } from '@/features/locations/hooks/use-locations.ts';
@@ -124,19 +125,22 @@ export function ProfileCard() {
 				</div>
 			</div>
 
-			<dl className="grid gap-x-8 gap-y-5 p-6 sm:grid-cols-2 sm:p-8">
-				<ProfileField label="Email" value={employee.email} breakWords />
-				<ProfileField label="Phone" value={employee.phone ?? 'Not provided'} />
-				<ProfileField
-					label="Primary location"
-					value={getLocationLabel(employee, locationMap, {
-						isLoading: locationsQuery.isLoading,
-						isError: locationsQuery.isError,
-					})}
-					breakWords
-				/>
-				<ProfileField label="Member since" value={formatDate(employee.createdAt)} />
-			</dl>
+			<div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
+				<dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+					<ProfileField label="Email" value={employee.email} breakWords />
+					<ProfileField label="Phone" value={employee.phone ?? 'Not provided'} />
+					<ProfileField
+						label="Primary location"
+						value={getLocationLabel(employee, locationMap, {
+							isLoading: locationsQuery.isLoading,
+							isError: locationsQuery.isError,
+						})}
+						breakWords
+					/>
+					<ProfileField label="Member since" value={formatDate(employee.createdAt)} />
+				</dl>
+				<ProfileQrCode employee={employee} />
+			</div>
 
 			{locationsQuery.isError && locationsQuery.data === undefined && (
 				<div
@@ -185,6 +189,34 @@ function ProfileField({
 			>
 				{value}
 			</dd>
+		</div>
+	);
+}
+
+function ProfileQrCode({ employee }: { employee: Employee }) {
+	return (
+		<div className="w-full max-w-[16rem] rounded-2xl border border-[var(--border)] bg-[var(--bg-soft)] p-4 sm:p-5 lg:justify-self-end">
+			<p className="text-xs font-semibold tracking-[0.18em] text-[var(--text-subtle)] uppercase">
+				Your QR code
+			</p>
+			<p className="mt-1 text-xs leading-5 text-[var(--text-subtle)]">
+				Use this for custody handoffs.
+			</p>
+
+			<div className="mt-4 flex min-h-[180px] items-center justify-center rounded-xl bg-white p-3 shadow-sm ring-1 ring-[var(--border)]">
+				<QRCodeSVG
+					value={employee.id}
+					size={156}
+					fgColor="#0f172a"
+					bgColor="#ffffff"
+					role="img"
+					aria-label={`QR code for ${employee.name}`}
+				/>
+			</div>
+
+			<p className="mt-3 text-center font-mono text-[11px] break-all text-[var(--text-subtle)]">
+				{employee.id}
+			</p>
 		</div>
 	);
 }

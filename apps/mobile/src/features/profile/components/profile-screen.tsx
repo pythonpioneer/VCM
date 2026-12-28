@@ -8,6 +8,7 @@ import {
 	Text,
 	View,
 } from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
 import { RoleBadge } from '@/features/employees/components/role-badge';
 import { getProfileErrorMessage } from '@/features/employees/services/employee.service';
 import { useLocations } from '@/features/locations/hooks/use-locations';
@@ -195,6 +196,8 @@ export function ProfileScreen() {
 							/>
 						</View>
 
+						<ProfileQrCard employee={employee} />
+
 						{locationsQuery.isError && locationsQuery.data === undefined && (
 							<View style={styles.locationError}>
 								<Text style={styles.errorBannerText}>
@@ -241,6 +244,34 @@ function ProfileField({
 		<View style={[styles.field, !last && styles.fieldDivider]}>
 			<Text style={styles.fieldLabel}>{label}</Text>
 			<Text style={styles.fieldValue}>{value}</Text>
+		</View>
+	);
+}
+
+function ProfileQrCard({ employee }: { employee: Employee }) {
+	const { colors } = useTheme();
+	const styles = makeStyles(colors);
+
+	return (
+		<View style={styles.qrSection}>
+			<Text style={styles.fieldLabel}>Your QR code</Text>
+			<Text style={styles.qrHint}>Use this for custody handoffs.</Text>
+			<View
+				style={styles.qrFrame}
+				accessible
+				accessibilityLabel={`QR code for ${employee.name}`}
+			>
+				<QRCode
+					value={employee.id}
+					size={180}
+					color="#0f172a"
+					backgroundColor="#ffffff"
+					ecl="M"
+				/>
+			</View>
+			<Text style={styles.qrValue} selectable>
+				{employee.id}
+			</Text>
 		</View>
 	);
 }
@@ -384,6 +415,52 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
 			textTransform: 'uppercase',
 		},
 		fieldValue: { color: colors.text, fontSize: 15, fontWeight: '500' },
+		qrSection: {
+			gap: 8,
+			borderTopColor: colors.divider,
+			borderTopWidth: 1,
+			paddingTop: 16,
+		},
+		qrHint: { color: colors.muted, fontSize: 12, lineHeight: 18 },
+		qrFrame: {
+			alignSelf: 'center',
+			marginTop: 8,
+			padding: 14,
+			borderRadius: 20,
+			backgroundColor: '#ffffff',
+			borderWidth: 1,
+			borderColor: colors.border,
+			minWidth: 208,
+			minHeight: 208,
+			alignItems: 'center',
+			justifyContent: 'center',
+		},
+		qrState: { alignItems: 'center', gap: 10, padding: 8 },
+		qrStateText: { color: colors.muted, fontSize: 13, textAlign: 'center' },
+		qrErrorText: {
+			color: colors.errorText,
+			fontSize: 12,
+			lineHeight: 18,
+			textAlign: 'center',
+		},
+		qrRetryButton: {
+			minHeight: 40,
+			paddingHorizontal: 14,
+			borderRadius: 12,
+			borderWidth: 1,
+			borderColor: colors.border,
+			backgroundColor: colors.surface,
+			alignItems: 'center',
+			justifyContent: 'center',
+		},
+		qrRetryText: { color: colors.text, fontSize: 13, fontWeight: '600' },
+		qrValue: {
+			color: colors.subtle,
+			fontSize: 11,
+			lineHeight: 17,
+			fontFamily: 'monospace',
+			textAlign: 'center',
+		},
 		locationError: {
 			flexDirection: 'row',
 			alignItems: 'center',
