@@ -62,13 +62,13 @@ export const vehicleGetOptions: FastifySchema = {
 
 export const vehicleQrCodeOptions: FastifySchema = {
 	tags: ['Vehicles'],
-	summary: 'Get vehicle QR code',
+	summary: 'Get vehicle QR payload',
 	description:
-		'Returns only the QR code for the given vehicle ID. Requires vehicle:read:any permission.',
+		'Returns the QR payload for the given vehicle ID, which is the vehicle ID itself. Requires vehicle:qr:read permission.',
 	params: vehicleParamsSchema,
 	response: {
 		[StatusCode.OK]: {
-			description: 'Vehicle QR code.',
+			description: 'Vehicle QR payload (the vehicle ID).',
 			...vehicleQrCodeResponseSchema,
 		},
 		[StatusCode.BAD_REQUEST]: {

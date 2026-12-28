@@ -204,7 +204,7 @@ export async function createVehicle(
 		if (code === 'P2002') {
 			throw new HttpError(
 				StatusCode.CONFLICT,
-				'Vehicle code, chassis number, engine number, registration number, or QR code already exists',
+				'Vehicle code, chassis number, engine number, or registration number already exists',
 			);
 		}
 		if (code === 'P2003') {

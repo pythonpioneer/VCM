@@ -44,9 +44,7 @@ export interface VehicleListItem {
 	updatedAt: string;
 }
 
-export interface VehicleDetailItem extends VehicleListItem {
-	qrCode: string;
-}
+export type VehicleDetailItem = VehicleListItem;
 
 export interface VehicleListResponse {
 	vehicles: VehicleListItem[];
@@ -79,10 +77,7 @@ function toVehicleListItem(vehicle: VehicleRecord): VehicleListItem {
 }
 
 function toVehicleDetailItem(vehicle: VehicleDetailRecord): VehicleDetailItem {
-	return {
-		...toVehicleListItem(vehicle),
-		qrCode: vehicle.qrCode,
-	};
+	return toVehicleListItem(vehicle);
 }
 
 export async function listVehiclesController(

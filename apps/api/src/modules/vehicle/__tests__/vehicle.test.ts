@@ -60,15 +60,8 @@ const publicVehicle = {
 	updatedAt: '2026-12-27T00:05:00.000Z',
 };
 
-const detailVehicleRow = {
-	...vehicleRow,
-	qrCode: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-};
-
-const publicDetailVehicle = {
-	...publicVehicle,
-	qrCode: detailVehicleRow.qrCode,
-};
+const detailVehicleRow = vehicleRow;
+const publicDetailVehicle = publicVehicle;
 
 function createAccessToken(role: EmployeeRole = EmployeeRole.ADMIN): string {
 	return signAccessToken(
@@ -316,7 +309,6 @@ describe('vehicle routes', () => {
 			// Custody invariant: procurement location holds the vehicle; registrar is not a custodian.
 			expect(createArgs.data.currentLocationId).toBe(locationId);
 			expect(createArgs.data.currentCustodianId).toBeNull();
-			expect(createArgs.select.qrCode).toBe(true);
 		} finally {
 			await app.close();
 		}
@@ -449,8 +441,30 @@ it('returns vehicle details by id for an authorized employee', async () => {
 				currentCustodian: { select: { name: true } },
 				createdAt: true,
 				updatedAt: true,
-				qrCode: true,
 			},
+		});
+	} finally {
+		await app.close();
+	}
+});
+
+it('returns the vehicle id as the QR payload', async () => {
+	const vehicleFindUnique = vi.fn<VehicleFindUnique>(async () => ({ id: vehicleRow.id }));
+	const database = createFakeDatabaseService({ vehicleFindUnique } as never);
+	const app = await buildApp({ database, redis: createFakeRedisService() });
+
+	try {
+		const response = await app.inject({
+			method: 'GET',
+			url: `/vehicles/${vehicleRow.id}/qr`,
+			headers: { authorization: `Bearer ${createAccessToken(EmployeeRole.ADMIN)}` },
+		});
+
+		expect(response.statusCode).toBe(200);
+		expect(response.json()).toEqual({ qrCode: vehicleRow.id });
+		expect(vehicleFindUnique).toHaveBeenCalledWith({
+			where: { id: vehicleRow.id },
+			select: { id: true },
 		});
 	} finally {
 		await app.close();

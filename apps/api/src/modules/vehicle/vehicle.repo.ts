@@ -25,9 +25,7 @@ export interface VehicleRecord {
 	updatedAt: Date;
 }
 
-export interface VehicleDetailRecord extends VehicleRecord {
-	qrCode: string;
-}
+export type VehicleDetailRecord = VehicleRecord;
 
 export interface CreateVehicleRecordInput {
 	vehicleCode: string;
@@ -82,10 +80,7 @@ const vehiclePublicSelect = {
 	updatedAt: true,
 } as const;
 
-const vehicleDetailSelect = {
-	...vehiclePublicSelect,
-	qrCode: true,
-} as const;
+const vehicleDetailSelect = vehiclePublicSelect;
 
 interface VehicleRow {
 	id: string;
@@ -108,10 +103,6 @@ interface VehicleRow {
 	currentCustodian: { name: string } | null;
 	createdAt: Date;
 	updatedAt: Date;
-}
-
-interface VehicleDetailRow extends VehicleRow {
-	qrCode: string;
 }
 
 function toVehicleRecord(row: VehicleRow): VehicleRecord {
@@ -138,17 +129,6 @@ function toVehicleRecord(row: VehicleRow): VehicleRecord {
 		updatedAt: row.updatedAt,
 	};
 }
-
-function toVehicleDetailRecord(row: VehicleDetailRow): VehicleDetailRecord {
-	return {
-		...toVehicleRecord(row),
-		qrCode: row.qrCode,
-	};
-}
-
-const vehicleQrCodeSelect = {
-	qrCode: true,
-} as const;
 
 export async function findAllVehicles(
 	database: DatabaseService,
@@ -178,17 +158,19 @@ export async function findVehicleById(
 		where: { id: vehicleId },
 		select: vehicleDetailSelect,
 	});
-	return row === null ? null : toVehicleDetailRecord(row);
+	return row === null ? null : toVehicleRecord(row);
 }
 
 export async function findVehicleQrCodeById(
 	database: DatabaseService,
 	vehicleId: string,
 ): Promise<{ qrCode: string } | null> {
-	return database.client.vehicle.findUnique({
+	// QR payload is the stable vehicle UUID, so resolve only existence/id.
+	const row = await database.client.vehicle.findUnique({
 		where: { id: vehicleId },
-		select: vehicleQrCodeSelect,
+		select: { id: true },
 	});
+	return row === null ? null : { qrCode: row.id };
 }
 
 export async function createVehicleRecord(
@@ -215,7 +197,7 @@ export async function createVehicleRecord(
 		},
 		select: vehicleDetailSelect,
 	});
-	return toVehicleDetailRecord(row);
+	return toVehicleRecord(row);
 }
 
 function getVehicleScopeWhere(scope: VehicleAccessScope): Prisma.VehicleWhereInput {
