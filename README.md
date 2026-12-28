@@ -168,34 +168,44 @@ All dummy employees share the password from `SEED_EMPLOYEE_PASSWORD`, stored as 
 
 Web (`apps/web`) and mobile (`apps/mobile`) share contracts from `packages/shared/contracts` and expose matching authenticated flows:
 
-- `ADMIN`: employee directory with search/location filters, admin-only employee creation, and own profile.
-- `OPERATIONS_MANAGER`: employee directory with search/location filters and own profile.
-- `WAREHOUSE_EMPLOYEE`, `RUNNER`, `WORKSHOP_EMPLOYEE`, `SHOWROOM_EMPLOYEE`, `VIEWER`: own profile.
+- `ADMIN`: employee directory with search/location filters, admin-only employee creation, vehicle inventory, custody dispatch/receive, and own profile.
+- `OPERATIONS_MANAGER`: employee directory with search/location filters, vehicle inventory, custody dispatch/receive, and own profile.
+- `WAREHOUSE_EMPLOYEE`, `WORKSHOP_EMPLOYEE`, `SHOWROOM_EMPLOYEE`: vehicle inventory scoped to their location, custody dispatch from their location and receive at their location, and own profile.
+- `RUNNER`: custody hub showing the vehicle currently held, pickup acceptance, and dropoff requests; no vehicle list page.
+- `VIEWER`: own profile only; no custody controls.
 
-Web routes are `/login`, `/employees`, and `/profile`. Mobile uses `/login`, `/(app)/employees`, and `/(app)/profile` with role-based redirects after sign-in. Both authenticated apps show a profile avatar that opens `/profile` and a hamburger navigation drawer containing role-appropriate links, appearance controls, and sign-out. Web sessions use HttpOnly cookies; mobile stores the session in Expo SecureStore and authenticates with bearer tokens. Sign-out clears local server state only after the API accepts logout.
+Web routes are `/login`, `/employees`, `/vehicles`, `/custody`, `/custody/dispatch`, `/custody/pickup`, `/custody/dropoff`, `/custody/receive`, and `/profile`. Mobile mirrors them under `/(app)/` (`/(app)/custody`, `/(app)/custody/dispatch`, etc.) with role-based redirects after sign-in: `ADMIN`/`OPERATIONS_MANAGER` land on `/employees`, runners and location employees on `/custody`, and `VIEWER` on `/profile`. Both authenticated apps show a profile avatar that opens `/profile` and a hamburger navigation drawer containing role-appropriate links (including **Custody** for every role with custody actions), appearance controls, and sign-out. Web sessions use HttpOnly cookies; mobile stores the session in Expo SecureStore and authenticates with bearer tokens. Sign-out clears local server state only after the API accepts logout.
+
+`ADMIN`/`OPERATIONS_MANAGER` can generate QR codes from the web/mobile lists by selecting an employee, location, or vehicle (vehicles require a registration number). The UI calls `GET /qr/employees/:entityId`, `GET /qr/locations/:entityId`, or `GET /qr/vehicles/:registrationNumber` and renders the returned UUID payload as a scannable QR (manual ID copy/fallback included).
+
+Custody screens on both apps integrate the existing `POST /custody/handovers`, `POST /custody/handovers/accept`, and `POST /custody/handovers/dropoff` endpoints with QR scanning plus a manual UUID fallback (web: `getUserMedia` + `BarcodeDetector` where available; mobile: `expo-camera`). Location employees identify runners by scanning the runner QR — only `ADMIN`/`OPERATIONS_MANAGER` sessions query the employee directory. All mutations require an explicit confirmation tap after scanning, stop the camera on the first detection, and surface server errors (including `410` expiry) without auto-retrying.
 
 ## API endpoints
 
-| Method | Path                         | Purpose                                                                                                             |
-| ------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/live`                      | Liveness probe                                                                                                      |
-| GET    | `/health`                    | Readiness probe (checks Postgres and Redis)                                                                         |
-| GET    | `/ready`                     | Readiness probe (checks Postgres and Redis)                                                                         |
-| GET    | `/startup`                   | Startup probe (checks Postgres and Redis)                                                                           |
-| POST   | `/auth/login`                | Authenticate with `identifier` and `password`; returns tokens and the employee summary                              |
-| POST   | `/auth/refresh`              | Rotate the refresh token via HttpOnly cookie (web) or JSON `refreshToken` body (mobile)                             |
-| POST   | `/auth/logout`               | Revoke the session refresh token                                                                                    |
-| GET    | `/employees`                 | Authenticated employee directory; supports `search`, `locationCode`, `locationName`; returns `{ employees, total }` |
-| GET    | `/employees/me`              | Current authenticated employee profile                                                                              |
-| POST   | `/employees`                 | Create an employee with an active location (requires `ADMIN`)                                                       |
-| GET    | `/locations`                 | List configured operational locations; returns `{ locations, total }`                                               |
-| GET    | `/vehicles`                  | List vehicles with role/location scoping, search/filter/sort, and Redis caching                                     |
-| POST   | `/vehicles`                  | Register a vehicle; assigns it to the procurement location with no employee custodian                               |
-| GET    | `/vehicles/:vehicleId`       | Get vehicle details (ADMIN/OPERATIONS_MANAGER)                                                                      |
-| GET    | `/vehicles/:vehicleId/qr`    | Get vehicle QR payload, which is the vehicle ID itself                                                              |
-| POST   | `/custody/handovers`         | Location staff or admin/OM dispatch a vehicle via runner or logistic service with an intended destination           |
-| POST   | `/custody/handovers/dropoff` | Runner scans the assigned destination location QR to create the runner→location handover                            |
-| POST   | `/custody/handovers/accept`  | Runner or destination location staff/admin/OM scan the bike QR to accept custody                                    |
+| Method | Path                         | Purpose                                                                                                                 |
+| ------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/live`                      | Liveness probe                                                                                                          |
+| GET    | `/health`                    | Readiness probe (checks Postgres and Redis)                                                                             |
+| GET    | `/ready`                     | Readiness probe (checks Postgres and Redis)                                                                             |
+| GET    | `/startup`                   | Startup probe (checks Postgres and Redis)                                                                               |
+| POST   | `/auth/login`                | Authenticate with `identifier` and `password`; returns tokens and the employee summary                                  |
+| POST   | `/auth/refresh`              | Rotate the refresh token via HttpOnly cookie (web) or JSON `refreshToken` body (mobile)                                 |
+| POST   | `/auth/logout`               | Revoke the session refresh token                                                                                        |
+| GET    | `/employees`                 | Authenticated employee directory; supports `search`, `locationCode`, `locationName`; returns `{ employees, total }`     |
+| GET    | `/employees/me`              | Current authenticated employee profile                                                                                  |
+| POST   | `/employees`                 | Create an employee with an active location (requires `ADMIN`)                                                           |
+| GET    | `/locations`                 | List configured operational locations; returns `{ locations, total }`                                                   |
+| GET    | `/vehicles`                  | List vehicles with role/location scoping, search/filter/sort, and Redis caching                                         |
+| POST   | `/vehicles`                  | Register a vehicle; assigns it to the procurement location with no employee custodian                                   |
+| GET    | `/vehicles/:vehicleId`       | Get vehicle details (ADMIN/OPERATIONS_MANAGER)                                                                          |
+| GET    | `/vehicles/:vehicleId/qr`    | Get vehicle QR payload (vehicle UUID); admin/OM only (compatibility route)                                              |
+| GET    | `/qr/vehicles/:entityId`     | Get vehicle QR payload (vehicle UUID) for admin/OM                                                                      |
+| GET    | `/qr/employees/:entityId`    | Get employee QR payload (employee UUID) for admin/OM                                                                    |
+| GET    | `/qr/locations/:entityId`    | Get location QR payload (location UUID) for admin/OM                                                                    |
+| GET    | `/custody/handovers/pending` | List live pending handovers visible to the recipient, scoped by role/location with enriched vehicle and party summaries |
+| POST   | `/custody/handovers`         | Location staff or admin/OM dispatch a vehicle via runner or logistic service with an intended destination               |
+| POST   | `/custody/handovers/dropoff` | Runner scans the assigned destination location QR to create the runner→location handover                                |
+| POST   | `/custody/handovers/accept`  | Runner or destination location staff/admin/OM scan the bike QR to accept custody                                        |
 
 Protected endpoints require authentication and role permissions on the API; the frontends do not enforce access on their own.
 
@@ -226,6 +236,10 @@ Dispatch supports two transport media (`medium`, default `RUNNER`; if `runnerId`
 2. Destination location staff (or admin/OM) scan the bike QR via `/custody/handovers/accept`. There is no expiry or runner pickup/dropoff phase: custody moves to the destination location, status derives from location type, and movement + status history rows record the medium and logistic vehicle number.
 
 Expired runner handovers are lazily marked `EXPIRED`; acceptance returns `410` and requires re-initiation. Logistic service handovers never expire. Handover lifecycle rows retain initiation/acceptance/expiry actors and timestamps; `vehicle_movements` and `vehicle_status_history` are immutable snapshots written atomically with custody changes.
+
+### Pending handovers
+
+`GET /custody/handovers/pending` returns live pending handovers with embedded vehicle, location, and employee summaries, ordered newest first. Visibility is restricted to the intended recipient: runners see only pickups assigned to them, location employees see only pending arrivals targeting their assigned location (runner dropoffs and logistics deliveries), and `ADMIN`/`OPERATIONS_MANAGER` see all live pending handovers. `VIEWER` is forbidden. Expired runner requests are excluded from the list while non-expiring logistics requests remain visible. The response is not cached.
 
 Vehicle list cache entries (`vehicles:list:v1:*`) are invalidated after logistics dispatch marks a vehicle `IN_TRANSIT` and after any successful handover acceptance changes custody. Cache invalidation failures are logged without failing the custody operation.
 

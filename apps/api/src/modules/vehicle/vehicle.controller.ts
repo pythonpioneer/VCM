@@ -3,6 +3,7 @@ import type { VehicleStatus } from '@vcm/database/client';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { StatusCode } from '#/constants/statusCode.ts';
 import { HttpError } from '#/lib/errors/http-error.ts';
+import { getVehicleQrCode } from '#/modules/qr/qr.service.ts';
 import { getVehicleAccessScope } from './vehicle.access.ts';
 import type { VehicleDetailRecord, VehicleRecord } from './vehicle.repo.ts';
 import type {
@@ -10,12 +11,7 @@ import type {
 	vehicleListQuerySchema,
 	vehicleParamsSchema,
 } from './vehicle.schema.ts';
-import {
-	createVehicle,
-	getVehicleById,
-	getVehicleQrCodeById,
-	listVehicles,
-} from './vehicle.service.ts';
+import { createVehicle, getVehicleById, listVehicles } from './vehicle.service.ts';
 
 export type CreateVehicleBody = Static<typeof vehicleCreateBodySchema>;
 export type VehicleParams = Static<typeof vehicleParamsSchema>;
@@ -112,9 +108,9 @@ export async function getVehicleController(
 }
 
 export async function getVehicleQrCodeController(
-	request: FastifyRequest<{ Params: VehicleParams }>,
+	request: FastifyRequest<{ Params: { registrationNumber: string } }>,
 ): Promise<{ qrCode: string }> {
-	return getVehicleQrCodeById(request.server.database, request.params.vehicleId);
+	return getVehicleQrCode(request.server.database, request.params.registrationNumber);
 }
 
 export async function createVehicleController(

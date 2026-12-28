@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseVehicleListResponse } from '../vehicle.ts';
-import { canViewVehicles } from '../vehicle-access.ts';
+import { parseVehicleListResponse, parseVehicleQrResponse } from '../vehicle.ts';
+import { canGenerateVehicleQr, canViewVehicles } from '../vehicle-access.ts';
 
 const validVehicle = {
 	id: '33333333-3333-4333-8333-333333333333',
@@ -34,6 +34,35 @@ describe('vehicle access', () => {
 		expect(canViewVehicles('SHOWROOM_EMPLOYEE')).toBe(true);
 		expect(canViewVehicles('RUNNER')).toBe(false);
 		expect(canViewVehicles('VIEWER')).toBe(false);
+	});
+
+	it('limits QR generation to admin and operations manager', () => {
+		expect(canGenerateVehicleQr('ADMIN')).toBe(true);
+		expect(canGenerateVehicleQr('OPERATIONS_MANAGER')).toBe(true);
+		expect(canGenerateVehicleQr('WAREHOUSE_EMPLOYEE')).toBe(false);
+		expect(canGenerateVehicleQr('WORKSHOP_EMPLOYEE')).toBe(false);
+		expect(canGenerateVehicleQr('SHOWROOM_EMPLOYEE')).toBe(false);
+		expect(canGenerateVehicleQr('RUNNER')).toBe(false);
+		expect(canGenerateVehicleQr('VIEWER')).toBe(false);
+	});
+});
+
+describe('vehicle QR contract', () => {
+	it('parses a valid QR payload and normalizes case', () => {
+		expect(parseVehicleQrResponse({ qrCode: validVehicle.id })).toEqual({
+			qrCode: validVehicle.id,
+		});
+		expect(parseVehicleQrResponse({ qrCode: validVehicle.id.toUpperCase() })).toEqual({
+			qrCode: validVehicle.id,
+		});
+	});
+
+	it('rejects malformed QR payloads', () => {
+		expect(parseVehicleQrResponse(null)).toBeNull();
+		expect(parseVehicleQrResponse({})).toBeNull();
+		expect(parseVehicleQrResponse({ qrCode: 'VEH-001' })).toBeNull();
+		expect(parseVehicleQrResponse({ qrCode: 42 })).toBeNull();
+		expect(parseVehicleQrResponse({ qrCode: '' })).toBeNull();
 	});
 });
 

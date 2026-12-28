@@ -23,11 +23,11 @@ import {
 import { useAuthSession } from '@/features/auth/hooks/use-auth-session';
 import { useLocations } from '@/features/locations/hooks/use-locations';
 import { getLocationsErrorMessage } from '@/features/locations/services/location.service';
+import { QrCodeModal } from '@/features/qr/components/qr-code-modal';
 import { useTheme } from '@/theme/theme-provider';
 import { useVehicles } from '../hooks/use-vehicles';
 import { getVehicleListErrorMessage } from '../services/vehicle.service';
 import { CreateVehicleModal } from './create-vehicle-modal';
-import { VehicleQrModal } from './vehicle-qr-modal';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const SKELETON_KEYS = ['one', 'two', 'three', 'four'];
@@ -455,8 +455,23 @@ export function VehicleList() {
 				}
 				keyboardDismissMode="on-drag"
 			/>
-			{qrVehicle !== undefined && (
-				<VehicleQrModal vehicle={qrVehicle} onClose={() => setQrVehicle(undefined)} />
+			{qrVehicle !== undefined && qrVehicle.registrationNumber && (
+				<QrCodeModal
+					target={{ kind: 'vehicle', registrationNumber: qrVehicle.registrationNumber }}
+					title={getVehicleName(qrVehicle)}
+					subtitle="Print this code and stick it on the vehicle. Scanning it starts the verified custody flow for this vehicle."
+					details={[
+						{ label: 'Vehicle', value: getVehicleName(qrVehicle) },
+						{ label: 'Code', value: qrVehicle.vehicleCode, mono: true },
+						{
+							label: 'Registration',
+							value: formatValue(qrVehicle.registrationNumber),
+							mono: true,
+						},
+						{ label: 'Status', value: VEHICLE_STATUS_LABELS[qrVehicle.status] },
+					]}
+					onClose={() => setQrVehicle(undefined)}
+				/>
 			)}
 			{isCreateOpen && (
 				<CreateVehicleModal
@@ -521,6 +536,10 @@ function VehicleCard({
 	canGenerateQr: boolean;
 	onOpenQr: (vehicle: VehicleListItem) => void;
 }) {
+	const qrEnabled =
+		canGenerateQr &&
+		typeof vehicle.registrationNumber === 'string' &&
+		vehicle.registrationNumber.trim().length > 0;
 	const content = (
 		<>
 			<View style={styles.cardTop}>
@@ -557,11 +576,15 @@ function VehicleCard({
 					styles={styles}
 				/>
 			</View>
-			{canGenerateQr && <Text style={styles.qrHint}>Tap to generate QR code</Text>}
+			{canGenerateQr && (
+				<Text style={styles.qrHint}>
+					{qrEnabled ? 'Tap to generate QR code' : 'Registration required for QR'}
+				</Text>
+			)}
 		</>
 	);
 
-	if (canGenerateQr) {
+	if (qrEnabled) {
 		return (
 			<Pressable
 				onPress={() => onOpenQr(vehicle)}

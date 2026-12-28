@@ -19,6 +19,7 @@ import authModule from '#/modules/auth/index.ts';
 import employeeModule from '#/modules/employee/index.ts';
 import healthModule from '#/modules/health/index.ts';
 import locationModule from '#/modules/location/index.ts';
+import qrModule from '#/modules/qr/index.ts';
 import vehicleModule from '#/modules/vehicle/index.ts';
 import custodyModule from './modules/custody/index.ts';
 import { authenticatePlugin } from './plugins/auth/authenticate.plugin.ts';
@@ -127,6 +128,7 @@ export default async function buildApp(options?: IOptions) {
 	await app.register(employeeModule, { prefix: '/employees' });
 	await app.register(locationModule, { prefix: '/locations' });
 	await app.register(vehicleModule, { prefix: '/vehicles' });
+	await app.register(qrModule, { prefix: '/qr' });
 	await app.register(custodyModule, { prefix: '/custody' });
 
 	return app;

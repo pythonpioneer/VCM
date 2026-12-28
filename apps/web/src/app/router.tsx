@@ -18,6 +18,7 @@ import { CustodyDropoffPage } from '@/pages/custody-dropoff.tsx';
 import { CustodyPickupPage } from '@/pages/custody-pickup.tsx';
 import { CustodyReceivePage } from '@/pages/custody-receive.tsx';
 import { EmployeesPage } from '@/pages/employees.tsx';
+import { LocationsPage } from '@/pages/locations.tsx';
 import { LoginPage } from '@/pages/login.tsx';
 import { ProfilePage } from '@/pages/profile.tsx';
 import { VehiclesPage } from '@/pages/vehicles.tsx';
@@ -65,6 +66,10 @@ export const router = createBrowserRouter([
 						<VehiclesPage />
 					</RequireVehicleAccess>
 				),
+			},
+			{
+				path: '/locations',
+				element: <LocationsPage />,
 			},
 			{
 				path: '/custody',

@@ -15,6 +15,9 @@ export const Permission = {
 	VEHICLE_UPDATE: 'vehicle:update',
 	VEHICLE_READ_HISTORY: 'vehicle:read:history',
 
+	// QR payloads
+	QR_READ: 'qr:read',
+
 	// Custody management
 	CUSTODY_TRANSFER: 'custody:transfer',
 	CUSTODY_ACCEPT: 'custody:accept',

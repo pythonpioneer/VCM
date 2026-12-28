@@ -1,5 +1,6 @@
 import {
 	canCreateEmployees,
+	canGenerateQrCodes,
 	EMPLOYEE_FORM_LIMITS,
 	type Employee,
 	type LocationListItem,
@@ -10,6 +11,7 @@ import { useSearchParams } from 'react-router';
 import { useAuthSession } from '@/features/auth/hooks/use-auth-session.ts';
 import { useLocations } from '@/features/locations/hooks/use-locations.ts';
 import { getLocationsErrorMessage } from '@/features/locations/services/location.service.ts';
+import { QrCodeDialog } from '@/features/qr/components/qr-code-dialog.tsx';
 import { useEmployees } from '../hooks/use-employees.ts';
 import { getEmployeeListErrorMessage } from '../services/employee.service.ts';
 import { CreateEmployeeDialog } from './create-employee-dialog.tsx';
@@ -50,6 +52,7 @@ export function EmployeeDirectory() {
 	);
 	const [locationCode, setLocationCode] = useState(() => searchParams.get('locationCode') ?? '');
 	const [isCreateOpen, setIsCreateOpen] = useState(false);
+	const [qrEmployee, setQrEmployee] = useState<Employee | undefined>(undefined);
 	const [createdNotice, setCreatedNotice] = useState<string | undefined>(undefined);
 	const searchId = `${useId()}-${SEARCH_INPUT_ID_PREFIX}`;
 	const locationFilterId = `${useId()}-${LOCATION_FILTER_ID_PREFIX}`;
@@ -104,6 +107,7 @@ export function EmployeeDirectory() {
 	const locationsQuery = useLocations();
 	const employee = session.employee;
 	const canCreate = employee !== null && canCreateEmployees(employee.role);
+	const canGenerateQr = employee !== null && canGenerateQrCodes(employee.role);
 
 	const locationMap = useMemo(
 		() =>
@@ -359,7 +363,29 @@ export function EmployeeDirectory() {
 							</thead>
 							<tbody className="divide-y divide-[var(--border)]">
 								{employees.map((item) => (
-									<tr key={item.id} className="align-top">
+									<tr
+										key={item.id}
+										className={`align-top ${canGenerateQr ? 'cursor-pointer transition hover:bg-[var(--bg-soft)]/70' : ''}`}
+										onClick={
+											canGenerateQr ? () => setQrEmployee(item) : undefined
+										}
+										onKeyDown={
+											canGenerateQr
+												? (e) => {
+														if (e.key === 'Enter' || e.key === ' ') {
+															e.preventDefault();
+															setQrEmployee(item);
+														}
+													}
+												: undefined
+										}
+										tabIndex={canGenerateQr ? 0 : undefined}
+										aria-label={
+											canGenerateQr
+												? `Generate QR code for ${item.name}`
+												: undefined
+										}
+									>
 										<td className="px-5 py-4">
 											<p className="font-semibold text-[var(--text)]">
 												{item.name}
@@ -367,6 +393,11 @@ export function EmployeeDirectory() {
 											<p className="mt-0.5 font-mono text-xs text-[var(--text-subtle)]">
 												{item.employeeCode}
 											</p>
+											{canGenerateQr && (
+												<p className="mt-1 text-xs font-medium text-sky-700 dark:text-sky-300">
+													Generate QR code
+												</p>
+											)}
 										</td>
 										<td className="px-5 py-4">
 											<RoleBadge role={item.role} />
@@ -411,57 +442,93 @@ export function EmployeeDirectory() {
 					</div>
 
 					<ul className="space-y-3 md:hidden">
-						{employees.map((item) => (
-							<li
-								key={item.id}
-								className="rounded-2xl border border-[var(--border)] bg-[var(--surface-solid)] p-4 shadow-sm"
-							>
-								<div className="flex items-start justify-between gap-3">
-									<div className="min-w-0">
-										<p className="font-semibold text-[var(--text)]">
-											{item.name}
+						{employees.map((item) => {
+							const card = (
+								<>
+									<div className="flex items-start justify-between gap-3">
+										<div className="min-w-0">
+											<p className="font-semibold text-[var(--text)]">
+												{item.name}
+											</p>
+											<p className="mt-0.5 font-mono text-xs text-[var(--text-subtle)]">
+												{item.employeeCode}
+											</p>
+										</div>
+										<RoleBadge role={item.role} />
+									</div>
+									<div className="mt-3 space-y-1 text-sm">
+										<p className="break-words text-[var(--text-muted)]">
+											{item.email}
 										</p>
-										<p className="mt-0.5 font-mono text-xs text-[var(--text-subtle)]">
-											{item.employeeCode}
+										<p className="text-[var(--text-subtle)]">
+											{item.phone ?? 'No phone'}
+										</p>
+										<p className="text-[var(--text-subtle)]">
+											{getLocationLabel(item, locationMap, {
+												isLoading: locationsQuery.isLoading,
+												isError: locationsQuery.isError,
+											})}
 										</p>
 									</div>
-									<RoleBadge role={item.role} />
-								</div>
-								<div className="mt-3 space-y-1 text-sm">
-									<p className="break-words text-[var(--text-muted)]">
-										{item.email}
-									</p>
-									<p className="text-[var(--text-subtle)]">
-										{item.phone ?? 'No phone'}
-									</p>
-									<p className="text-[var(--text-subtle)]">
-										{getLocationLabel(item, locationMap, {
-											isLoading: locationsQuery.isLoading,
-											isError: locationsQuery.isError,
-										})}
-									</p>
-								</div>
-								<div className="mt-3 border-t border-[var(--border)] pt-3">
-									<span
-										className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
-											item.isActive
-												? 'bg-[var(--success-bg)] text-[var(--success-text)]'
-												: 'bg-[var(--bg-soft)] text-[var(--text-subtle)]'
-										}`}
-									>
+									<div className="mt-3 border-t border-[var(--border)] pt-3">
 										<span
-											aria-hidden="true"
-											className={`h-1.5 w-1.5 rounded-full ${
-												item.isActive ? 'bg-emerald-500' : 'bg-slate-400'
+											className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
+												item.isActive
+													? 'bg-[var(--success-bg)] text-[var(--success-text)]'
+													: 'bg-[var(--bg-soft)] text-[var(--text-subtle)]'
 											}`}
-										/>
-										{item.isActive ? 'Active' : 'Inactive'}
-									</span>
-								</div>
-							</li>
-						))}
+										>
+											<span
+												aria-hidden="true"
+												className={`h-1.5 w-1.5 rounded-full ${item.isActive ? 'bg-emerald-500' : 'bg-slate-400'}`}
+											/>
+											{item.isActive ? 'Active' : 'Inactive'}
+										</span>
+									</div>
+									{canGenerateQr && (
+										<p className="mt-3 text-sm font-medium text-sky-700 dark:text-sky-300">
+											Generate QR code
+										</p>
+									)}
+								</>
+							);
+							return canGenerateQr ? (
+								<li key={item.id}>
+									<button
+										type="button"
+										onClick={() => setQrEmployee(item)}
+										aria-label={`Generate QR code for ${item.name}`}
+										className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-solid)] p-4 text-left shadow-sm transition hover:bg-[var(--bg-soft)]/70 focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+									>
+										{card}
+									</button>
+								</li>
+							) : (
+								<li
+									key={item.id}
+									className="rounded-2xl border border-[var(--border)] bg-[var(--surface-solid)] p-4 shadow-sm"
+								>
+									{card}
+								</li>
+							);
+						})}
 					</ul>
 				</>
+			)}
+
+			{qrEmployee !== undefined && (
+				<QrCodeDialog
+					target={{ kind: 'employee', employeeId: qrEmployee.id }}
+					title={qrEmployee.name}
+					subtitle="Print or scan this code to identify the employee during custody handover."
+					fileName={`${qrEmployee.employeeCode}-qr.png`}
+					details={[
+						{ label: 'Name', value: qrEmployee.name },
+						{ label: 'Employee code', value: qrEmployee.employeeCode, mono: true },
+						{ label: 'Role', value: qrEmployee.role.replace(/_/g, ' ') },
+					]}
+					onClose={() => setQrEmployee(undefined)}
+				/>
 			)}
 
 			{isCreateOpen && (

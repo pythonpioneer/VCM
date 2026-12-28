@@ -38,11 +38,11 @@ export default function vehicleRoutes(app: FastifyInstance) {
 		getVehicleController,
 	);
 
-	app.get<{ Params: VehicleParams }>(
-		'/:vehicleId/qr',
+	app.get<{ Params: { registrationNumber: string } }>(
+		'/registration/:registrationNumber/qr',
 		{
 			schema: vehicleQrCodeOptions,
-			preHandler: [app.authenticate, app.authorize([Permission.VEHICLE_QR_READ])],
+			preHandler: [app.authenticate, app.authorize([Permission.QR_READ])],
 		},
 		getVehicleQrCodeController,
 	);

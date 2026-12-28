@@ -51,7 +51,7 @@ function getLogoutErrorMessage(error: unknown): string {
 	return 'Unable to sign out right now. Please try again.';
 }
 
-type NavRoute = '/employees' | '/vehicles' | '/custody' | '/profile';
+type NavRoute = '/employees' | '/vehicles' | '/locations' | '/custody' | '/profile';
 
 export function AppShell({ children }: { children: ReactNode }) {
 	const { colors, theme, setTheme } = useTheme();
@@ -77,6 +77,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 			? [{ href: '/employees' as const, label: 'Employees' }]
 			: []),
 		...(canVehicles ? [{ href: '/vehicles' as const, label: 'Vehicles' }] : []),
+		{ href: '/locations', label: 'Locations' },
 		...(canCustody ? [{ href: '/custody' as const, label: 'Custody' }] : []),
 		{ href: '/profile', label: 'Profile' },
 	];

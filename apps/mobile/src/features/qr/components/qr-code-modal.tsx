@@ -1,4 +1,3 @@
-import { VEHICLE_STATUS_LABELS, type VehicleListItem } from '@vcm/shared/contracts';
 import {
 	ActivityIndicator,
 	Modal,
@@ -10,31 +9,29 @@ import {
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { useTheme } from '@/theme/theme-provider';
-import { useVehicleQrCode } from '../hooks/use-vehicle-qr';
-import { getVehicleQrErrorMessage } from '../services/vehicle.service';
+import { type QrTarget, useQrCode } from '../hooks/use-qr-code';
+import { getQrErrorMessage } from '../services/qr.service';
 
-interface VehicleQrModalProps {
-	vehicle: VehicleListItem;
+export interface QrModalDetails {
+	label: string;
+	value: string;
+	mono?: boolean;
+}
+
+interface QrCodeModalProps {
+	target: QrTarget;
+	title: string;
+	subtitle: string;
+	details: QrModalDetails[];
 	onClose: () => void;
 }
 
 type Styles = ReturnType<typeof makeStyles>;
 
-function getVehicleName(vehicle: VehicleListItem): string {
-	const parts = [vehicle.brand, vehicle.model, vehicle.variant].filter(
-		(part): part is string => typeof part === 'string' && part.trim().length > 0,
-	);
-	return parts.length > 0 ? parts.join(' ') : vehicle.vehicleCode;
-}
-
-/**
- * ADMIN/OM-only modal that fetches the vehicle UUID from GET /vehicles/:id/qr
- * and renders it as a QR code. The payload matches what custody scanners read.
- */
-export function VehicleQrModal({ vehicle, onClose }: VehicleQrModalProps) {
+export function QrCodeModal({ target, title, subtitle, details, onClose }: QrCodeModalProps) {
 	const { colors } = useTheme();
 	const styles = makeStyles(colors);
-	const qrQuery = useVehicleQrCode(vehicle.id);
+	const qrQuery = useQrCode(target);
 	const qrCode = qrQuery.data?.qrCode;
 
 	return (
@@ -47,18 +44,18 @@ export function VehicleQrModal({ vehicle, onClose }: VehicleQrModalProps) {
 					>
 						<View style={styles.header}>
 							<View style={styles.headerCopy}>
-								<Text style={styles.eyebrow}>FLEET</Text>
-								<Text style={styles.title}>Vehicle QR code</Text>
-								<Text style={styles.subtitle}>
-									Print this code and stick it on the vehicle. Scanning it starts the
-									verified custody flow for this vehicle.
-								</Text>
+								<Text style={styles.eyebrow}>QR CODE</Text>
+								<Text style={styles.title}>{title}</Text>
+								<Text style={styles.subtitle}>{subtitle}</Text>
 							</View>
 							<Pressable
 								onPress={onClose}
 								accessibilityRole="button"
-								accessibilityLabel="Close vehicle QR code"
-								style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
+								accessibilityLabel="Close QR code"
+								style={({ pressed }) => [
+									styles.closeButton,
+									pressed && styles.pressed,
+								]}
 							>
 								<Text style={styles.closeButtonText}>✕</Text>
 							</Pressable>
@@ -72,7 +69,7 @@ export function VehicleQrModal({ vehicle, onClose }: VehicleQrModalProps) {
 						) : qrQuery.isError || qrCode === undefined ? (
 							<View style={styles.errorBlock}>
 								<Text style={styles.errorText} accessibilityRole="alert">
-									{getVehicleQrErrorMessage(qrQuery.error)}
+									{getQrErrorMessage(qrQuery.error, target.kind)}
 								</Text>
 								<Pressable
 									onPress={() => {
@@ -100,26 +97,31 @@ export function VehicleQrModal({ vehicle, onClose }: VehicleQrModalProps) {
 									/>
 								</View>
 								<View style={styles.details}>
-									<Detail label="Vehicle" value={getVehicleName(vehicle)} styles={styles} />
-									<Detail label="Code" value={vehicle.vehicleCode} styles={styles} mono />
-									<Detail
-										label="Status"
-										value={VEHICLE_STATUS_LABELS[vehicle.status]}
-										styles={styles}
-									/>
-									<Detail label="Chassis" value={vehicle.chassisNumber} styles={styles} mono />
+									{details.map((detail) => (
+										<Detail
+											key={detail.label}
+											label={detail.label}
+											value={detail.value}
+											styles={styles}
+											mono={detail.mono}
+										/>
+									))}
 								</View>
 								<Text style={styles.qrValue} selectable>
 									{qrCode}
 								</Text>
 								<Text style={styles.hint}>
-									Vehicle ID is shown above for manual entry if scanning is not possible.
+									The ID is shown above for manual entry if scanning is not
+									possible.
 								</Text>
 								<Pressable
 									onPress={onClose}
 									accessibilityRole="button"
 									accessibilityLabel="Done"
-									style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+									style={({ pressed }) => [
+										styles.primaryButton,
+										pressed && styles.pressed,
+									]}
 								>
 									<Text style={styles.primaryButtonText}>Done</Text>
 								</Pressable>
@@ -157,7 +159,6 @@ function makeStyles(colors: {
 	surfaceSoft: string;
 	border: string;
 	text: string;
-	textSecondary: string;
 	muted: string;
 	accent: string;
 	accentText: string;
@@ -252,7 +253,13 @@ function makeStyles(colors: {
 			color: colors.muted,
 			textTransform: 'uppercase',
 		},
-		detailValue: { flex: 1, textAlign: 'right', fontSize: 14, fontWeight: '600', color: colors.text },
+		detailValue: {
+			flex: 1,
+			textAlign: 'right',
+			fontSize: 14,
+			fontWeight: '600',
+			color: colors.text,
+		},
 		qrValue: {
 			fontFamily: 'Courier',
 			fontSize: 11,

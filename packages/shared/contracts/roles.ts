@@ -62,8 +62,14 @@ export function canCreateEmployees(role: EmployeeRole): boolean {
 	return role === 'ADMIN';
 }
 
-export type LandingRoute = '/employees' | '/profile';
+export type LandingRoute = '/employees' | '/custody' | '/profile';
 
 export function getLandingRoute(role: EmployeeRole): LandingRoute {
-	return canViewEmployees(role) ? '/employees' : '/profile';
+	if (canViewEmployees(role)) {
+		return '/employees';
+	}
+	if (role === 'VIEWER') {
+		return '/profile';
+	}
+	return '/custody';
 }

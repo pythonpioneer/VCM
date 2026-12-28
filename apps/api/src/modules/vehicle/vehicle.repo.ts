@@ -161,18 +161,6 @@ export async function findVehicleById(
 	return row === null ? null : toVehicleRecord(row);
 }
 
-export async function findVehicleQrCodeById(
-	database: DatabaseService,
-	vehicleId: string,
-): Promise<{ qrCode: string } | null> {
-	// QR payload is the stable vehicle UUID, so resolve only existence/id.
-	const row = await database.client.vehicle.findUnique({
-		where: { id: vehicleId },
-		select: { id: true },
-	});
-	return row === null ? null : { qrCode: row.id };
-}
-
 export async function createVehicleRecord(
 	database: DatabaseService,
 	input: CreateVehicleRecordInput,

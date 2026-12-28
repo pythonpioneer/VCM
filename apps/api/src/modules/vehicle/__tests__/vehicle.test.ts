@@ -448,29 +448,6 @@ it('returns vehicle details by id for an authorized employee', async () => {
 	}
 });
 
-it('returns the vehicle id as the QR payload', async () => {
-	const vehicleFindUnique = vi.fn<VehicleFindUnique>(async () => ({ id: vehicleRow.id }));
-	const database = createFakeDatabaseService({ vehicleFindUnique } as never);
-	const app = await buildApp({ database, redis: createFakeRedisService() });
-
-	try {
-		const response = await app.inject({
-			method: 'GET',
-			url: `/vehicles/${vehicleRow.id}/qr`,
-			headers: { authorization: `Bearer ${createAccessToken(EmployeeRole.ADMIN)}` },
-		});
-
-		expect(response.statusCode).toBe(200);
-		expect(response.json()).toEqual({ qrCode: vehicleRow.id });
-		expect(vehicleFindUnique).toHaveBeenCalledWith({
-			where: { id: vehicleRow.id },
-			select: { id: true },
-		});
-	} finally {
-		await app.close();
-	}
-});
-
 it('returns 404 when vehicle does not exist', async () => {
 	const vehicleFindUnique = vi.fn<VehicleFindUnique>(async () => null);
 	const database = createFakeDatabaseService({ vehicleFindUnique } as never);
@@ -503,6 +480,23 @@ it('rejects vehicle detail for role without vehicle read-any permission', async 
 
 		expect(response.statusCode).toBe(403);
 		expect(vehicleFindUnique).not.toHaveBeenCalled();
+	} finally {
+		await app.close();
+	}
+});
+
+it('returns the vehicle QR payload via legacy vehicle route for admin/OM', async () => {
+	const vehicleFindFirst = vi.fn(async () => ({ id: vehicleRow.id }));
+	const database = createFakeDatabaseService({ vehicleFindFirst } as never);
+	const app = await buildApp({ database, redis: createFakeRedisService() });
+	try {
+		const response = await app.inject({
+			method: 'GET',
+			url: `/vehicles/registration/${vehicleRow.registrationNumber}/qr`,
+			headers: { authorization: `Bearer ${createAccessToken(EmployeeRole.ADMIN)}` },
+		});
+		expect(response.statusCode).toBe(200);
+		expect(response.json()).toEqual({ qrCode: vehicleRow.id });
 	} finally {
 		await app.close();
 	}

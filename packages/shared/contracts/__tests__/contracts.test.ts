@@ -8,8 +8,16 @@ import {
 	parseEmployee,
 	parseEmployeeListResponse,
 } from '../employee.ts';
-import { composeEmployeeCode, getEmployeeCodePrefix, isEmployeeCodeAllowedForRole } from '../employee-code.ts';
-import { canAssignLocationTypeToRole, isEmployeeLocationForbidden, isEmployeeLocationRequired } from '../employee-location.ts';
+import {
+	composeEmployeeCode,
+	getEmployeeCodePrefix,
+	isEmployeeCodeAllowedForRole,
+} from '../employee-code.ts';
+import {
+	canAssignLocationTypeToRole,
+	isEmployeeLocationForbidden,
+	isEmployeeLocationRequired,
+} from '../employee-location.ts';
 import { parseLocationListResponse } from '../location.ts';
 import {
 	ASSIGNABLE_EMPLOYEE_ROLES,
@@ -86,7 +94,11 @@ describe('employee role helpers', () => {
 	it('routes roles to their landing page', () => {
 		expect(getLandingRoute('ADMIN')).toBe('/employees');
 		expect(getLandingRoute('OPERATIONS_MANAGER')).toBe('/employees');
-		expect(getLandingRoute('RUNNER')).toBe('/profile');
+		expect(getLandingRoute('RUNNER')).toBe('/custody');
+		expect(getLandingRoute('WAREHOUSE_EMPLOYEE')).toBe('/custody');
+		expect(getLandingRoute('WORKSHOP_EMPLOYEE')).toBe('/custody');
+		expect(getLandingRoute('SHOWROOM_EMPLOYEE')).toBe('/custody');
+		expect(getLandingRoute('VIEWER')).toBe('/profile');
 		expect(EMPLOYEE_ROLE_LABELS.WAREHOUSE_EMPLOYEE).toBe('Warehouse Employee');
 	});
 });
@@ -187,7 +199,9 @@ describe('create employee form validation', () => {
 			expect(runner.data.locationId).toBeUndefined();
 		}
 
-		const om = parseCreateEmployeeForm(makeForm({ role: 'OPERATIONS_MANAGER', locationId: '' }));
+		const om = parseCreateEmployeeForm(
+			makeForm({ role: 'OPERATIONS_MANAGER', locationId: '' }),
+		);
 		expect(om.ok).toBe(true);
 		if (om.ok) {
 			expect(om.data.employeeCode).toBe('OM-101');
@@ -224,7 +238,9 @@ describe('create employee form validation', () => {
 		const result = parseCreateEmployeeForm(makeForm({ employeeCodeSuffix: 'WH-001' }));
 		expect(result.ok).toBe(false);
 		if (!result.ok) {
-			expect(result.errors.employeeCodeSuffix).toBe('Enter a numeric employee code (numbers only).');
+			expect(result.errors.employeeCodeSuffix).toBe(
+				'Enter a numeric employee code (numbers only).',
+			);
 		}
 	});
 
@@ -236,7 +252,9 @@ describe('create employee form validation', () => {
 		expect(canAssignLocationTypeToRole('WAREHOUSE_EMPLOYEE', 'STORE')).toBe(false);
 		expect(canAssignLocationTypeToRole('OPERATIONS_MANAGER', 'STORE')).toBe(true);
 
-		const missingLocation = parseCreateEmployeeForm(makeForm({ role: 'SHOWROOM_EMPLOYEE', locationId: '' }));
+		const missingLocation = parseCreateEmployeeForm(
+			makeForm({ role: 'SHOWROOM_EMPLOYEE', locationId: '' }),
+		);
 		expect(missingLocation.ok).toBe(false);
 		if (!missingLocation.ok) {
 			expect(missingLocation.errors.locationId).toBe('Select a location.');

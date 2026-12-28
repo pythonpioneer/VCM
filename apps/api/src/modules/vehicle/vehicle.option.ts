@@ -1,5 +1,7 @@
 import type { FastifySchema } from 'fastify';
+import { Type } from '@sinclair/typebox';
 import { StatusCode } from '#/constants/statusCode.ts';
+import { fields } from '@vcm/shared/validationSchema/fields';
 import {
 	vehicleCreateBodySchema,
 	vehicleDetailSchema,
@@ -35,6 +37,24 @@ export const vehicleListOptions: FastifySchema = {
 	},
 };
 
+export const vehicleQrCodeOptions: FastifySchema = {
+	tags: ['Vehicles'],
+	summary: 'Get vehicle QR payload',
+	description:
+		'Returns the vehicle QR payload (vehicle UUID) by looking up the vehicle registration number. Requires qr:read permission (ADMIN/OPERATIONS_MANAGER). Kept for compatibility; prefer /qr/vehicles/:registrationNumber.',
+	params: Type.Object({ registrationNumber: Type.String({ minLength: 1, maxLength: 64 }) }),
+	response: {
+		[StatusCode.OK]: {
+			description: 'Vehicle QR payload (the vehicle ID).',
+			...vehicleQrCodeResponseSchema,
+		},
+		[StatusCode.BAD_REQUEST]: { description: 'Invalid registration number.' },
+		[StatusCode.UNAUTHORIZED]: { description: 'Missing or invalid access token.' },
+		[StatusCode.FORBIDDEN]: { description: 'Insufficient permissions.' },
+		[StatusCode.NOT_FOUND]: { description: 'Vehicle not found.' },
+	},
+};
+
 export const vehicleGetOptions: FastifySchema = {
 	tags: ['Vehicles'],
 	summary: 'Get vehicle details',
@@ -44,32 +64,6 @@ export const vehicleGetOptions: FastifySchema = {
 		[StatusCode.OK]: {
 			description: 'Vehicle details.',
 			...vehicleDetailSchema,
-		},
-		[StatusCode.BAD_REQUEST]: {
-			description: 'Invalid vehicle ID.',
-		},
-		[StatusCode.UNAUTHORIZED]: {
-			description: 'Missing or invalid access token.',
-		},
-		[StatusCode.FORBIDDEN]: {
-			description: 'Insufficient permissions.',
-		},
-		[StatusCode.NOT_FOUND]: {
-			description: 'Vehicle not found.',
-		},
-	},
-};
-
-export const vehicleQrCodeOptions: FastifySchema = {
-	tags: ['Vehicles'],
-	summary: 'Get vehicle QR payload',
-	description:
-		'Returns the QR payload for the given vehicle ID, which is the vehicle ID itself. Requires vehicle:qr:read permission.',
-	params: vehicleParamsSchema,
-	response: {
-		[StatusCode.OK]: {
-			description: 'Vehicle QR payload (the vehicle ID).',
-			...vehicleQrCodeResponseSchema,
 		},
 		[StatusCode.BAD_REQUEST]: {
 			description: 'Invalid vehicle ID.',

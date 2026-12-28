@@ -139,6 +139,7 @@ export function AppShell() {
 	const navItems = [
 		...(landingRoute === '/employees' ? [{ to: '/employees', label: 'Employees' }] : []),
 		...(canVehicles ? [{ to: '/vehicles', label: 'Vehicles' }] : []),
+		{ to: '/locations', label: 'Locations' },
 		...(canCustody ? [{ to: '/custody', label: 'Custody' }] : []),
 		{ to: '/profile', label: 'Profile' },
 	];

@@ -1,36 +1,40 @@
-import { VEHICLE_STATUS_LABELS, type VehicleListItem } from '@vcm/shared/contracts';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { useVehicleQrCode } from '../hooks/use-vehicle-qr.ts';
-import { getVehicleQrErrorMessage } from '../services/vehicle.service.ts';
+import { type QrTarget, useQrCode } from '../hooks/use-qr-code.ts';
+import { getQrErrorMessage } from '../services/qr.service.ts';
 
-interface VehicleQrDialogProps {
-	vehicle: VehicleListItem;
+export interface QrDialogDetails {
+	label: string;
+	value: string;
+	mono?: boolean;
+}
+
+interface QrCodeDialogProps {
+	target: QrTarget;
+	title: string;
+	subtitle: string;
+	fileName: string;
+	details: QrDialogDetails[];
 	onClose: () => void;
 }
 
 const QR_SIZE = 232;
 const DOWNLOAD_SIZE = 1024;
 
-function getVehicleName(vehicle: VehicleListItem): string {
-	const parts = [vehicle.brand, vehicle.model, vehicle.variant].filter(
-		(part): part is string => typeof part === 'string' && part.trim().length > 0,
-	);
-	return parts.length > 0 ? parts.join(' ') : vehicle.vehicleCode;
-}
-
-/**
- * ADMIN/OM-only dialog that fetches the vehicle UUID from
- * GET /vehicles/:id/qr and renders it as a printable QR code. The payload is
- * the plain vehicle ID, matching what custody scanners expect.
- */
-export function VehicleQrDialog({ vehicle, onClose }: VehicleQrDialogProps) {
+export function QrCodeDialog({
+	target,
+	title,
+	subtitle,
+	fileName,
+	details,
+	onClose,
+}: QrCodeDialogProps) {
 	const dialogRef = useRef<HTMLDialogElement>(null);
 	const qrContainerRef = useRef<HTMLDivElement>(null);
 	const formId = useId();
 	const titleId = `${formId}-title`;
 	const descriptionId = `${formId}-description`;
-	const qrQuery = useVehicleQrCode(vehicle.id);
+	const qrQuery = useQrCode(target);
 	const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
 	const qrCode = qrQuery.data?.qrCode;
 
@@ -68,7 +72,7 @@ export function VehicleQrDialog({ vehicle, onClose }: VehicleQrDialogProps) {
 					const pngUrl = URL.createObjectURL(blob);
 					const link = document.createElement('a');
 					link.href = pngUrl;
-					link.download = `${vehicle.vehicleCode}-qr.png`;
+					link.download = fileName;
 					link.click();
 					URL.revokeObjectURL(pngUrl);
 				}, 'image/png');
@@ -112,20 +116,22 @@ export function VehicleQrDialog({ vehicle, onClose }: VehicleQrDialogProps) {
 				<div className="flex items-start justify-between gap-4">
 					<div>
 						<p className="text-xs font-semibold tracking-[0.2em] text-sky-700 uppercase dark:text-sky-300">
-							Fleet
+							QR code
 						</p>
 						<h2 id={titleId} className="mt-1.5 text-2xl font-semibold tracking-tight">
-							Vehicle QR code
+							{title}
 						</h2>
-						<p id={descriptionId} className="mt-1.5 text-sm leading-6 text-[var(--text-subtle)]">
-							Print this code and stick it on the vehicle. Scanning it starts the
-							verified custody flow for this vehicle.
+						<p
+							id={descriptionId}
+							className="mt-1.5 text-sm leading-6 text-[var(--text-subtle)]"
+						>
+							{subtitle}
 						</p>
 					</div>
 					<button
 						type="button"
 						onClick={onClose}
-						aria-label="Close vehicle QR code"
+						aria-label="Close QR code dialog"
 						className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border)] text-lg text-[var(--text-muted)] transition hover:text-[var(--text)] focus:outline-none focus:ring-4 focus:ring-sky-500/20"
 					>
 						×
@@ -150,7 +156,7 @@ export function VehicleQrDialog({ vehicle, onClose }: VehicleQrDialogProps) {
 								role="alert"
 								className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm leading-5 text-[var(--danger-text)]"
 							>
-								{getVehicleQrErrorMessage(qrQuery.error)}
+								{getQrErrorMessage(qrQuery.error, target.kind)}
 							</p>
 							<button
 								type="button"
@@ -175,17 +181,18 @@ export function VehicleQrDialog({ vehicle, onClose }: VehicleQrDialogProps) {
 										fgColor="#0f172a"
 										bgColor="#ffffff"
 										role="img"
-										aria-label={`QR code for ${getVehicleName(vehicle)} (${vehicle.vehicleCode})`}
+										aria-label={`QR code for ${title}`}
 									/>
 								</div>
 								<dl className="w-full space-y-2 text-sm">
-									<DetailRow label="Vehicle" value={getVehicleName(vehicle)} />
-									<DetailRow label="Code" value={vehicle.vehicleCode} mono />
-									<DetailRow
-										label="Status"
-										value={VEHICLE_STATUS_LABELS[vehicle.status]}
-									/>
-									<DetailRow label="Chassis" value={vehicle.chassisNumber} mono />
+									{details.map((detail) => (
+										<DetailRow
+											key={detail.label}
+											label={detail.label}
+											value={detail.value}
+											mono={detail.mono}
+										/>
+									))}
 								</dl>
 								<p className="w-full text-center font-mono text-[11px] break-all text-[var(--text-subtle)]">
 									{qrCode}
@@ -207,13 +214,13 @@ export function VehicleQrDialog({ vehicle, onClose }: VehicleQrDialogProps) {
 									}}
 									className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-solid)] px-4 text-sm font-semibold text-[var(--text-muted)] transition hover:text-[var(--text)] focus:outline-none focus:ring-4 focus:ring-sky-500/20"
 								>
-									{copyState === 'copied' ? 'Copied' : 'Copy vehicle ID'}
+									{copyState === 'copied' ? 'Copied' : 'Copy ID'}
 								</button>
 							</div>
 							{copyState === 'failed' && (
 								<p role="alert" className="text-sm text-[var(--danger-text)]">
-									Copying failed in this browser. Long-press or select the ID above
-									to copy it manually.
+									Copying failed in this browser. Select the ID above to copy it
+									manually.
 								</p>
 							)}
 						</>

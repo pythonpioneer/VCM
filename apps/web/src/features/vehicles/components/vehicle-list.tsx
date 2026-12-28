@@ -14,10 +14,10 @@ import { useSearchParams } from 'react-router';
 import { useAuthSession } from '@/features/auth/hooks/use-auth-session.ts';
 import { useLocations } from '@/features/locations/hooks/use-locations.ts';
 import { getLocationsErrorMessage } from '@/features/locations/services/location.service.ts';
+import { QrCodeDialog } from '@/features/qr/components/qr-code-dialog.tsx';
 import { useVehicles } from '../hooks/use-vehicles.ts';
 import { getVehicleListErrorMessage } from '../services/vehicle.service.ts';
 import { CreateVehicleDialog } from './create-vehicle-dialog.tsx';
-import { VehicleQrDialog } from './vehicle-qr-dialog.tsx';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const SKELETON_KEYS = ['one', 'two', 'three', 'four', 'five'];
@@ -166,6 +166,10 @@ export function VehicleList() {
 	const employee = session.employee;
 	const canCreate = employee !== null && canCreateVehicles(employee.role);
 	const canGenerateQr = employee !== null && canGenerateVehicleQr(employee.role);
+	const canGenerateQrForVehicle = (vehicle: VehicleListItem): boolean =>
+		canGenerateQr &&
+		typeof vehicle.registrationNumber === 'string' &&
+		vehicle.registrationNumber.trim().length > 0;
 	const inputClass =
 		'min-h-11 w-full rounded-xl border border-[var(--input-border)] bg-[var(--input)] px-3.5 text-sm text-[var(--text)] placeholder:text-[var(--text-subtle)] shadow-sm outline-none transition focus:border-sky-500/50 focus:ring-4 focus:ring-sky-500/10 dark:focus:border-sky-400/60';
 	const selectClass = `${inputClass} appearance-none pr-10`;
@@ -479,136 +483,147 @@ export function VehicleList() {
 								</tr>
 							</thead>
 							<tbody className="divide-y divide-[var(--border)]">
-								{vehicles.map((vehicle) => (
-									<tr
-										key={vehicle.id}
-										className={`align-top transition hover:bg-[var(--bg-soft)]/70 ${canGenerateQr ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500/50' : ''}`}
-										onClick={
-											canGenerateQr ? () => setQrVehicle(vehicle) : undefined
-										}
-										onKeyDown={
-											canGenerateQr
-												? (event) => {
-														if (event.key === 'Enter' || event.key === ' ') {
-															event.preventDefault();
-															setQrVehicle(vehicle);
+								{vehicles.map((vehicle) => {
+									const qrEnabled = canGenerateQrForVehicle(vehicle);
+									return (
+										<tr
+											key={vehicle.id}
+											className={`align-top transition hover:bg-[var(--bg-soft)]/70 ${qrEnabled ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500/50' : ''}`}
+											onClick={
+												qrEnabled ? () => setQrVehicle(vehicle) : undefined
+											}
+											onKeyDown={
+												qrEnabled
+													? (event) => {
+															if (
+																event.key === 'Enter' ||
+																event.key === ' '
+															) {
+																event.preventDefault();
+																setQrVehicle(vehicle);
+															}
 														}
-													}
-												: undefined
-										}
-										tabIndex={canGenerateQr ? 0 : undefined}
-										aria-label={
-											canGenerateQr
-												? `Generate QR code for ${getVehicleName(vehicle)}`
-												: undefined
-										}
-									>
-										<td className="px-4 py-3.5">
-											<p className="font-semibold text-[var(--text)]">
-												{getVehicleName(vehicle)}
-											</p>
-											<p className="mt-1 font-mono text-xs text-[var(--text-subtle)]">
-												{vehicle.vehicleCode}
-											</p>
-											<p className="mt-1 text-xs text-[var(--text-subtle)]">
-												Chassis: {vehicle.chassisNumber}
-											</p>
-											{canGenerateQr && (
-												<p className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-300">
-													Generate QR code
+													: undefined
+											}
+											tabIndex={qrEnabled ? 0 : undefined}
+											aria-label={
+												qrEnabled
+													? `Generate QR code for ${getVehicleName(vehicle)}`
+													: undefined
+											}
+										>
+											<td className="px-4 py-3.5">
+												<p className="font-semibold text-[var(--text)]">
+													{getVehicleName(vehicle)}
 												</p>
-											)}
-										</td>
-										<td className="px-4 py-3.5 text-[var(--text-muted)]">
-											{formatValue(vehicle.registrationNumber)}
-										</td>
-										<td className="px-4 py-3.5">
-											<StatusBadge status={vehicle.status} />
-										</td>
-										<td className="px-4 py-3.5 text-[var(--text-muted)]">
-											{formatLocation(vehicle.currentLocationName)}
-										</td>
-										<td className="px-4 py-3.5 text-[var(--text-muted)]">
-											{formatCustodian(vehicle.currentCustodianName)}
-										</td>
-										<td className="px-4 py-3.5 text-[var(--text-muted)]">
-											<p>{formatDate(vehicle.createdAt)}</p>
-											<p className="mt-1 text-xs text-[var(--text-subtle)]">
-												by {vehicle.registeredByPersonName}
-											</p>
-										</td>
-									</tr>
-								))}
+												<p className="mt-1 font-mono text-xs text-[var(--text-subtle)]">
+													{vehicle.vehicleCode}
+												</p>
+												<p className="mt-1 text-xs text-[var(--text-subtle)]">
+													Chassis: {vehicle.chassisNumber}
+												</p>
+												{canGenerateQr && (
+													<p className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-300">
+														{qrEnabled
+															? 'Generate QR code'
+															: 'Registration required for QR'}
+													</p>
+												)}
+											</td>
+											<td className="px-4 py-3.5 text-[var(--text-muted)]">
+												{formatValue(vehicle.registrationNumber)}
+											</td>
+											<td className="px-4 py-3.5">
+												<StatusBadge status={vehicle.status} />
+											</td>
+											<td className="px-4 py-3.5 text-[var(--text-muted)]">
+												{formatLocation(vehicle.currentLocationName)}
+											</td>
+											<td className="px-4 py-3.5 text-[var(--text-muted)]">
+												{formatCustodian(vehicle.currentCustodianName)}
+											</td>
+											<td className="px-4 py-3.5 text-[var(--text-muted)]">
+												<p>{formatDate(vehicle.createdAt)}</p>
+												<p className="mt-1 text-xs text-[var(--text-subtle)]">
+													by {vehicle.registeredByPersonName}
+												</p>
+											</td>
+										</tr>
+									);
+								})}
 							</tbody>
 						</table>
 					</div>
 
 					<div className="divide-y divide-[var(--border)] lg:hidden">
 						{vehicles.map((vehicle) => {
+							const qrEnabled = canGenerateQrForVehicle(vehicle);
 							const card = (
 								<>
-								<div className="flex items-start justify-between gap-3">
-									<div className="min-w-0">
-										<p className="font-semibold text-[var(--text)]">
-											{getVehicleName(vehicle)}
+									<div className="flex items-start justify-between gap-3">
+										<div className="min-w-0">
+											<p className="font-semibold text-[var(--text)]">
+												{getVehicleName(vehicle)}
+											</p>
+											<p className="mt-1 font-mono text-xs text-[var(--text-subtle)]">
+												{vehicle.vehicleCode}
+											</p>
+										</div>
+										<StatusBadge status={vehicle.status} />
+									</div>
+									<dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+										<div>
+											<dt className="text-xs font-medium tracking-wide text-[var(--text-subtle)] uppercase">
+												Registration
+											</dt>
+											<dd className="mt-1 text-[var(--text-muted)]">
+												{formatValue(vehicle.registrationNumber)}
+											</dd>
+										</div>
+										<div>
+											<dt className="text-xs font-medium tracking-wide text-[var(--text-subtle)] uppercase">
+												Chassis
+											</dt>
+											<dd className="mt-1 font-mono text-xs text-[var(--text-muted)]">
+												{vehicle.chassisNumber}
+											</dd>
+										</div>
+										<div>
+											<dt className="text-xs font-medium tracking-wide text-[var(--text-subtle)] uppercase">
+												Location
+											</dt>
+											<dd className="mt-1 text-[var(--text-muted)]">
+												{formatLocation(vehicle.currentLocationName)}
+											</dd>
+										</div>
+										<div>
+											<dt className="text-xs font-medium tracking-wide text-[var(--text-subtle)] uppercase">
+												Custodian
+											</dt>
+											<dd className="mt-1 text-[var(--text-muted)]">
+												{formatCustodian(vehicle.currentCustodianName)}
+											</dd>
+										</div>
+										<div className="col-span-2">
+											<dt className="text-xs font-medium tracking-wide text-[var(--text-subtle)] uppercase">
+												Added
+											</dt>
+											<dd className="mt-1 text-[var(--text-muted)]">
+												{formatDate(vehicle.createdAt)} by{' '}
+												{vehicle.registeredByPersonName}
+											</dd>
+										</div>
+									</dl>
+									{canGenerateQr && (
+										<p className="text-sm font-medium text-sky-700 dark:text-sky-300">
+											{qrEnabled
+												? 'Generate QR code'
+												: 'Registration required for QR'}
 										</p>
-										<p className="mt-1 font-mono text-xs text-[var(--text-subtle)]">
-											{vehicle.vehicleCode}
-										</p>
-									</div>
-									<StatusBadge status={vehicle.status} />
-								</div>
-								<dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-									<div>
-										<dt className="text-xs font-medium tracking-wide text-[var(--text-subtle)] uppercase">
-											Registration
-										</dt>
-										<dd className="mt-1 text-[var(--text-muted)]">
-											{formatValue(vehicle.registrationNumber)}
-										</dd>
-									</div>
-									<div>
-										<dt className="text-xs font-medium tracking-wide text-[var(--text-subtle)] uppercase">
-											Chassis
-										</dt>
-										<dd className="mt-1 font-mono text-xs text-[var(--text-muted)]">
-											{vehicle.chassisNumber}
-										</dd>
-									</div>
-									<div>
-										<dt className="text-xs font-medium tracking-wide text-[var(--text-subtle)] uppercase">
-											Location
-										</dt>
-										<dd className="mt-1 text-[var(--text-muted)]">
-											{formatLocation(vehicle.currentLocationName)}
-										</dd>
-									</div>
-									<div>
-										<dt className="text-xs font-medium tracking-wide text-[var(--text-subtle)] uppercase">
-											Custodian
-										</dt>
-										<dd className="mt-1 text-[var(--text-muted)]">
-											{formatCustodian(vehicle.currentCustodianName)}
-										</dd>
-									</div>
-									<div className="col-span-2">
-										<dt className="text-xs font-medium tracking-wide text-[var(--text-subtle)] uppercase">
-											Added
-										</dt>
-										<dd className="mt-1 text-[var(--text-muted)]">
-											{formatDate(vehicle.createdAt)} by{' '}
-											{vehicle.registeredByPersonName}
-										</dd>
-									</div>
-								</dl>
-								{canGenerateQr && (
-									<p className="text-sm font-medium text-sky-700 dark:text-sky-300">
-										Generate QR code
-									</p>
-								)}
+									)}
 								</>
 							);
-							return canGenerateQr ? (
+							return qrEnabled ? (
 								<button
 									key={vehicle.id}
 									type="button"
@@ -628,9 +643,22 @@ export function VehicleList() {
 				</div>
 			)}
 
-			{qrVehicle !== undefined && (
-				<VehicleQrDialog
-					vehicle={qrVehicle}
+			{qrVehicle !== undefined && qrVehicle.registrationNumber && (
+				<QrCodeDialog
+					target={{ kind: 'vehicle', registrationNumber: qrVehicle.registrationNumber }}
+					title={getVehicleName(qrVehicle)}
+					subtitle="Print this code and stick it on the vehicle. Scanning it starts the verified custody flow for this vehicle."
+					fileName={`${qrVehicle.vehicleCode}-qr.png`}
+					details={[
+						{ label: 'Vehicle', value: getVehicleName(qrVehicle) },
+						{ label: 'Code', value: qrVehicle.vehicleCode, mono: true },
+						{
+							label: 'Registration',
+							value: formatValue(qrVehicle.registrationNumber),
+							mono: true,
+						},
+						{ label: 'Status', value: VEHICLE_STATUS_LABELS[qrVehicle.status] },
+					]}
 					onClose={() => setQrVehicle(undefined)}
 				/>
 			)}

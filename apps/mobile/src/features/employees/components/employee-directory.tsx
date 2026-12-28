@@ -1,5 +1,6 @@
 import {
 	canCreateEmployees,
+	canGenerateQrCodes,
 	EMPLOYEE_FORM_LIMITS,
 	type Employee,
 	type LocationListItem,
@@ -20,6 +21,7 @@ import {
 import { useAuthSession } from '@/features/auth/hooks/use-auth-session';
 import { useLocations } from '@/features/locations/hooks/use-locations';
 import { getLocationsErrorMessage } from '@/features/locations/services/location.service';
+import { QrCodeModal } from '@/features/qr/components/qr-code-modal';
 import { useTheme } from '@/theme/theme-provider';
 import { useEmployees } from '../hooks/use-employees';
 import { getEmployeeListErrorMessage } from '../services/employee.service';
@@ -60,6 +62,7 @@ export function EmployeeDirectory() {
 	const [debouncedSearch, setDebouncedSearch] = useState('');
 	const [locationCode, setLocationCode] = useState('');
 	const [isCreateOpen, setIsCreateOpen] = useState(false);
+	const [qrEmployee, setQrEmployee] = useState<Employee | undefined>(undefined);
 	const [createdNotice, setCreatedNotice] = useState<string | undefined>(undefined);
 
 	useEffect(() => {
@@ -75,6 +78,7 @@ export function EmployeeDirectory() {
 	const locationsQuery = useLocations();
 	const employee = session.employee;
 	const canCreate = employee !== null && canCreateEmployees(employee.role);
+	const canGenerateQr = employee !== null && canGenerateQrCodes(employee.role);
 	const locationOptions = locationsQuery.data?.locations ?? [];
 	const locationMap = useMemo(
 		() => new Map(locationOptions.map((location) => [location.id, location])),
@@ -296,6 +300,8 @@ export function EmployeeDirectory() {
 							isError: locationsQuery.isError,
 						})}
 						styles={styles}
+						canGenerateQr={canGenerateQr}
+						onOpenQr={setQrEmployee}
 					/>
 				)}
 				ListHeaderComponent={listHeader}
@@ -347,6 +353,19 @@ export function EmployeeDirectory() {
 				}
 			/>
 
+			{qrEmployee !== undefined && (
+				<QrCodeModal
+					target={{ kind: 'employee', employeeId: qrEmployee.id }}
+					title={qrEmployee.name}
+					subtitle="Print or scan this code to identify the employee during custody handover."
+					details={[
+						{ label: 'Name', value: qrEmployee.name },
+						{ label: 'Employee code', value: qrEmployee.employeeCode, mono: true },
+						{ label: 'Role', value: qrEmployee.role.replace(/_/g, ' ') },
+					]}
+					onClose={() => setQrEmployee(undefined)}
+				/>
+			)}
 			{isCreateOpen && (
 				<CreateEmployeeModal
 					locations={locationOptions}
@@ -399,13 +418,17 @@ function EmployeeCard({
 	employee,
 	locationLabel,
 	styles,
+	canGenerateQr,
+	onOpenQr,
 }: {
 	employee: Employee;
 	locationLabel: string;
 	styles: DirectoryStyles;
+	canGenerateQr: boolean;
+	onOpenQr: (employee: Employee) => void;
 }) {
-	return (
-		<View style={styles.card}>
+	const content = (
+		<>
 			<View style={styles.cardTop}>
 				<View style={styles.cardIdentity}>
 					<Text style={styles.cardName}>{employee.name}</Text>
@@ -434,9 +457,23 @@ function EmployeeCard({
 						{employee.isActive ? 'Active' : 'Inactive'}
 					</Text>
 				</View>
+				{canGenerateQr && <Text style={styles.qrHint}>Tap for QR code</Text>}
 			</View>
-		</View>
+		</>
 	);
+	if (canGenerateQr) {
+		return (
+			<Pressable
+				onPress={() => onOpenQr(employee)}
+				accessibilityRole="button"
+				accessibilityLabel={`Generate QR code for ${employee.name}`}
+				style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+			>
+				{content}
+			</Pressable>
+		);
+	}
+	return <View style={styles.card}>{content}</View>;
 }
 
 function StateCard({
@@ -644,7 +681,11 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
 			borderTopWidth: 1,
 			paddingTop: 10,
 			flexDirection: 'row',
+			alignItems: 'center',
+			justifyContent: 'space-between',
+			gap: 12,
 		},
+		qrHint: { fontSize: 13, fontWeight: '700', color: colors.accent },
 		statusBadge: {
 			borderRadius: 999,
 			borderWidth: 1,

@@ -141,6 +141,28 @@ export function parseVehicleListResponse(value: unknown): VehicleListResponse | 
 	return { vehicles, total: value.total };
 }
 
+export interface QrCodeResponse {
+	/** Opaque entity UUID payload clients render as a QR code. */
+	qrCode: string;
+}
+
+/** Backward-compatible alias used by vehicle QR callers. */
+export type VehicleQrResponse = QrCodeResponse;
+
+/**
+ * Parses `{ qrCode }` from the QR endpoints. The payload must be a plain UUID
+ * so a malformed response can never be rendered as a scannable QR.
+ */
+export function parseQrCodeResponse(value: unknown): QrCodeResponse | null {
+	if (!isRecord(value) || !isNonEmptyString(value.qrCode) || !UUID_PATTERN.test(value.qrCode)) {
+		return null;
+	}
+	return { qrCode: value.qrCode.toLowerCase() };
+}
+
+/** Backward-compatible alias. */
+export const parseVehicleQrResponse = parseQrCodeResponse;
+
 export const VEHICLE_STATUS_LABELS: Record<VehicleStatus, string> = {
 	PROCURED: 'Procured',
 	IN_TRANSIT: 'In transit',
