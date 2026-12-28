@@ -77,6 +77,13 @@ export interface VehicleCreateArgs {
 
 export type VehicleCreate = (args: VehicleCreateArgs) => Promise<unknown>;
 
+export interface VehicleHandoverCreateArgs {
+	data: Record<string, unknown>;
+	select?: Record<string, boolean>;
+}
+
+export type VehicleHandoverCreate = (args: VehicleHandoverCreateArgs) => Promise<unknown>;
+
 export interface RefreshTokenCreateArgs {
 	data: { employeeId: string; tokenHash: string; expiresAt: Date };
 	select?: Record<string, boolean>;
@@ -111,6 +118,7 @@ export interface FakeDatabaseOptions {
 	vehicleCount?: VehicleCount;
 	vehicleFindUnique?: VehicleFindUnique;
 	vehicleCreate?: VehicleCreate;
+	vehicleHandoverCreate?: VehicleHandoverCreate;
 	refreshTokenCreate?: (args: RefreshTokenCreateArgs) => Promise<unknown>;
 	refreshTokenFindUnique?: (args: RefreshTokenFindUniqueArgs) => Promise<unknown>;
 	refreshTokenUpdateMany?: (args: RefreshTokenUpdateManyArgs) => Promise<{ count: number }>;
@@ -145,6 +153,11 @@ export function createFakeDatabaseService(
 			: { findUnique: options.vehicleFindUnique }),
 		...(options?.vehicleCreate === undefined ? {} : { create: options.vehicleCreate }),
 	};
+	const vehicleHandover = {
+		...(options?.vehicleHandoverCreate === undefined
+			? {}
+			: { create: options.vehicleHandoverCreate }),
+	};
 	const refreshToken = {
 		...(options?.refreshTokenCreate === undefined
 			? {}
@@ -156,11 +169,11 @@ export function createFakeDatabaseService(
 			? {}
 			: { updateMany: options.refreshTokenUpdateMany }),
 	};
-	// biome-ignore lint/nursery/noUnsafeTypeAssertion: test double only provides the Prisma delegates used by tests.
 	const client = {
 		employee,
 		location,
 		vehicle,
+		vehicleHandover,
 		refreshToken,
 		$transaction: async (callback: unknown) => {
 			if (typeof callback !== 'function') {
