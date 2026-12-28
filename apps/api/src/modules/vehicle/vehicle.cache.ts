@@ -15,7 +15,7 @@ if (!FormatRegistry.Has('date-time')) {
 }
 
 export const VEHICLE_LIST_CACHE_PREFIX = 'vehicles:list:v1:';
-export const VEHICLE_LIST_CACHE_TTL_SECONDS = 15 * 60;
+export const VEHICLE_LIST_CACHE_TTL_SECONDS = 60;
 const INVALIDATION_BATCH_SIZE = 100;
 
 export interface VehicleCacheLogger {

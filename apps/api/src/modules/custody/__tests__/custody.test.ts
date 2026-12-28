@@ -217,6 +217,10 @@ describe('custody handover routes', () => {
 		}));
 		const vehicleUpdateMany = vi.fn<VehicleUpdateMany>(async () => ({ count: 1 }));
 		const vehicleStatusHistoryCreate = vi.fn(async () => ({}));
+		const redis = createFakeRedisService();
+		const cachedListKey = 'vehicles:list:v1:cached-test';
+		redis.store.set(cachedListKey, '{}');
+		redis.store.set('unrelated:key', 'keep');
 
 		const database = createFakeDatabaseService({
 			vehicleFindUnique,
@@ -227,7 +231,7 @@ describe('custody handover routes', () => {
 			vehicleUpdateMany,
 			vehicleStatusHistoryCreate,
 		} as never);
-		const app = await buildApp({ database, redis: createFakeRedisService() });
+		const app = await buildApp({ database, redis });
 
 		try {
 			const response = await app.inject({
@@ -293,6 +297,8 @@ describe('custody handover routes', () => {
 					changedById: warehouseEmployeeId,
 				}),
 			});
+			expect(redis.deletedKeys).toContain(cachedListKey);
+			expect(redis.store.has('unrelated:key')).toBe(true);
 		} finally {
 			await app.close();
 		}
@@ -969,6 +975,10 @@ describe('custody handover routes', () => {
 		const vehicleUpdateMany = vi.fn<VehicleUpdateMany>(async () => ({ count: 1 }));
 		const vehicleMovementCreate = vi.fn(async () => ({}));
 		const vehicleStatusHistoryCreate = vi.fn(async () => ({}));
+		const redis = createFakeRedisService();
+		const cachedListKey = 'vehicles:list:v1:cached-test';
+		redis.store.set(cachedListKey, '{}');
+		redis.store.set('unrelated:key', 'keep');
 
 		const database = createFakeDatabaseService({
 			vehicleFindUnique,
@@ -979,7 +989,7 @@ describe('custody handover routes', () => {
 			vehicleMovementCreate,
 			vehicleStatusHistoryCreate,
 		} as never);
-		const app = await buildApp({ database, redis: createFakeRedisService() });
+		const app = await buildApp({ database, redis });
 
 		try {
 			const response = await app.inject({
@@ -1052,6 +1062,8 @@ describe('custody handover routes', () => {
 					changedAt: expect.any(Date),
 				}),
 			});
+			expect(redis.deletedKeys).toContain(cachedListKey);
+			expect(redis.store.has('unrelated:key')).toBe(true);
 		} finally {
 			await app.close();
 		}

@@ -227,6 +227,8 @@ Dispatch supports two transport media (`medium`, default `RUNNER`; if `runnerId`
 
 Expired runner handovers are lazily marked `EXPIRED`; acceptance returns `410` and requires re-initiation. Logistic service handovers never expire. Handover lifecycle rows retain initiation/acceptance/expiry actors and timestamps; `vehicle_movements` and `vehicle_status_history` are immutable snapshots written atomically with custody changes.
 
+Vehicle list cache entries (`vehicles:list:v1:*`) are invalidated after logistics dispatch marks a vehicle `IN_TRANSIT` and after any successful handover acceptance changes custody. Cache invalidation failures are logged without failing the custody operation.
+
 ## Database (Prisma)
 
 The schema defines `Employee`, `Location`, `Vehicle`, `VehicleHandover`, `VehicleMovement`, and `VehicleStatusHistory` with committed Prisma migrations under `packages/database/prisma/migrations`. `Employee.phone` has a nullable unique index; applying the migration fails if existing rows contain duplicate phone numbers.

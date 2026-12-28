@@ -1,7 +1,9 @@
+import { HandoverMedium } from '@vcm/database/client';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import { StatusCode } from '#/constants/statusCode.ts';
 import { HttpError } from '#/lib/errors/http-error.ts';
+import { invalidateVehicleListCache } from '#/modules/vehicle/vehicle.cache.ts';
 import type { HandoverRecord } from './custody.repo.ts';
 import type {
 	AcceptHandoverBody,
@@ -51,6 +53,9 @@ export async function createHandoverController(
 ) {
 	const auth = requireEmployeeId(request);
 	const handover = await createHandoverService(request.server.database, auth, request.body);
+	if (handover.medium === HandoverMedium.LOGISTIC_SERVICE) {
+		await invalidateVehicleListCache(request.server.redis, request.log);
+	}
 	return reply.code(StatusCode.CREATED).send({
 		success: true,
 		data: toHandoverResponse(handover),
@@ -75,6 +80,7 @@ export async function acceptHandoverController(
 ) {
 	const auth = requireEmployeeId(request);
 	const handover = await acceptHandoverService(request.server.database, auth, request.body);
+	await invalidateVehicleListCache(request.server.redis, request.log);
 	return reply.code(StatusCode.OK).send({
 		success: true,
 		data: toHandoverResponse(handover),

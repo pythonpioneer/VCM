@@ -16,7 +16,7 @@ export const vehicleListOptions: FastifySchema = {
 		'Returns vehicle records and the total number of matching vehicles. Supports case-insensitive ' +
 		'search (vehicle name/code/chassis/registration), location and added-by filters, added-date ' +
 		'range, and sorting by created date or vehicle name. Results are scoped by role and cached in ' +
-		'Redis for 15 minutes per normalized scope/filter combination.',
+		'Redis for 1 minute per normalized scope/filter combination.',
 	querystring: vehicleListQuerySchema,
 	response: {
 		[StatusCode.OK]: {
