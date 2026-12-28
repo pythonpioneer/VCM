@@ -1,4 +1,14 @@
-import { canViewEmployees, canViewVehicles } from '@vcm/shared/contracts';
+import {
+	canAccessCustody,
+	canDispatchCustody,
+	canDropoffVehicle,
+	canPickupVehicle,
+	canReceiveCustody,
+	canViewEmployees,
+	canViewVehicles,
+	type EmployeeRole,
+	getLandingRoute,
+} from '@vcm/shared/contracts';
 import type { ReactNode } from 'react';
 import { Navigate } from 'react-router';
 import { retryWebSessionBootstrap } from '../auth-session.ts';
@@ -75,7 +85,7 @@ export function RequireEmployeeDirectory({ children }: { children: ReactNode }) 
 		return <Navigate to="/login" replace />;
 	}
 	if (!canViewEmployees(session.employee.role)) {
-		return <Navigate to="/profile" replace />;
+		return <Navigate to={getLandingRoute(session.employee.role)} replace />;
 	}
 	return children;
 }
@@ -87,7 +97,45 @@ export function RequireVehicleAccess({ children }: { children: ReactNode }) {
 		return <Navigate to="/login" replace />;
 	}
 	if (!canViewVehicles(session.employee.role)) {
-		return <Navigate to="/profile" replace />;
+		return <Navigate to={getLandingRoute(session.employee.role)} replace />;
 	}
 	return children;
+}
+
+function RequireCustodyRole({
+	children,
+	canAccess,
+}: {
+	children: ReactNode;
+	canAccess: (role: EmployeeRole) => boolean;
+}) {
+	const session = useAuthSession();
+
+	if (session.status !== 'authenticated' || session.employee === null) {
+		return <Navigate to="/login" replace />;
+	}
+	if (!canAccess(session.employee.role)) {
+		return <Navigate to={getLandingRoute(session.employee.role)} replace />;
+	}
+	return children;
+}
+
+export function RequireCustodyAccess({ children }: { children: ReactNode }) {
+	return <RequireCustodyRole canAccess={canAccessCustody}>{children}</RequireCustodyRole>;
+}
+
+export function RequireCustodyDispatch({ children }: { children: ReactNode }) {
+	return <RequireCustodyRole canAccess={canDispatchCustody}>{children}</RequireCustodyRole>;
+}
+
+export function RequireCustodyReceive({ children }: { children: ReactNode }) {
+	return <RequireCustodyRole canAccess={canReceiveCustody}>{children}</RequireCustodyRole>;
+}
+
+export function RequireCustodyPickup({ children }: { children: ReactNode }) {
+	return <RequireCustodyRole canAccess={canPickupVehicle}>{children}</RequireCustodyRole>;
+}
+
+export function RequireCustodyDropoff({ children }: { children: ReactNode }) {
+	return <RequireCustodyRole canAccess={canDropoffVehicle}>{children}</RequireCustodyRole>;
 }

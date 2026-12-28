@@ -1,5 +1,6 @@
 import {
 	canCreateVehicles,
+	canGenerateVehicleQr,
 	normalizeVehicleFilters,
 	VEHICLE_STATUS_LABELS,
 	type VehicleFilters,
@@ -26,6 +27,7 @@ import { useTheme } from '@/theme/theme-provider';
 import { useVehicles } from '../hooks/use-vehicles';
 import { getVehicleListErrorMessage } from '../services/vehicle.service';
 import { CreateVehicleModal } from './create-vehicle-modal';
+import { VehicleQrModal } from './vehicle-qr-modal';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const SKELETON_KEYS = ['one', 'two', 'three', 'four'];
@@ -105,6 +107,7 @@ export function VehicleList() {
 	const [sortBy, setSortBy] = useState<VehicleSortBy>('createdAt');
 	const [sortOrder, setSortOrder] = useState<VehicleSortOrder>('desc');
 	const [isCreateOpen, setIsCreateOpen] = useState(false);
+	const [qrVehicle, setQrVehicle] = useState<VehicleListItem | undefined>(undefined);
 	const [createdNotice, setCreatedNotice] = useState<string | undefined>(undefined);
 
 	useEffect(() => {
@@ -139,6 +142,7 @@ export function VehicleList() {
 	const listData = isInitialLoading || hasInitialError ? [] : vehicles;
 	const employee = session.employee;
 	const canCreate = employee !== null && canCreateVehicles(employee.role);
+	const canGenerateQr = employee !== null && canGenerateVehicleQr(employee.role);
 	const locationOptions = locationsQuery.data?.locations ?? [];
 
 	function handleRefresh() {
@@ -408,7 +412,14 @@ export function VehicleList() {
 				contentContainerStyle={styles.content}
 				data={listData}
 				keyExtractor={(item) => item.id}
-				renderItem={({ item }) => <VehicleCard vehicle={item} styles={styles} />}
+				renderItem={({ item }) => (
+					<VehicleCard
+						vehicle={item}
+						styles={styles}
+						canGenerateQr={canGenerateQr}
+						onOpenQr={setQrVehicle}
+					/>
+				)}
 				ListHeaderComponent={listHeader}
 				ListEmptyComponent={
 					isInitialLoading ? (
@@ -444,6 +455,9 @@ export function VehicleList() {
 				}
 				keyboardDismissMode="on-drag"
 			/>
+			{qrVehicle !== undefined && (
+				<VehicleQrModal vehicle={qrVehicle} onClose={() => setQrVehicle(undefined)} />
+			)}
 			{isCreateOpen && (
 				<CreateVehicleModal
 					locations={locationOptions}
@@ -496,9 +510,19 @@ function FilterChip({
 	);
 }
 
-function VehicleCard({ vehicle, styles }: { vehicle: VehicleListItem; styles: Styles }) {
-	return (
-		<View style={styles.card}>
+function VehicleCard({
+	vehicle,
+	styles,
+	canGenerateQr,
+	onOpenQr,
+}: {
+	vehicle: VehicleListItem;
+	styles: Styles;
+	canGenerateQr: boolean;
+	onOpenQr: (vehicle: VehicleListItem) => void;
+}) {
+	const content = (
+		<>
 			<View style={styles.cardTop}>
 				<View style={styles.cardNameBlock}>
 					<Text style={styles.cardTitle} numberOfLines={2}>
@@ -533,8 +557,23 @@ function VehicleCard({ vehicle, styles }: { vehicle: VehicleListItem; styles: St
 					styles={styles}
 				/>
 			</View>
-		</View>
+			{canGenerateQr && <Text style={styles.qrHint}>Tap to generate QR code</Text>}
+		</>
 	);
+
+	if (canGenerateQr) {
+		return (
+			<Pressable
+				onPress={() => onOpenQr(vehicle)}
+				accessibilityRole="button"
+				accessibilityLabel={`Generate QR code for ${getVehicleName(vehicle)}`}
+				style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+			>
+				{content}
+			</Pressable>
+		);
+	}
+	return <View style={styles.card}>{content}</View>;
 }
 
 function Detail({
@@ -785,6 +824,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
 		},
 		emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700', textAlign: 'center' },
 		emptyText: { color: colors.subtle, fontSize: 14, lineHeight: 21, textAlign: 'center' },
+		qrHint: { marginTop: 12, fontSize: 13, fontWeight: '700', color: colors.accent },
 		card: {
 			backgroundColor: colors.surface,
 			borderWidth: 1,

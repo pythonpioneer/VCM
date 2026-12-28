@@ -1,4 +1,13 @@
-import { canViewEmployees, canViewVehicles } from '@vcm/shared/contracts';
+import {
+	canAccessCustody,
+	canDispatchCustody,
+	canDropoffVehicle,
+	canPickupVehicle,
+	canReceiveCustody,
+	canViewEmployees,
+	canViewVehicles,
+	getLandingRoute,
+} from '@vcm/shared/contracts';
 import { Redirect, Stack, usePathname } from 'expo-router';
 import { AppShell } from '@/components/app-shell';
 import { retryMobileSessionBootstrap } from '@/features/auth/auth-session';
@@ -30,12 +39,33 @@ export default function AppLayout() {
 	if (session.status !== 'authenticated' || session.employee === null) {
 		return <Redirect href="/login" />;
 	}
-	if (pathname.startsWith('/employees') && !canViewEmployees(session.employee.role)) {
-		return <Redirect href="/profile" />;
+	const role = session.employee.role;
+	const landingRoute = getLandingRoute(role);
+
+	if (pathname.startsWith('/employees') && !canViewEmployees(role)) {
+		return <Redirect href={landingRoute} />;
 	}
 
-	if (pathname.startsWith('/vehicles') && !canViewVehicles(session.employee.role)) {
-		return <Redirect href="/profile" />;
+	if (pathname.startsWith('/vehicles') && !canViewVehicles(role)) {
+		return <Redirect href={landingRoute} />;
+	}
+
+	if (pathname.startsWith('/custody')) {
+		if (!canAccessCustody(role)) {
+			return <Redirect href={landingRoute} />;
+		}
+		if (pathname.startsWith('/custody/dispatch') && !canDispatchCustody(role)) {
+			return <Redirect href={landingRoute} />;
+		}
+		if (pathname.startsWith('/custody/receive') && !canReceiveCustody(role)) {
+			return <Redirect href={landingRoute} />;
+		}
+		if (pathname.startsWith('/custody/pickup') && !canPickupVehicle(role)) {
+			return <Redirect href={landingRoute} />;
+		}
+		if (pathname.startsWith('/custody/dropoff') && !canDropoffVehicle(role)) {
+			return <Redirect href={landingRoute} />;
+		}
 	}
 
 	return (

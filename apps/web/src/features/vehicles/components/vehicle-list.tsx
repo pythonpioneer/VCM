@@ -1,5 +1,6 @@
 import {
 	canCreateVehicles,
+	canGenerateVehicleQr,
 	normalizeVehicleFilters,
 	VEHICLE_STATUS_LABELS,
 	type VehicleFilters,
@@ -16,6 +17,7 @@ import { getLocationsErrorMessage } from '@/features/locations/services/location
 import { useVehicles } from '../hooks/use-vehicles.ts';
 import { getVehicleListErrorMessage } from '../services/vehicle.service.ts';
 import { CreateVehicleDialog } from './create-vehicle-dialog.tsx';
+import { VehicleQrDialog } from './vehicle-qr-dialog.tsx';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const SKELETON_KEYS = ['one', 'two', 'three', 'four', 'five'];
@@ -88,6 +90,7 @@ export function VehicleList() {
 		searchParams.get('sortOrder') === 'asc' ? 'asc' : 'desc',
 	);
 	const [isCreateOpen, setIsCreateOpen] = useState(false);
+	const [qrVehicle, setQrVehicle] = useState<VehicleListItem | undefined>(undefined);
 	const [createdNotice, setCreatedNotice] = useState<string | undefined>(undefined);
 	const lastUrlKeyRef = useRef(searchParams.toString());
 
@@ -162,6 +165,7 @@ export function VehicleList() {
 	const total = vehiclesQuery.data?.total ?? 0;
 	const employee = session.employee;
 	const canCreate = employee !== null && canCreateVehicles(employee.role);
+	const canGenerateQr = employee !== null && canGenerateVehicleQr(employee.role);
 	const inputClass =
 		'min-h-11 w-full rounded-xl border border-[var(--input-border)] bg-[var(--input)] px-3.5 text-sm text-[var(--text)] placeholder:text-[var(--text-subtle)] shadow-sm outline-none transition focus:border-sky-500/50 focus:ring-4 focus:ring-sky-500/10 dark:focus:border-sky-400/60';
 	const selectClass = `${inputClass} appearance-none pr-10`;
@@ -478,7 +482,26 @@ export function VehicleList() {
 								{vehicles.map((vehicle) => (
 									<tr
 										key={vehicle.id}
-										className="align-top transition hover:bg-[var(--bg-soft)]/70"
+										className={`align-top transition hover:bg-[var(--bg-soft)]/70 ${canGenerateQr ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500/50' : ''}`}
+										onClick={
+											canGenerateQr ? () => setQrVehicle(vehicle) : undefined
+										}
+										onKeyDown={
+											canGenerateQr
+												? (event) => {
+														if (event.key === 'Enter' || event.key === ' ') {
+															event.preventDefault();
+															setQrVehicle(vehicle);
+														}
+													}
+												: undefined
+										}
+										tabIndex={canGenerateQr ? 0 : undefined}
+										aria-label={
+											canGenerateQr
+												? `Generate QR code for ${getVehicleName(vehicle)}`
+												: undefined
+										}
 									>
 										<td className="px-4 py-3.5">
 											<p className="font-semibold text-[var(--text)]">
@@ -490,6 +513,11 @@ export function VehicleList() {
 											<p className="mt-1 text-xs text-[var(--text-subtle)]">
 												Chassis: {vehicle.chassisNumber}
 											</p>
+											{canGenerateQr && (
+												<p className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-300">
+													Generate QR code
+												</p>
+											)}
 										</td>
 										<td className="px-4 py-3.5 text-[var(--text-muted)]">
 											{formatValue(vehicle.registrationNumber)}
@@ -516,8 +544,9 @@ export function VehicleList() {
 					</div>
 
 					<div className="divide-y divide-[var(--border)] lg:hidden">
-						{vehicles.map((vehicle) => (
-							<article key={vehicle.id} className="space-y-3 p-4">
+						{vehicles.map((vehicle) => {
+							const card = (
+								<>
 								<div className="flex items-start justify-between gap-3">
 									<div className="min-w-0">
 										<p className="font-semibold text-[var(--text)]">
@@ -572,10 +601,38 @@ export function VehicleList() {
 										</dd>
 									</div>
 								</dl>
-							</article>
-						))}
+								{canGenerateQr && (
+									<p className="text-sm font-medium text-sky-700 dark:text-sky-300">
+										Generate QR code
+									</p>
+								)}
+								</>
+							);
+							return canGenerateQr ? (
+								<button
+									key={vehicle.id}
+									type="button"
+									onClick={() => setQrVehicle(vehicle)}
+									aria-label={`Generate QR code for ${getVehicleName(vehicle)}`}
+									className="w-full space-y-3 p-4 text-left transition hover:bg-[var(--bg-soft)]/70 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-sky-500/50"
+								>
+									{card}
+								</button>
+							) : (
+								<article key={vehicle.id} className="space-y-3 p-4">
+									{card}
+								</article>
+							);
+						})}
 					</div>
 				</div>
+			)}
+
+			{qrVehicle !== undefined && (
+				<VehicleQrDialog
+					vehicle={qrVehicle}
+					onClose={() => setQrVehicle(undefined)}
+				/>
 			)}
 
 			{isCreateOpen && (
