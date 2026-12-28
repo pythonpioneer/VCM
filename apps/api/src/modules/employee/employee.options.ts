@@ -12,14 +12,14 @@ export const employeeListOptions: FastifySchema = {
 	summary: 'List employees',
 	description:
 		'Returns employee records without critical information and the total number of ' +
-		'matching employees. Password hashes and employee QR codes are excluded. Supports ' +
+		'matching employees. Password hashes are excluded. Supports ' +
 		'case-insensitive name/email search and location code/name filters, combined with ' +
 		'AND. Results are ordered by employee code and cached in Redis for 15 minutes per ' +
 		'normalized filter combination.',
 	querystring: employeeListQuerySchema,
 	response: {
 		[StatusCode.OK]: {
-			description: 'Employee records without critical credential or QR fields.',
+			description: 'Employee records without critical credential fields.',
 			...employeeListResponseSchema,
 		},
 		[StatusCode.BAD_REQUEST]: {
@@ -37,7 +37,7 @@ export const employeeMeOptions: FastifySchema = {
 		'hours per employee (TTL-only invalidation).',
 	response: {
 		[StatusCode.OK]: {
-			description: 'Authenticated employee without critical credential or QR fields.',
+			description: 'Authenticated employee without critical credential fields.',
 			...employeeListItemSchema,
 		},
 		[StatusCode.UNAUTHORIZED]: {
@@ -53,11 +53,11 @@ export const employeeCreateOptions: FastifySchema = {
 		'Creates a new employee. Requires the employee:create permission, which is ' +
 		'restricted to ADMIN. Employee code must use the role prefix (ADM/OM/WH/RN/WS/SR/VW) followed by numbers only. ' +
 		'Runners cannot have a location; operations manager location is optional; other roles ' +
-		'require an active location matching the role. Password hashes and employee QR codes are never returned.',
+		'require an active location matching the role. Password hashes are never returned.',
 	body: employeeCreateBodySchema,
 	response: {
 		[StatusCode.CREATED]: {
-			description: 'Created employee without critical credential or QR fields.',
+			description: 'Created employee without critical credential fields.',
 			...employeeListItemSchema,
 		},
 		[StatusCode.BAD_REQUEST]: {

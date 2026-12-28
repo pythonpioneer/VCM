@@ -31,7 +31,6 @@ const employeeRow = {
 	passwordHash: 'test-password-hash-must-not-leak',
 	// biome-ignore lint/nursery/noNull: optional employee phone is stored as SQL NULL.
 	phone: null,
-	qrCode: '22222222-2222-4222-8222-222222222222',
 	role: EmployeeRole.ADMIN,
 	// biome-ignore lint/nursery/noNull: global-role employees have no assigned location.
 	locationId: null,
@@ -96,7 +95,6 @@ describe('employee routes', () => {
 			expect(response.body).not.toContain('passwordHash');
 			expect(response.body).not.toContain('qrCode');
 			expect(response.body).not.toContain(employeeRow.passwordHash);
-			expect(response.body).not.toContain(employeeRow.qrCode);
 
 			expect(employeeFindMany).toHaveBeenCalledTimes(1);
 			expect(employeeCount).toHaveBeenCalledWith({ where: {} });

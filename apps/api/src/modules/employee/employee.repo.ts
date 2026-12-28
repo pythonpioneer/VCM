@@ -82,7 +82,7 @@ function toEmployeeRecord(row: EmployeeRow): EmployeeRecord {
 
 /**
  * Fetches employees for the public list query.
- * Selects only non-critical columns so password hashes and QR codes never leave Postgres.
+ * Selects only non-critical columns so password hashes never leave Postgres.
  */
 export async function findAllEmployees(
 	database: DatabaseService,
