@@ -365,26 +365,7 @@ export function EmployeeDirectory() {
 								{employees.map((item) => (
 									<tr
 										key={item.id}
-										className={`align-top ${canGenerateQr ? 'cursor-pointer transition hover:bg-[var(--bg-soft)]/70' : ''}`}
-										onClick={
-											canGenerateQr ? () => setQrEmployee(item) : undefined
-										}
-										onKeyDown={
-											canGenerateQr
-												? (e) => {
-														if (e.key === 'Enter' || e.key === ' ') {
-															e.preventDefault();
-															setQrEmployee(item);
-														}
-													}
-												: undefined
-										}
-										tabIndex={canGenerateQr ? 0 : undefined}
-										aria-label={
-											canGenerateQr
-												? `Generate QR code for ${item.name}`
-												: undefined
-										}
+										className="align-top transition hover:bg-[var(--bg-soft)]/70"
 									>
 										<td className="px-5 py-4">
 											<p className="font-semibold text-[var(--text)]">
@@ -394,9 +375,14 @@ export function EmployeeDirectory() {
 												{item.employeeCode}
 											</p>
 											{canGenerateQr && (
-												<p className="mt-1 text-xs font-medium text-sky-700 dark:text-sky-300">
-													Generate QR code
-												</p>
+												<button
+													type="button"
+													onClick={() => setQrEmployee(item)}
+													aria-label={`Get info and QR code for ${item.name}`}
+													className="mt-2.5 inline-flex min-h-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-solid)] px-3 text-xs font-semibold text-sky-700 transition hover:bg-[var(--bg-soft)] focus:outline-none focus:ring-4 focus:ring-sky-500/20 dark:text-sky-300"
+												>
+													Get info / QR
+												</button>
 											)}
 										</td>
 										<td className="px-5 py-4">
@@ -486,24 +472,18 @@ export function EmployeeDirectory() {
 										</span>
 									</div>
 									{canGenerateQr && (
-										<p className="mt-3 text-sm font-medium text-sky-700 dark:text-sky-300">
-											Generate QR code
-										</p>
+										<button
+											type="button"
+											onClick={() => setQrEmployee(item)}
+											aria-label={`Get info and QR code for ${item.name}`}
+											className="mt-3 inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-solid)] px-4 text-sm font-semibold text-sky-700 transition hover:bg-[var(--bg-soft)] focus:outline-none focus:ring-4 focus:ring-sky-500/20 dark:text-sky-300"
+										>
+											Get info / QR
+										</button>
 									)}
 								</>
 							);
-							return canGenerateQr ? (
-								<li key={item.id}>
-									<button
-										type="button"
-										onClick={() => setQrEmployee(item)}
-										aria-label={`Generate QR code for ${item.name}`}
-										className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-solid)] p-4 text-left shadow-sm transition hover:bg-[var(--bg-soft)]/70 focus:outline-none focus:ring-2 focus:ring-sky-500/50"
-									>
-										{card}
-									</button>
-								</li>
-							) : (
+							return (
 								<li
 									key={item.id}
 									className="rounded-2xl border border-[var(--border)] bg-[var(--surface-solid)] p-4 shadow-sm"

@@ -10,8 +10,8 @@ import {
 	type VehicleSortOrder,
 	type VehicleStatus,
 } from '@vcm/shared/contracts';
-import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import {
 	FlatList,
 	Pressable,
@@ -205,8 +205,18 @@ export function VehicleList() {
 				</View>
 			)}
 
-			{canViewHistory && <HistoryLookup styles={styles} colors={colors} onOpen={(registrationNumber) => router.push({ pathname: '/(app)/vehicles/history', params: { registrationNumber } })} />}
-
+			{canViewHistory && (
+				<HistoryLookup
+					styles={styles}
+					colors={colors}
+					onOpen={(registrationNumber) =>
+						router.push({
+							pathname: '/(app)/vehicles/history',
+							params: { registrationNumber },
+						})
+					}
+				/>
+			)}
 
 			<View style={styles.filterCard}>
 				<View style={styles.field}>
@@ -427,7 +437,10 @@ export function VehicleList() {
 						canViewHistory={canViewHistory}
 						onOpenQr={setQrVehicle}
 						onOpenHistory={(vehicle) =>
-							router.push({ pathname: '/(app)/vehicles/history', params: { id: vehicle.id } })
+							router.push({
+								pathname: '/(app)/vehicles/history',
+								params: { id: vehicle.id },
+							})
 						}
 					/>
 				)}
@@ -540,11 +553,17 @@ function HistoryLookup({
 				disabled={!trimmed}
 				accessibilityRole="button"
 				accessibilityLabel="Open custody history"
-				style={({ pressed }) => [styles.primaryButton, !trimmed && { opacity: 0.5 }, pressed && styles.pressed]}
+				style={({ pressed }) => [
+					styles.primaryButton,
+					!trimmed && { opacity: 0.5 },
+					pressed && styles.pressed,
+				]}
 			>
 				<Text style={styles.primaryButtonText}>View history</Text>
 			</Pressable>
-			<Text style={styles.helperHint}>Admin/Operations only. Use registration when QR is unavailable.</Text>
+			<Text style={styles.helperHint}>
+				Admin/Operations only. Use registration when QR is unavailable.
+			</Text>
 		</View>
 	);
 }
@@ -613,7 +632,10 @@ function VehicleCard({
 							onPress={() => onOpenHistory(vehicle)}
 							accessibilityRole="button"
 							accessibilityLabel={`View custody history for ${getVehicleName(vehicle)}`}
-							style={({ pressed }) => [styles.historyButton, pressed && styles.pressed]}
+							style={({ pressed }) => [
+								styles.historyButton,
+								pressed && styles.pressed,
+							]}
 						>
 							<Text style={styles.historyButtonText}>History</Text>
 						</Pressable>
@@ -643,26 +665,22 @@ function VehicleCard({
 					styles={styles}
 				/>
 			</View>
-			{canGenerateQr && (
-				<Text style={styles.qrHint}>
-					{qrEnabled ? 'Tap to generate QR code' : 'Registration required for QR'}
-				</Text>
-			)}
+			{canGenerateQr &&
+				(qrEnabled ? (
+					<Pressable
+						onPress={() => onOpenQr(vehicle)}
+						accessibilityRole="button"
+						accessibilityLabel={`Generate QR code for ${getVehicleName(vehicle)}`}
+						style={({ pressed }) => [styles.qrButton, pressed && styles.pressed]}
+					>
+						<Text style={styles.qrButtonText}>Generate QR code</Text>
+					</Pressable>
+				) : (
+					<Text style={styles.qrHint}>Registration required for QR</Text>
+				))}
 		</>
 	);
 
-	if (qrEnabled) {
-		return (
-			<Pressable
-				onPress={() => onOpenQr(vehicle)}
-				accessibilityRole="button"
-				accessibilityLabel={`Generate QR code for ${getVehicleName(vehicle)}`}
-				style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-			>
-				{content}
-			</Pressable>
-		);
-	}
 	return <View style={styles.card}>{content}</View>;
 }
 
@@ -914,7 +932,18 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
 		},
 		emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700', textAlign: 'center' },
 		emptyText: { color: colors.subtle, fontSize: 14, lineHeight: 21, textAlign: 'center' },
-		qrHint: { marginTop: 12, fontSize: 13, fontWeight: '700', color: colors.accent },
+		qrHint: { marginTop: 4, fontSize: 12, color: colors.muted },
+		qrButton: {
+			minHeight: 42,
+			borderWidth: 1,
+			borderColor: colors.border,
+			borderRadius: 12,
+			backgroundColor: colors.surfaceSoft,
+			alignItems: 'center',
+			justifyContent: 'center',
+			paddingHorizontal: 14,
+		},
+		qrButtonText: { fontSize: 13, fontWeight: '700', color: colors.accent },
 		card: {
 			backgroundColor: colors.surface,
 			borderWidth: 1,
@@ -933,7 +962,16 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
 		cardTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
 		cardCode: { color: colors.subtle, fontSize: 12, fontFamily: 'monospace' },
 		cardTopRight: { alignItems: 'flex-end', gap: 8 },
-		historyButton: { minHeight: 34, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+		historyButton: {
+			minHeight: 34,
+			paddingHorizontal: 10,
+			borderRadius: 10,
+			borderWidth: 1,
+			borderColor: colors.border,
+			backgroundColor: colors.surface,
+			alignItems: 'center',
+			justifyContent: 'center',
+		},
 		historyButtonText: { fontSize: 12, fontWeight: '700', color: colors.muted },
 		helperHint: { fontSize: 12, lineHeight: 18, color: colors.muted },
 		statusBadge: {

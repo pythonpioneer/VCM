@@ -612,29 +612,7 @@ export function VehicleList() {
 									return (
 										<tr
 											key={vehicle.id}
-											className={`align-top transition hover:bg-[var(--bg-soft)]/70 ${qrEnabled ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500/50' : ''}`}
-											onClick={
-												qrEnabled ? () => setQrVehicle(vehicle) : undefined
-											}
-											onKeyDown={
-												qrEnabled
-													? (event) => {
-															if (
-																event.key === 'Enter' ||
-																event.key === ' '
-															) {
-																event.preventDefault();
-																setQrVehicle(vehicle);
-															}
-														}
-													: undefined
-											}
-											tabIndex={qrEnabled ? 0 : undefined}
-											aria-label={
-												qrEnabled
-													? `Generate QR code for ${getVehicleName(vehicle)}`
-													: undefined
-											}
+											className="align-top transition hover:bg-[var(--bg-soft)]/70"
 										>
 											<td className="px-4 py-3.5">
 												<p className="font-semibold text-[var(--text)]">
@@ -646,13 +624,21 @@ export function VehicleList() {
 												<p className="mt-1 text-xs text-[var(--text-subtle)]">
 													Chassis: {vehicle.chassisNumber}
 												</p>
-												{canGenerateQr && (
-													<p className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-300">
-														{qrEnabled
-															? 'Generate QR code'
-															: 'Registration required for QR'}
-													</p>
-												)}
+												{canGenerateQr &&
+													(qrEnabled ? (
+														<button
+															type="button"
+															onClick={() => setQrVehicle(vehicle)}
+															aria-label={`Generate QR code for ${getVehicleName(vehicle)}`}
+															className="mt-2.5 inline-flex min-h-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-solid)] px-3 text-xs font-semibold text-sky-700 transition hover:bg-[var(--bg-soft)] focus:outline-none focus:ring-4 focus:ring-sky-500/20 dark:text-sky-300"
+														>
+															Generate QR code
+														</button>
+													) : (
+														<p className="mt-2 text-xs font-medium text-[var(--text-subtle)]">
+															Registration required for QR
+														</p>
+													))}
 											</td>
 											<td className="px-4 py-3.5 text-[var(--text-muted)]">
 												{formatValue(vehicle.registrationNumber)}
@@ -749,26 +735,24 @@ export function VehicleList() {
 											</dd>
 										</div>
 									</dl>
-									{canGenerateQr && (
-										<p className="text-sm font-medium text-sky-700 dark:text-sky-300">
-											{qrEnabled
-												? 'Generate QR code'
-												: 'Registration required for QR'}
-										</p>
-									)}
+									{canGenerateQr &&
+										(qrEnabled ? (
+											<button
+												type="button"
+												onClick={() => setQrVehicle(vehicle)}
+												aria-label={`Generate QR code for ${getVehicleName(vehicle)}`}
+												className="inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-solid)] px-4 text-sm font-semibold text-sky-700 transition hover:bg-[var(--bg-soft)] focus:outline-none focus:ring-4 focus:ring-sky-500/20 dark:text-sky-300"
+											>
+												Generate QR code
+											</button>
+										) : (
+											<p className="text-sm font-medium text-[var(--text-subtle)]">
+												Registration required for QR
+											</p>
+										))}
 								</>
 							);
-							return qrEnabled ? (
-								<button
-									key={vehicle.id}
-									type="button"
-									onClick={() => setQrVehicle(vehicle)}
-									aria-label={`Generate QR code for ${getVehicleName(vehicle)}`}
-									className="w-full space-y-3 p-4 text-left transition hover:bg-[var(--bg-soft)]/70 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-sky-500/50"
-								>
-									{card}
-								</button>
-							) : (
+							return (
 								<article key={vehicle.id} className="space-y-3 p-4">
 									{card}
 								</article>

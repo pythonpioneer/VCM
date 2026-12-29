@@ -457,22 +457,19 @@ function EmployeeCard({
 						{employee.isActive ? 'Active' : 'Inactive'}
 					</Text>
 				</View>
-				{canGenerateQr && <Text style={styles.qrHint}>Tap for QR code</Text>}
+				{canGenerateQr && (
+					<Pressable
+						onPress={() => onOpenQr(employee)}
+						accessibilityRole="button"
+						accessibilityLabel={`Get info and QR code for ${employee.name}`}
+						style={({ pressed }) => [styles.qrButton, pressed && styles.pressed]}
+					>
+						<Text style={styles.qrButtonText}>Get info / QR</Text>
+					</Pressable>
+				)}
 			</View>
 		</>
 	);
-	if (canGenerateQr) {
-		return (
-			<Pressable
-				onPress={() => onOpenQr(employee)}
-				accessibilityRole="button"
-				accessibilityLabel={`Generate QR code for ${employee.name}`}
-				style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-			>
-				{content}
-			</Pressable>
-		);
-	}
 	return <View style={styles.card}>{content}</View>;
 }
 
@@ -685,7 +682,17 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
 			justifyContent: 'space-between',
 			gap: 12,
 		},
-		qrHint: { fontSize: 13, fontWeight: '700', color: colors.accent },
+		qrButton: {
+			minHeight: 40,
+			borderWidth: 1,
+			borderColor: colors.border,
+			borderRadius: 11,
+			backgroundColor: colors.surfaceSoft,
+			alignItems: 'center',
+			justifyContent: 'center',
+			paddingHorizontal: 12,
+		},
+		qrButtonText: { fontSize: 12, fontWeight: '700', color: colors.accent },
 		statusBadge: {
 			borderRadius: 999,
 			borderWidth: 1,
