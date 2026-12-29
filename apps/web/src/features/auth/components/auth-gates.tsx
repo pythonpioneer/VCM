@@ -3,6 +3,7 @@ import {
 	canDispatchCustody,
 	canDropoffVehicle,
 	canPickupVehicle,
+	canReadVehicleHistory,
 	canReceiveCustody,
 	canViewEmployees,
 	canViewVehicles,
@@ -97,6 +98,18 @@ export function RequireVehicleAccess({ children }: { children: ReactNode }) {
 		return <Navigate to="/login" replace />;
 	}
 	if (!canViewVehicles(session.employee.role)) {
+		return <Navigate to={getLandingRoute(session.employee.role)} replace />;
+	}
+	return children;
+}
+
+export function RequireVehicleHistoryAccess({ children }: { children: ReactNode }) {
+	const session = useAuthSession();
+
+	if (session.status !== 'authenticated' || session.employee === null) {
+		return <Navigate to="/login" replace />;
+	}
+	if (!canReadVehicleHistory(session.employee.role)) {
 		return <Navigate to={getLandingRoute(session.employee.role)} replace />;
 	}
 	return children;

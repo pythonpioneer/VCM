@@ -163,6 +163,302 @@ export function parseQrCodeResponse(value: unknown): QrCodeResponse | null {
 /** Backward-compatible alias. */
 export const parseVehicleQrResponse = parseQrCodeResponse;
 
+import type { CustodyType, HandoverMedium, HandoverStatus } from './custody.ts';
+
+const CUSTODY_TYPES = ['LOCATION', 'EMPLOYEE'] as const;
+const HANDOVER_MEDIUMS = ['RUNNER', 'LOGISTIC_SERVICE'] as const;
+const HANDOVER_STATUSES = ['PENDING', 'ACCEPTED', 'REJECTED', 'CANCELLED', 'EXPIRED'] as const;
+
+export interface HistoryLocationSummary {
+	id: string;
+	code: string;
+	name: string;
+	type: string;
+}
+
+export interface HistoryEmployeeSummary {
+	id: string;
+	employeeCode: string;
+	name: string;
+}
+
+export interface VehicleHistoryVehicle {
+	id: string;
+	vehicleCode: string;
+	registrationNumber: string | null;
+	status: VehicleStatus;
+}
+
+export interface VehicleMovementHistoryItem {
+	id: string;
+	handoverId: string;
+	medium: HandoverMedium;
+	logisticServiceVehicleNumber: string | null;
+	fromType: CustodyType;
+	fromLocation: HistoryLocationSummary | null;
+	fromEmployee: HistoryEmployeeSummary | null;
+	toType: CustodyType;
+	toLocation: HistoryLocationSummary | null;
+	toEmployee: HistoryEmployeeSummary | null;
+	initiatedBy: HistoryEmployeeSummary;
+	acceptedBy: HistoryEmployeeSummary;
+	remarks: string | null;
+	movedAt: string;
+}
+
+export interface VehicleStatusHistoryItem {
+	id: string;
+	handoverId: string;
+	fromStatus: VehicleStatus;
+	toStatus: VehicleStatus;
+	changedBy: HistoryEmployeeSummary;
+	changedAt: string;
+}
+
+export interface VehicleHandoverTrailItem {
+	id: string;
+	status: HandoverStatus;
+	medium: HandoverMedium;
+	logisticServiceVehicleNumber: string | null;
+	fromType: CustodyType;
+	fromLocation: HistoryLocationSummary | null;
+	fromEmployee: HistoryEmployeeSummary | null;
+	toType: CustodyType;
+	toLocation: HistoryLocationSummary | null;
+	toEmployee: HistoryEmployeeSummary | null;
+	targetLocation: HistoryLocationSummary | null;
+	initiatedBy: HistoryEmployeeSummary;
+	respondedBy: HistoryEmployeeSummary | null;
+	remarks: string | null;
+	expiresAt: string | null;
+	createdAt: string;
+	respondedAt: string | null;
+}
+
+export interface VehicleHistoryResponse {
+	vehicle: VehicleHistoryVehicle;
+	movements: VehicleMovementHistoryItem[];
+	statusHistory: VehicleStatusHistoryItem[];
+	handovers: VehicleHandoverTrailItem[];
+}
+
+function isIsoTimestamp(value: unknown): value is string {
+	return typeof value === 'string' && value.length > 0 && !Number.isNaN(Date.parse(value));
+}
+
+function isNullableIsoTimestamp(value: unknown): value is string | null {
+	return value === null || isIsoTimestamp(value);
+}
+
+function isUuid(value: unknown): value is string {
+	return typeof value === 'string' && UUID_PATTERN.test(value);
+}
+
+function isCustodyType(value: unknown): value is CustodyType {
+	return typeof value === 'string' && CUSTODY_TYPES.some((type) => type === value);
+}
+
+function isHandoverMedium(value: unknown): value is HandoverMedium {
+	return typeof value === 'string' && HANDOVER_MEDIUMS.some((medium) => medium === value);
+}
+
+function isHandoverStatus(value: unknown): value is HandoverStatus {
+	return typeof value === 'string' && HANDOVER_STATUSES.some((status) => status === value);
+}
+
+function parseHistoryLocation(value: unknown): HistoryLocationSummary | null {
+	if (!isRecord(value) || !isUuid(value.id) || !isNonEmptyString(value.code) || !isNonEmptyString(value.name) || !isNonEmptyString(value.type)) {
+		return null;
+	}
+	return { id: value.id.toLowerCase(), code: value.code, name: value.name, type: value.type };
+}
+
+function parseNullableHistoryLocation(value: unknown): HistoryLocationSummary | null | undefined {
+	if (value === null) return null;
+	return parseHistoryLocation(value) ?? undefined;
+}
+
+function parseHistoryEmployee(value: unknown): HistoryEmployeeSummary | null {
+	if (!isRecord(value) || !isUuid(value.id) || !isNonEmptyString(value.employeeCode) || !isNonEmptyString(value.name)) {
+		return null;
+	}
+	return { id: value.id.toLowerCase(), employeeCode: value.employeeCode, name: value.name };
+}
+
+function parseNullableHistoryEmployee(value: unknown): HistoryEmployeeSummary | null | undefined {
+	if (value === null) return null;
+	return parseHistoryEmployee(value) ?? undefined;
+}
+
+function parseVehicleHistoryVehicle(value: unknown): VehicleHistoryVehicle | null {
+	if (
+		!isRecord(value) ||
+		!isUuid(value.id) ||
+		!isNonEmptyString(value.vehicleCode) ||
+		(value.registrationNumber !== null && !isNonEmptyString(value.registrationNumber)) ||
+		!isVehicleStatus(value.status)
+	) {
+		return null;
+	}
+	return {
+		id: value.id.toLowerCase(),
+		vehicleCode: value.vehicleCode,
+		registrationNumber: value.registrationNumber,
+		status: value.status,
+	};
+}
+
+function parseVehicleMovementHistoryItem(value: unknown): VehicleMovementHistoryItem | null {
+	if (!isRecord(value)) return null;
+	const fromLocation = parseNullableHistoryLocation(value.fromLocation);
+	const fromEmployee = parseNullableHistoryEmployee(value.fromEmployee);
+	const toLocation = parseNullableHistoryLocation(value.toLocation);
+	const toEmployee = parseNullableHistoryEmployee(value.toEmployee);
+	const initiatedBy = parseHistoryEmployee(value.initiatedBy);
+	const acceptedBy = parseHistoryEmployee(value.acceptedBy);
+	if (
+		!isUuid(value.id) ||
+		!isUuid(value.handoverId) ||
+		!isHandoverMedium(value.medium) ||
+		(value.logisticServiceVehicleNumber !== null && typeof value.logisticServiceVehicleNumber !== 'string') ||
+		!isCustodyType(value.fromType) ||
+		fromLocation === undefined ||
+		fromEmployee === undefined ||
+		!isCustodyType(value.toType) ||
+		toLocation === undefined ||
+		toEmployee === undefined ||
+		initiatedBy === null ||
+		acceptedBy === null ||
+		(value.remarks !== null && typeof value.remarks !== 'string') ||
+		!isIsoTimestamp(value.movedAt)
+	) {
+		return null;
+	}
+	return {
+		id: value.id.toLowerCase(),
+		handoverId: value.handoverId.toLowerCase(),
+		medium: value.medium,
+		logisticServiceVehicleNumber: value.logisticServiceVehicleNumber,
+		fromType: value.fromType,
+		fromLocation,
+		fromEmployee,
+		toType: value.toType,
+		toLocation,
+		toEmployee,
+		initiatedBy,
+		acceptedBy,
+		remarks: value.remarks,
+		movedAt: value.movedAt,
+	};
+}
+
+function parseVehicleStatusHistoryItem(value: unknown): VehicleStatusHistoryItem | null {
+	if (!isRecord(value)) return null;
+	const changedBy = parseHistoryEmployee(value.changedBy);
+	if (
+		!isUuid(value.id) ||
+		!isUuid(value.handoverId) ||
+		!isVehicleStatus(value.fromStatus) ||
+		!isVehicleStatus(value.toStatus) ||
+		changedBy === null ||
+		!isIsoTimestamp(value.changedAt)
+	) {
+		return null;
+	}
+	return {
+		id: value.id.toLowerCase(),
+		handoverId: value.handoverId.toLowerCase(),
+		fromStatus: value.fromStatus,
+		toStatus: value.toStatus,
+		changedBy,
+		changedAt: value.changedAt,
+	};
+}
+
+function parseVehicleHandoverTrailItem(value: unknown): VehicleHandoverTrailItem | null {
+	if (!isRecord(value)) return null;
+	const fromLocation = parseNullableHistoryLocation(value.fromLocation);
+	const fromEmployee = parseNullableHistoryEmployee(value.fromEmployee);
+	const toLocation = parseNullableHistoryLocation(value.toLocation);
+	const toEmployee = parseNullableHistoryEmployee(value.toEmployee);
+	const targetLocation = parseNullableHistoryLocation(value.targetLocation);
+	const initiatedBy = parseHistoryEmployee(value.initiatedBy);
+	const respondedBy = parseNullableHistoryEmployee(value.respondedBy);
+	if (
+		!isUuid(value.id) ||
+		!isHandoverStatus(value.status) ||
+		!isHandoverMedium(value.medium) ||
+		(value.logisticServiceVehicleNumber !== null && typeof value.logisticServiceVehicleNumber !== 'string') ||
+		!isCustodyType(value.fromType) ||
+		fromLocation === undefined ||
+		fromEmployee === undefined ||
+		!isCustodyType(value.toType) ||
+		toLocation === undefined ||
+		toEmployee === undefined ||
+		targetLocation === undefined ||
+		initiatedBy === null ||
+		respondedBy === undefined ||
+		(value.remarks !== null && typeof value.remarks !== 'string') ||
+		!isNullableIsoTimestamp(value.expiresAt) ||
+		!isIsoTimestamp(value.createdAt) ||
+		!isNullableIsoTimestamp(value.respondedAt)
+	) {
+		return null;
+	}
+	return {
+		id: value.id.toLowerCase(),
+		status: value.status,
+		medium: value.medium,
+		logisticServiceVehicleNumber: value.logisticServiceVehicleNumber,
+		fromType: value.fromType,
+		fromLocation,
+		fromEmployee,
+		toType: value.toType,
+		toLocation,
+		toEmployee,
+		targetLocation,
+		initiatedBy,
+		respondedBy,
+		remarks: value.remarks,
+		expiresAt: value.expiresAt,
+		createdAt: value.createdAt,
+		respondedAt: value.respondedAt,
+	};
+}
+
+export function parseVehicleHistoryResponse(value: unknown): VehicleHistoryResponse | null {
+	if (!isRecord(value)) return null;
+	const vehicle = parseVehicleHistoryVehicle(value.vehicle);
+	if (
+		vehicle === null ||
+		!Array.isArray(value.movements) ||
+		!Array.isArray(value.statusHistory) ||
+		!Array.isArray(value.handovers)
+	) {
+		return null;
+	}
+	const movements: VehicleMovementHistoryItem[] = [];
+	for (const item of value.movements) {
+		const parsed = parseVehicleMovementHistoryItem(item);
+		if (parsed === null) return null;
+		movements.push(parsed);
+	}
+	const statusHistory: VehicleStatusHistoryItem[] = [];
+	for (const item of value.statusHistory) {
+		const parsed = parseVehicleStatusHistoryItem(item);
+		if (parsed === null) return null;
+		statusHistory.push(parsed);
+	}
+	const handovers: VehicleHandoverTrailItem[] = [];
+	for (const item of value.handovers) {
+		const parsed = parseVehicleHandoverTrailItem(item);
+		if (parsed === null) return null;
+		handovers.push(parsed);
+	}
+	return { vehicle, movements, statusHistory, handovers };
+}
+
+
 export const VEHICLE_STATUS_LABELS: Record<VehicleStatus, string> = {
 	PROCURED: 'Procured',
 	IN_TRANSIT: 'In transit',

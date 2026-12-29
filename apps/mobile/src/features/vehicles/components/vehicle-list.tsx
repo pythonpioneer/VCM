@@ -1,6 +1,7 @@
 import {
 	canCreateVehicles,
 	canGenerateVehicleQr,
+	canReadVehicleHistory,
 	normalizeVehicleFilters,
 	VEHICLE_STATUS_LABELS,
 	type VehicleFilters,
@@ -10,6 +11,7 @@ import {
 	type VehicleStatus,
 } from '@vcm/shared/contracts';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'expo-router';
 import {
 	FlatList,
 	Pressable,
@@ -98,6 +100,7 @@ export function VehicleList() {
 	const { colors } = useTheme();
 	const styles = makeStyles(colors);
 	const session = useAuthSession();
+	const router = useRouter();
 	const [searchInput, setSearchInput] = useState('');
 	const [debouncedSearch, setDebouncedSearch] = useState('');
 	const [locationCode, setLocationCode] = useState('');
@@ -143,6 +146,7 @@ export function VehicleList() {
 	const employee = session.employee;
 	const canCreate = employee !== null && canCreateVehicles(employee.role);
 	const canGenerateQr = employee !== null && canGenerateVehicleQr(employee.role);
+	const canViewHistory = employee !== null && canReadVehicleHistory(employee.role);
 	const locationOptions = locationsQuery.data?.locations ?? [];
 
 	function handleRefresh() {
@@ -200,6 +204,9 @@ export function VehicleList() {
 					</Pressable>
 				</View>
 			)}
+
+			{canViewHistory && <HistoryLookup styles={styles} colors={colors} onOpen={(registrationNumber) => router.push({ pathname: '/(app)/vehicles/history', params: { registrationNumber } })} />}
+
 
 			<View style={styles.filterCard}>
 				<View style={styles.field}>
@@ -417,7 +424,11 @@ export function VehicleList() {
 						vehicle={item}
 						styles={styles}
 						canGenerateQr={canGenerateQr}
+						canViewHistory={canViewHistory}
 						onOpenQr={setQrVehicle}
+						onOpenHistory={(vehicle) =>
+							router.push({ pathname: '/(app)/vehicles/history', params: { id: vehicle.id } })
+						}
 					/>
 				)}
 				ListHeaderComponent={listHeader}
@@ -498,6 +509,46 @@ export function VehicleList() {
 	);
 }
 
+function HistoryLookup({
+	styles,
+	colors,
+	onOpen,
+}: {
+	styles: Styles;
+	colors: ReturnType<typeof useTheme>['colors'];
+	onOpen: (registrationNumber: string) => void;
+}) {
+	const [registrationNumber, setRegistrationNumber] = useState('');
+	const trimmed = registrationNumber.trim();
+	return (
+		<View style={styles.filterCard}>
+			<Text style={styles.filterLabel}>Open custody history by registration</Text>
+			<TextInput
+				style={styles.input}
+				value={registrationNumber}
+				onChangeText={setRegistrationNumber}
+				placeholder="Enter registration number"
+				placeholderTextColor={colors.placeholder}
+				autoCapitalize="characters"
+				autoCorrect={false}
+			/>
+			<Pressable
+				onPress={() => {
+					if (!trimmed) return;
+					onOpen(trimmed);
+				}}
+				disabled={!trimmed}
+				accessibilityRole="button"
+				accessibilityLabel="Open custody history"
+				style={({ pressed }) => [styles.primaryButton, !trimmed && { opacity: 0.5 }, pressed && styles.pressed]}
+			>
+				<Text style={styles.primaryButtonText}>View history</Text>
+			</Pressable>
+			<Text style={styles.helperHint}>Admin/Operations only. Use registration when QR is unavailable.</Text>
+		</View>
+	);
+}
+
 function FilterChip({
 	label,
 	selected,
@@ -529,12 +580,16 @@ function VehicleCard({
 	vehicle,
 	styles,
 	canGenerateQr,
+	canViewHistory,
 	onOpenQr,
+	onOpenHistory,
 }: {
 	vehicle: VehicleListItem;
 	styles: Styles;
 	canGenerateQr: boolean;
+	canViewHistory: boolean;
 	onOpenQr: (vehicle: VehicleListItem) => void;
+	onOpenHistory: (vehicle: VehicleListItem) => void;
 }) {
 	const qrEnabled =
 		canGenerateQr &&
@@ -551,7 +606,19 @@ function VehicleCard({
 						{vehicle.vehicleCode}
 					</Text>
 				</View>
-				<StatusBadge status={vehicle.status} styles={styles} />
+				<View style={styles.cardTopRight}>
+					<StatusBadge status={vehicle.status} styles={styles} />
+					{canViewHistory && (
+						<Pressable
+							onPress={() => onOpenHistory(vehicle)}
+							accessibilityRole="button"
+							accessibilityLabel={`View custody history for ${getVehicleName(vehicle)}`}
+							style={({ pressed }) => [styles.historyButton, pressed && styles.pressed]}
+						>
+							<Text style={styles.historyButtonText}>History</Text>
+						</Pressable>
+					)}
+				</View>
 			</View>
 			<View style={styles.detailGrid}>
 				<Detail
@@ -865,6 +932,10 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
 		cardNameBlock: { flex: 1, minWidth: 0, gap: 4 },
 		cardTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
 		cardCode: { color: colors.subtle, fontSize: 12, fontFamily: 'monospace' },
+		cardTopRight: { alignItems: 'flex-end', gap: 8 },
+		historyButton: { minHeight: 34, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+		historyButtonText: { fontSize: 12, fontWeight: '700', color: colors.muted },
+		helperHint: { fontSize: 12, lineHeight: 18, color: colors.muted },
 		statusBadge: {
 			borderWidth: 1,
 			borderRadius: 999,

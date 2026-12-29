@@ -1,6 +1,7 @@
 import {
 	canCreateVehicles,
 	canGenerateVehicleQr,
+	canReadVehicleHistory,
 	normalizeVehicleFilters,
 	VEHICLE_STATUS_LABELS,
 	type VehicleFilters,
@@ -10,7 +11,7 @@ import {
 	type VehicleStatus,
 } from '@vcm/shared/contracts';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useAuthSession } from '@/features/auth/hooks/use-auth-session.ts';
 import { useLocations } from '@/features/locations/hooks/use-locations.ts';
 import { getLocationsErrorMessage } from '@/features/locations/services/location.service.ts';
@@ -166,6 +167,7 @@ export function VehicleList() {
 	const employee = session.employee;
 	const canCreate = employee !== null && canCreateVehicles(employee.role);
 	const canGenerateQr = employee !== null && canGenerateVehicleQr(employee.role);
+	const canViewHistory = employee !== null && canReadVehicleHistory(employee.role);
 	const canGenerateQrForVehicle = (vehicle: VehicleListItem): boolean =>
 		canGenerateQr &&
 		typeof vehicle.registrationNumber === 'string' &&
@@ -238,6 +240,8 @@ export function VehicleList() {
 					</button>
 				</div>
 			)}
+
+			{canViewHistory && <HistoryLookup />}
 
 			<div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-solid)] p-4 shadow-sm">
 				<div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -480,6 +484,11 @@ export function VehicleList() {
 									<th scope="col" className="px-4 py-3 font-semibold">
 										Added
 									</th>
+									{canViewHistory && (
+										<th scope="col" className="px-4 py-3 font-semibold">
+											History
+										</th>
+									)}
 								</tr>
 							</thead>
 							<tbody className="divide-y divide-[var(--border)]">
@@ -569,7 +578,18 @@ export function VehicleList() {
 												{vehicle.vehicleCode}
 											</p>
 										</div>
-										<StatusBadge status={vehicle.status} />
+										<div className="flex flex-col items-end gap-2">
+											<StatusBadge status={vehicle.status} />
+											{canViewHistory && (
+												<Link
+													to={`/vehicles/history?id=${encodeURIComponent(vehicle.id)}`}
+													onClick={(event) => event.stopPropagation()}
+													className="inline-flex min-h-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-solid)] px-3 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text)] focus:outline-none focus:ring-4 focus:ring-sky-500/20"
+												>
+													History
+												</Link>
+											)}
+										</div>
 									</div>
 									<dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
 										<div>
@@ -688,6 +708,43 @@ export function VehicleList() {
 	);
 }
 
+
+function HistoryLookup() {
+	const [registrationNumber, setRegistrationNumber] = useState('');
+	const trimmed = registrationNumber.trim();
+	return (
+		<form
+			className="rounded-2xl border border-[var(--border)] bg-[var(--surface-solid)] p-4 shadow-sm"
+			onSubmit={(event) => {
+				event.preventDefault();
+			}}
+		>
+			<div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+				<label className="min-w-0 flex-1 space-y-1.5">
+					<span className="block text-sm font-medium text-[var(--text-muted)]">Open custody history by registration</span>
+					<input
+						value={registrationNumber}
+						onChange={(event) => setRegistrationNumber(event.target.value)}
+						placeholder="Enter registration number"
+						autoComplete="off"
+						className="min-h-11 w-full rounded-xl border border-[var(--input-border)] bg-[var(--input)] px-3.5 text-sm text-[var(--text)] placeholder:text-[var(--text-subtle)] shadow-sm outline-none transition focus:border-sky-500/50 focus:ring-4 focus:ring-sky-500/10 dark:focus:border-sky-400/60"
+					/>
+				</label>
+				<Link
+					to={trimmed ? `/vehicles/history?registrationNumber=${encodeURIComponent(trimmed)}` : '/vehicles/history'}
+					aria-disabled={!trimmed}
+					onClick={(event) => {
+						if (!trimmed) event.preventDefault();
+					}}
+					className={`inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-sky-500/20 ${trimmed ? 'bg-[var(--accent)] text-[var(--accent-text)] shadow-lg shadow-sky-500/15 hover:bg-[var(--accent-hover)]' : 'cursor-not-allowed border border-[var(--border)] bg-[var(--surface-solid)] text-[var(--text-subtle)] opacity-60'}`}
+				>
+					View history
+				</Link>
+			</div>
+			<p className="mt-2 text-xs leading-5 text-[var(--text-subtle)]">Admin/Operations only. Use a vehicle registration number when the QR code is unavailable.</p>
+		</form>
+	);
+}
 function VehicleListSkeleton() {
 	return (
 		<div

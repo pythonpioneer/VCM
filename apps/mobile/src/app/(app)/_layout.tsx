@@ -3,6 +3,7 @@ import {
 	canDispatchCustody,
 	canDropoffVehicle,
 	canPickupVehicle,
+	canReadVehicleHistory,
 	canReceiveCustody,
 	canViewEmployees,
 	canViewVehicles,
@@ -46,6 +47,9 @@ export default function AppLayout() {
 		return <Redirect href={landingRoute} />;
 	}
 
+	if (pathname.startsWith('/vehicles/history') && !canReadVehicleHistory(role)) {
+		return <Redirect href={landingRoute} />;
+	}
 	if (pathname.startsWith('/vehicles') && !canViewVehicles(role)) {
 		return <Redirect href={landingRoute} />;
 	}

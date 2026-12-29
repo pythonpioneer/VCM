@@ -10,6 +10,7 @@ import {
 	RequireCustodyReceive,
 	RequireEmployeeDirectory,
 	RequireVehicleAccess,
+	RequireVehicleHistoryAccess,
 } from '@/features/auth/components/auth-gates.tsx';
 import { useAuthSession } from '@/features/auth/hooks/use-auth-session.ts';
 import { CustodyPage } from '@/pages/custody.tsx';
@@ -21,6 +22,7 @@ import { EmployeesPage } from '@/pages/employees.tsx';
 import { LocationsPage } from '@/pages/locations.tsx';
 import { LoginPage } from '@/pages/login.tsx';
 import { ProfilePage } from '@/pages/profile.tsx';
+import { VehicleHistoryPage } from '@/pages/vehicle-history.tsx';
 import { VehiclesPage } from '@/pages/vehicles.tsx';
 
 function LandingRedirect() {
@@ -65,6 +67,14 @@ export const router = createBrowserRouter([
 					<RequireVehicleAccess>
 						<VehiclesPage />
 					</RequireVehicleAccess>
+				),
+			},
+			{
+				path: '/vehicles/history',
+				element: (
+					<RequireVehicleHistoryAccess>
+						<VehicleHistoryPage />
+					</RequireVehicleHistoryAccess>
 				),
 			},
 			{
