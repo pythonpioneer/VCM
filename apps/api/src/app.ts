@@ -86,15 +86,13 @@ export default async function buildApp(options?: IOptions) {
 		},
 	});
 
-	if (env.NODE_ENV === NodeEnv.Development || env.NODE_ENV === NodeEnv.Stage) {
-		await app.register(fastifySwaggerUi, {
-			routePrefix: '/swagger',
-		});
+	await app.register(fastifySwaggerUi, {
+		routePrefix: '/swagger',
+	});
 
-		await app.register(scalar, {
-			routePrefix: '/docs',
-		});
-	}
+	await app.register(scalar, {
+		routePrefix: '/docs',
+	});
 
 	registerErrorHandler(app);
 

@@ -3,10 +3,18 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ComponentType } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { ArticleIcon, BookIcon, DownloadIcon, HomeIcon, type IconProps } from '@/components/icons';
+import {
+	ArticleIcon,
+	BookIcon,
+	DownloadIcon,
+	ExternalLinkIcon,
+	HomeIcon,
+	type IconProps,
+} from '@/components/icons';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { siteConfig } from '@/lib/site-config';
 
 type IconComponent = ComponentType<IconProps>;
 
@@ -14,14 +22,18 @@ const navigation: ReadonlyArray<{
 	href: string;
 	label: string;
 	icon: IconComponent;
+	external?: boolean;
 }> = [
 	{ href: '/', label: 'Home', icon: HomeIcon },
-	{ href: '/docs', label: 'Docs', icon: BookIcon },
 	{ href: '/articles', label: 'Articles', icon: ArticleIcon },
+	{ href: siteConfig.apiDocsUrl, label: 'API docs', icon: BookIcon, external: true },
 	{ href: '/download', label: 'Download', icon: DownloadIcon },
 ];
 
-function isActive(pathname: string, href: string): boolean {
+function isActive(pathname: string, href: string, external = false): boolean {
+	if (external) {
+		return false;
+	}
 	if (href === '/') {
 		return pathname === '/';
 	}
@@ -32,16 +44,35 @@ export function SiteNav({ variant }: { variant: 'desktop' | 'mobile' }) {
 	const pathname = usePathname();
 	const [open, setOpen] = useState(false);
 
+	// Close the drawer when navigation happens outside the menu links, e.g. browser back.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the trigger for this side effect
+	useEffect(() => {
+		setOpen(false);
+	}, [pathname]);
+
+	useEffect(() => {
+		if (!open) {
+			return;
+		}
+		function onKeyDown(event: KeyboardEvent) {
+			if (event.key === 'Escape') {
+				setOpen(false);
+			}
+		}
+		globalThis.addEventListener('keydown', onKeyDown);
+		return () => globalThis.removeEventListener('keydown', onKeyDown);
+	}, [open]);
+
 	if (variant === 'mobile') {
 		return (
 			<div className="md:hidden">
 				<button
 					type="button"
-					onClick={() => setOpen((v) => !v)}
+					onClick={() => setOpen((value) => !value)}
 					aria-label={open ? 'Close menu' : 'Open menu'}
 					aria-expanded={open}
 					aria-controls="mobile-site-menu"
-					className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface-soft text-ink transition-colors hover:bg-tertiary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+					className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:bg-tertiary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
 				>
 					{open ? <CloseIcon /> : <MenuIcon />}
 				</button>
@@ -49,24 +80,44 @@ export function SiteNav({ variant }: { variant: 'desktop' | 'mobile' }) {
 				{open && (
 					<div
 						id="mobile-site-menu"
-						className="absolute top-[calc(100%+1px)] right-0 left-0 border-b border-line bg-surface/98 p-4 shadow-lg backdrop-blur"
+						className="absolute top-[calc(100%+1px)] right-0 left-0 border-b border-line bg-surface p-4 shadow-lg"
 					>
 						<nav aria-label="Mobile primary">
 							<ul className="space-y-1">
 								{navigation.map((item) => {
-									const active = isActive(pathname, item.href);
+									const active = isActive(pathname, item.href, item.external);
 									const ItemIcon = item.icon;
+									const className = `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+										active
+											? 'bg-brand-tint text-brand'
+											: 'text-ink-light hover:bg-tertiary hover:text-ink'
+									}`;
+
+									if (item.external) {
+										return (
+											<li key={item.href}>
+												<a
+													href={item.href}
+													target="_blank"
+													rel="noopener noreferrer"
+													onClick={() => setOpen(false)}
+													className={className}
+												>
+													<ItemIcon className="h-4 w-4" />
+													<span className="flex-1">{item.label}</span>
+													<ExternalLinkIcon className="h-4 w-4" />
+												</a>
+											</li>
+										);
+									}
+
 									return (
 										<li key={item.href}>
 											<Link
 												href={item.href}
-												onClick={() => setOpen(false)}
 												aria-current={active ? 'page' : undefined}
-												className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-													active
-														? 'bg-brand-tint text-brand'
-														: 'text-ink-light hover:bg-tertiary hover:text-ink'
-												}`}
+												onClick={() => setOpen(false)}
+												className={className}
 											>
 												<ItemIcon className="h-4 w-4" />
 												{item.label}
@@ -90,17 +141,35 @@ export function SiteNav({ variant }: { variant: 'desktop' | 'mobile' }) {
 			<nav aria-label="Primary">
 				<ul className="flex items-center gap-1">
 					{navigation.map((item) => {
-						const active = isActive(pathname, item.href);
+						const active = isActive(pathname, item.href, item.external);
+						const className = `inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+							active
+								? 'bg-brand-tint text-brand'
+								: 'text-ink-light hover:bg-tertiary hover:text-ink'
+						}`;
+
+						if (item.external) {
+							return (
+								<li key={item.href}>
+									<a
+										href={item.href}
+										target="_blank"
+										rel="noopener noreferrer"
+										className={className}
+									>
+										{item.label}
+										<ExternalLinkIcon className="h-3.5 w-3.5" />
+									</a>
+								</li>
+							);
+						}
+
 						return (
 							<li key={item.href}>
 								<Link
 									href={item.href}
 									aria-current={active ? 'page' : undefined}
-									className={`inline-flex items-center rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-										active
-											? 'bg-brand-tint text-brand'
-											: 'text-ink-light hover:bg-tertiary hover:text-ink'
-									}`}
+									className={className}
 								>
 									{item.label}
 								</Link>

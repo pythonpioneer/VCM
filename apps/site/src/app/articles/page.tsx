@@ -1,46 +1,49 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
+import { ArrowRightIcon } from '@/components/icons';
 import { getArticles } from '@/content/articles';
+import { formatDate } from '@/lib/format-date';
 
 export const metadata: Metadata = {
-	title: 'Articles',
+	title: 'Engineering notes',
+	description:
+		'First-person notes on server-side vehicle custody, database invariants, QR security, append-only history, and transfer expiry.',
+	alternates: {
+		canonical: '/articles',
+	},
 };
-
-const dateFormatter = new Intl.DateTimeFormat('en-US', {
-	dateStyle: 'long',
-	timeZone: 'UTC',
-});
 
 export default function ArticlesPage() {
 	const articles = getArticles();
 
 	return (
-		<div className="mx-auto w-full max-w-[1384px] space-y-10 px-6 py-12 sm:py-16 lg:px-10">
-			<header className="max-w-3xl">
-				<p className="eyebrow">Articles</p>
-				<h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-					Notes from the field
+		<div className="page-container py-16 sm:py-24">
+			<header className="max-w-2xl">
+				<p className="eyebrow">Engineering notes</p>
+				<h1 className="mt-4 font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
+					Notes from building VCM
 				</h1>
-				<p className="mt-4 text-base leading-7 text-muted">
-					Practical writing on vehicle custody, QR operations, and reliable movement
-					history.
+				<p className="mt-6 text-base leading-8 text-muted">
+					I wrote these notes to explain the backend decisions behind VCM: why custody
+					lives on the server, how the database protects it, and what I would expect from
+					any system that tracks vehicles between locations.
 				</p>
 			</header>
 
-			<div className="max-w-4xl space-y-5">
+			<div className="mt-14 grid gap-7 md:grid-cols-2">
 				{articles.map((article) => (
-					<article key={article.slug} className="card p-6 sm:p-8">
+					<article key={article.slug} className="card flex flex-col p-8">
 						<div className="flex flex-wrap items-center gap-3 text-xs text-muted">
-							<span className="rounded-full bg-brand-tint px-2.5 py-1 font-semibold text-brand">
+							<span className="rounded-full bg-brand-tint px-3 py-1 font-semibold text-brand">
 								{article.section}
 							</span>
 							<time dateTime={article.publishedAt}>
-								{dateFormatter.format(new Date(article.publishedAt))}
+								{formatDate(article.publishedAt)}
 							</time>
 							<span>{article.readingMinutes} min read</span>
 						</div>
-						<h2 className="mt-4 font-display text-xl font-semibold text-ink sm:text-2xl">
+						<h2 className="mt-5 font-display text-xl font-semibold leading-snug text-ink">
 							<Link
 								href={`/articles/${article.slug}`}
 								className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
@@ -48,7 +51,16 @@ export default function ArticlesPage() {
 								{article.title}
 							</Link>
 						</h2>
-						<p className="mt-2 text-sm leading-6 text-muted">{article.summary}</p>
+						<p className="mt-4 flex-1 text-sm leading-7 text-muted">
+							{article.summary}
+						</p>
+						<Link
+							href={`/articles/${article.slug}`}
+							className="btn-link mt-7 self-start"
+						>
+							Read note
+							<ArrowRightIcon className="h-4 w-4" />
+						</Link>
 					</article>
 				))}
 			</div>

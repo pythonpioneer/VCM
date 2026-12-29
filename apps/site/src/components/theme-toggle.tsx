@@ -9,8 +9,7 @@ const STORAGE_KEY = 'vcm-theme';
 function getPreferredTheme(): Theme {
 	if (typeof globalThis.window === 'undefined') return 'light';
 	const stored = globalThis.localStorage.getItem(STORAGE_KEY);
-	if (stored === 'light' || stored === 'dark') return stored;
-	return globalThis.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+	return stored === 'dark' ? 'dark' : 'light';
 }
 
 function applyTheme(theme: Theme) {
@@ -45,9 +44,9 @@ export function ThemeToggle({ variant }: { variant: 'desktop' | 'mobile' }) {
 				onClick={() => updateTheme(isDark ? 'light' : 'dark')}
 				aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
 				aria-pressed={isDark}
-				className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-light transition-colors hover:bg-tertiary hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+				className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-ink-light transition-colors hover:bg-tertiary hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
 			>
-				<span className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface-soft text-ink">
+				<span className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-ink">
 					{mounted && isDark ? <SunIcon /> : <MoonIcon />}
 				</span>
 				<span>{mounted && isDark ? 'Light mode' : 'Dark mode'}</span>
@@ -56,14 +55,14 @@ export function ThemeToggle({ variant }: { variant: 'desktop' | 'mobile' }) {
 	}
 
 	return (
-		<div className="hidden items-center rounded-full border border-line bg-surface-soft p-1 md:inline-flex">
+		<div className="hidden items-center rounded-full border border-line bg-surface p-1 md:inline-flex">
 			<button
 				type="button"
 				onClick={() => updateTheme('light')}
 				aria-label="Switch to light mode"
 				aria-pressed={!isDark}
 				className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-					!isDark ? 'bg-surface text-brand shadow-sm' : 'text-muted hover:text-ink'
+					!isDark ? 'bg-surface-soft text-brand shadow-sm' : 'text-muted hover:text-ink'
 				}`}
 			>
 				<SunIcon />
@@ -74,7 +73,7 @@ export function ThemeToggle({ variant }: { variant: 'desktop' | 'mobile' }) {
 				aria-label="Switch to dark mode"
 				aria-pressed={isDark}
 				className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-					isDark ? 'bg-surface text-brand shadow-sm' : 'text-muted hover:text-ink'
+					isDark ? 'bg-surface-soft text-brand shadow-sm' : 'text-muted hover:text-ink'
 				}`}
 			>
 				<MoonIcon />

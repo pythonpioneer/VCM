@@ -2,16 +2,15 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
+import { ExternalLink } from '@/components/external-link';
+import { ArrowRightIcon, CheckIcon } from '@/components/icons';
 import { getArticleBySlug, getArticles } from '@/content/articles';
+import { formatDate } from '@/lib/format-date';
+import { siteConfig } from '@/lib/site-config';
 
 interface ArticlePageProps {
 	params: Promise<{ slug: string }>;
 }
-
-const dateFormatter = new Intl.DateTimeFormat('en-US', {
-	dateStyle: 'long',
-	timeZone: 'UTC',
-});
 
 export const dynamicParams = false;
 
@@ -28,6 +27,16 @@ export async function generateMetadata({ params }: ArticlePageProps): Promise<Me
 	return {
 		title: article.title,
 		description: article.summary,
+		alternates: {
+			canonical: `/articles/${article.slug}`,
+		},
+		openGraph: {
+			type: 'article',
+			title: article.title,
+			description: article.summary,
+			url: `/articles/${article.slug}`,
+			publishedTime: article.publishedAt,
+		},
 	};
 }
 
@@ -38,32 +47,70 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 		notFound();
 	}
 
+	const jsonLd = {
+		'@context': 'https://schema.org',
+		'@type': 'BlogPosting',
+		headline: article.title,
+		description: article.summary,
+		datePublished: article.publishedAt,
+		dateModified: article.publishedAt,
+		mainEntityOfPage: `${siteConfig.siteUrl}/articles/${article.slug}`,
+		publisher: {
+			'@type': 'Organization',
+			name: 'VCM',
+		},
+	};
+
 	return (
-		<div className="mx-auto w-full max-w-[1384px] px-6 py-12 sm:py-16 lg:px-10">
+		<div className="page-container py-16 sm:py-24">
 			<article className="mx-auto max-w-3xl">
+				<script
+					// biome-ignore lint/security/noDangerouslySetInnerHtml: static JSON-LD generated from trusted content
+					dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+				/>
+
 				<header>
 					<div className="flex flex-wrap items-center gap-3 text-xs text-muted">
-						<span className="rounded-full bg-brand-tint px-2.5 py-1 font-semibold text-brand">
+						<span className="rounded-full bg-brand-tint px-3 py-1 font-semibold text-brand">
 							{article.section}
 						</span>
 						<time dateTime={article.publishedAt}>
-							{dateFormatter.format(new Date(article.publishedAt))}
+							{formatDate(article.publishedAt)}
 						</time>
 						<span>{article.readingMinutes} min read</span>
 					</div>
-					<h1 className="mt-4 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+					<h1 className="mt-6 font-display text-3xl font-semibold leading-tight tracking-tight text-ink sm:text-4xl">
 						{article.title}
 					</h1>
-					<p className="mt-4 text-base leading-7 text-muted">{article.summary}</p>
+					<p className="mt-6 text-lg leading-8 text-muted">{article.summary}</p>
 				</header>
 
-				<div className="mt-10 space-y-10 border-t border-line pt-10">
+				<aside className="mt-10 rounded-[20px] border border-line bg-surface-soft p-6 sm:p-7">
+					<p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand">
+						Key takeaways
+					</p>
+					<ul className="mt-4 space-y-3">
+						{article.takeaways.map((takeaway) => (
+							<li
+								key={takeaway}
+								className="flex items-start gap-3 text-sm leading-6 text-ink-light"
+							>
+								<span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-mint text-ink">
+									<CheckIcon className="h-3.5 w-3.5" />
+								</span>
+								{takeaway}
+							</li>
+						))}
+					</ul>
+				</aside>
+
+				<div className="mt-14 space-y-12">
 					{article.sections.map((section) => (
 						<section key={section.heading}>
-							<h2 className="font-display text-xl font-semibold text-ink">
+							<h2 className="font-display text-2xl font-semibold tracking-tight text-ink">
 								{section.heading}
 							</h2>
-							<div className="mt-3 space-y-3 text-sm leading-7 text-ink-light">
+							<div className="mt-4 space-y-4 text-base leading-8 text-ink-light">
 								{section.paragraphs.map((paragraph) => (
 									<p key={paragraph}>{paragraph}</p>
 								))}
@@ -72,13 +119,19 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 					))}
 				</div>
 
-				<footer className="mt-12 border-t border-line pt-6">
-					<Link
-						href="/articles"
-						className="rounded-full text-sm font-semibold text-link underline-offset-4 transition-colors hover:text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
-					>
-						Back to articles
-					</Link>
+				<footer className="mt-16 border-t border-line pt-8">
+					<div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+						<Link href="/articles" className="btn-link self-start">
+							Back to all notes
+						</Link>
+						<ExternalLink
+							href={siteConfig.webAppUrl}
+							className="btn-primary self-start"
+						>
+							Try the web app
+							<ArrowRightIcon className="h-4 w-4" />
+						</ExternalLink>
+					</div>
 				</footer>
 			</article>
 		</div>

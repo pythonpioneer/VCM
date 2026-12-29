@@ -189,3 +189,53 @@ export function AlertIcon(props: IconProps) {
 		</Icon>
 	);
 }
+
+export function ArrowUpRightIcon(props: IconProps) {
+	return (
+		<Icon {...props}>
+			<path d="M7 17 17 7" />
+			<path d="M9 7h8v8" />
+		</Icon>
+	);
+}
+
+export function ServerIcon(props: IconProps) {
+	return (
+		<Icon {...props}>
+			<rect x="3" y="4" width="18" height="7" rx="2" />
+			<rect x="3" y="13" width="18" height="7" rx="2" />
+			<path d="M7 7.5h.01M7 16.5h.01" />
+			<path d="M12 7.5h5M12 16.5h5" />
+		</Icon>
+	);
+}
+
+export function DatabaseIcon(props: IconProps) {
+	return (
+		<Icon {...props}>
+			<ellipse cx="12" cy="5.5" rx="7.5" ry="3" />
+			<path d="M4.5 5.5v6c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-6" />
+			<path d="M4.5 11.5v6c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-6" />
+		</Icon>
+	);
+}
+
+export function CodeIcon(props: IconProps) {
+	return (
+		<Icon {...props}>
+			<path d="m8 8-5 4 5 4" />
+			<path d="m16 8 5 4-5 4" />
+			<path d="m13.5 5-3 14" />
+		</Icon>
+	);
+}
+
+export function ExternalLinkIcon(props: IconProps) {
+	return (
+		<Icon {...props}>
+			<path d="M14 4h6v6" />
+			<path d="M20 4 10 14" />
+			<path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
+		</Icon>
+	);
+}
