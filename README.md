@@ -12,6 +12,7 @@ This is a pnpm + Turborepo monorepo:
 - `packages/shared` — shared types/contracts
 - `packages/config` — shared TypeScript configs
 - `infrastructure/docker` — local Postgres and Redis via Docker Compose
+- `infrastructure/prod` — production Docker Compose stack (API, web/nginx, Postgres, Redis, migrations)
 
 ## Prerequisites
 
@@ -273,6 +274,41 @@ pnpm lint
 ```
 
 `pnpm test` runs the workspace Vitest suites (API, site, shared, web, and mobile). API tests mock database and Redis calls and do not require running Postgres or Redis. Individual suites can be run with `pnpm --filter <package> test`.
+
+## Production Docker setup
+
+`infrastructure/prod` builds the API and web images, serves the web app through nginx, proxies the API on its own subdomain, and runs Prisma migrations before the API starts.
+
+```bash
+cd infrastructure/prod
+cp .env.example .env
+cp .env.production.example .env.production
+# Fill in real passwords, domains, and secrets in both files.
+```
+
+Then deploy:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+- `migrate` applies `prisma migrate deploy` once and exits before `api` starts; `api` waits for PostgreSQL, Redis, and the migration.
+- nginx templates `APP_DOMAIN` and `API_DOMAIN` from `.env`. TLS certificates are expected at `/etc/letsencrypt/live/<domain>/`, so issue them before first start:
+
+```bash
+docker compose -f docker-compose.prod.yml run --rm certbot certonly --webroot -w /var/www/certbot -d <APP_DOMAIN> -d <API_DOMAIN>
+```
+
+- `VITE_API_URL` is baked into the web build at image build time; rebuild nginx after changing it.
+- Never commit `infrastructure/prod/.env` or `.env.production`.
+
+To verify the full stack locally over plain HTTP without certificates or domains:
+
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.local.yml up -d --build
+# Web: http://localhost:8080  API health: http://localhost:8081/health
+docker compose -f docker-compose.prod.yml -f docker-compose.local.yml down -v
+```
 
 ## Stopping services
 

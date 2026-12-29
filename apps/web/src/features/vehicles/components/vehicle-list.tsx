@@ -10,7 +10,7 @@ import {
 	type VehicleSortOrder,
 	type VehicleStatus,
 } from '@vcm/shared/contracts';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useAuthSession } from '@/features/auth/hooks/use-auth-session.ts';
 import { useLocations } from '@/features/locations/hooks/use-locations.ts';
@@ -91,9 +91,21 @@ export function VehicleList() {
 		searchParams.get('sortOrder') === 'asc' ? 'asc' : 'desc',
 	);
 	const [isCreateOpen, setIsCreateOpen] = useState(false);
+	const [isFilterOpen, setIsFilterOpen] = useState(false);
 	const [qrVehicle, setQrVehicle] = useState<VehicleListItem | undefined>(undefined);
 	const [createdNotice, setCreatedNotice] = useState<string | undefined>(undefined);
 	const lastUrlKeyRef = useRef(searchParams.toString());
+	const filterDialogRef = useRef<HTMLDialogElement>(null);
+
+	// Show the filter dialog as a modal once it is mounted; the native dialog
+	// handles focus trapping and Escape cancellation.
+	useEffect(() => {
+		if (!isFilterOpen) return;
+		const dialog = filterDialogRef.current;
+		if (dialog !== null && !dialog.open) {
+			dialog.showModal();
+		}
+	}, [isFilterOpen]);
 
 	useEffect(() => {
 		const timer = setTimeout(() => setDebouncedSearch(searchInput.trim()), SEARCH_DEBOUNCE_MS);
@@ -109,14 +121,16 @@ export function VehicleList() {
 		sortBy,
 		sortOrder,
 	});
-	const hasActiveFilters =
-		filters.search !== undefined ||
-		filters.locationCode !== undefined ||
-		filters.addedBy !== undefined ||
-		filters.addedFrom !== undefined ||
-		filters.addedTo !== undefined ||
-		filters.sortBy !== undefined ||
-		filters.sortOrder !== undefined;
+	// Default sorting (createdAt/desc) is always present in the query, so only
+	// count user-chosen criteria for the badge, empty state, and clear button.
+	const isDefaultSort = sortBy === 'createdAt' && sortOrder === 'desc';
+	const activeFilterCount =
+		(filters.search !== undefined ? 1 : 0) +
+		(filters.locationCode !== undefined ? 1 : 0) +
+		(filters.addedBy !== undefined ? 1 : 0) +
+		(addedFromDate !== '' || addedToDate !== '' ? 1 : 0) +
+		(isDefaultSort ? 0 : 1);
+	const hasUserFilters = activeFilterCount > 0;
 
 	const urlKey = useMemo(() => {
 		const params = new URLSearchParams();
@@ -194,6 +208,12 @@ export function VehicleList() {
 		setSortOrder('desc');
 	}
 
+	function handleFilterBackdropMouseDown(event: MouseEvent<HTMLDialogElement>) {
+		if (event.target === event.currentTarget) {
+			setIsFilterOpen(false);
+		}
+	}
+
 	return (
 		<section aria-labelledby="vehicles-heading" className="space-y-5">
 			<div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -211,18 +231,51 @@ export function VehicleList() {
 						Track vehicle inventory, current location, and custody at a glance.
 					</p>
 				</div>
-				{canCreate && (
+				<div className="flex flex-wrap items-center gap-2">
 					<button
 						type="button"
-						onClick={() => {
-							setCreatedNotice(undefined);
-							setIsCreateOpen(true);
-						}}
-						className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-text)] shadow-lg shadow-sky-500/15 transition hover:bg-[var(--accent-hover)] focus:outline-none focus:ring-4 focus:ring-sky-500/20"
+						onClick={() => setIsFilterOpen(true)}
+						aria-haspopup="dialog"
+						aria-expanded={isFilterOpen}
+						aria-label={
+							hasUserFilters
+								? `Open vehicle filters (${activeFilterCount} active)`
+								: 'Open vehicle filters'
+						}
+						className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold shadow-sm transition focus:outline-none focus:ring-4 focus:ring-sky-500/20 ${
+							hasUserFilters
+								? 'border-sky-500/40 bg-sky-500/10 text-sky-700 hover:bg-sky-500/15 dark:text-sky-200'
+								: 'border-[var(--border)] bg-[var(--surface-solid)] text-[var(--text-muted)] hover:text-[var(--text)]'
+						}`}
 					>
-						Add vehicle
+						<svg
+							aria-hidden="true"
+							viewBox="0 0 20 20"
+							fill="currentColor"
+							className="h-4 w-4"
+						>
+							<path d="M2.628 1.601C5.028 1.206 7.49 1 10 1s4.973.206 7.372.601a.75.75 0 0 1 .628.74v2.288a2.25 2.25 0 0 1-.659 1.59l-4.682 4.683a2.25 2.25 0 0 0-.659 1.59v3.037c0 .684-.31 1.33-.844 1.757l-1.937 1.55A.75.75 0 0 1 8 18.25v-5.757a2.25 2.25 0 0 0-.659-1.591L2.659 6.22A2.25 2.25 0 0 1 2 4.629V2.34a.75.75 0 0 1 .628-.74Z" />
+						</svg>
+						Filters
+						{hasUserFilters && (
+							<span className="inline-flex min-w-5 items-center justify-center rounded-full bg-sky-600 px-1.5 py-0.5 text-xs font-bold text-white dark:bg-sky-400 dark:text-slate-950">
+								{activeFilterCount}
+							</span>
+						)}
 					</button>
-				)}
+					{canCreate && (
+						<button
+							type="button"
+							onClick={() => {
+								setCreatedNotice(undefined);
+								setIsCreateOpen(true);
+							}}
+							className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-text)] shadow-lg shadow-sky-500/15 transition hover:bg-[var(--accent-hover)] focus:outline-none focus:ring-4 focus:ring-sky-500/20"
+						>
+							Add vehicle
+						</button>
+					)}
+				</div>
 			</div>
 
 			{createdNotice !== undefined && (
@@ -243,153 +296,206 @@ export function VehicleList() {
 
 			{canViewHistory && <HistoryLookup />}
 
-			<div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-solid)] p-4 shadow-sm">
-				<div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-					<label className="space-y-1.5">
-						<span className="block text-sm font-medium text-[var(--text-muted)]">
-							Search
-						</span>
-						<input
-							value={searchInput}
-							onChange={(e) => {
-								setSearchInput(e.target.value);
-								setCreatedNotice(undefined);
-							}}
-							placeholder="Name, code, chassis, reg..."
-							autoComplete="off"
-							className={inputClass}
-						/>
-					</label>
-					<label className="space-y-1.5">
-						<span className="block text-sm font-medium text-[var(--text-muted)]">
-							Location
-						</span>
-						<select
-							value={locationCode}
-							onChange={(e) => {
-								setLocationCode(e.target.value);
-								setCreatedNotice(undefined);
-							}}
-							disabled={locationsQuery.isLoading || locationsQuery.isError}
-							className={selectClass}
-							style={selectStyle}
-						>
-							<option value="">
-								{locationsQuery.isLoading
-									? 'Loading locations…'
-									: locationsQuery.isError
-										? 'Locations unavailable'
-										: 'All locations'}
-							</option>
-							{(locationsQuery.data?.locations ?? []).map((location) => (
-								<option key={location.id} value={location.code}>
-									{location.name} ({location.code})
-								</option>
-							))}
-						</select>
-					</label>
-					<label className="space-y-1.5">
-						<span className="block text-sm font-medium text-[var(--text-muted)]">
-							Added by
-						</span>
-						<input
-							value={addedBy}
-							onChange={(e) => {
-								setAddedBy(e.target.value);
-								setCreatedNotice(undefined);
-							}}
-							placeholder="Employee name"
-							autoComplete="off"
-							className={inputClass}
-						/>
-					</label>
-					<div className="grid grid-cols-2 gap-3">
-						<label className="space-y-1.5">
-							<span className="block text-sm font-medium text-[var(--text-muted)]">
-								From
-							</span>
-							<input
-								type="date"
-								value={addedFromDate}
-								onChange={(e) => setAddedFromDate(e.target.value)}
-								className={inputClass}
-							/>
-						</label>
-						<label className="space-y-1.5">
-							<span className="block text-sm font-medium text-[var(--text-muted)]">
-								To
-							</span>
-							<input
-								type="date"
-								value={addedToDate}
-								onChange={(e) => setAddedToDate(e.target.value)}
-								className={inputClass}
-							/>
-						</label>
+			{isFilterOpen && (
+				<dialog
+					ref={filterDialogRef}
+					aria-labelledby="vehicle-filter-title"
+					aria-describedby="vehicle-filter-description"
+					onCancel={(event) => {
+						event.preventDefault();
+						setIsFilterOpen(false);
+					}}
+					onMouseDown={handleFilterBackdropMouseDown}
+					className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto rounded-3xl border border-[var(--border)] bg-[var(--surface-solid)] p-0 text-[var(--text)] shadow-[0_24px_100px_rgba(15,23,42,0.28)] backdrop:bg-slate-950/55 backdrop:backdrop-blur-sm dark:shadow-[0_24px_100px_rgba(0,0,0,0.65)]"
+				>
+					<div className="p-5 sm:p-7">
+						<div className="flex items-start justify-between gap-4">
+							<div>
+								<p className="text-xs font-semibold tracking-[0.2em] text-sky-700 uppercase dark:text-sky-300">
+									Fleet
+								</p>
+								<h2
+									id="vehicle-filter-title"
+									className="mt-1.5 text-2xl font-semibold tracking-tight"
+								>
+									Filter vehicles
+								</h2>
+								<p
+									id="vehicle-filter-description"
+									className="mt-1.5 text-sm leading-6 text-[var(--text-subtle)]"
+								>
+									Search and narrow the vehicle list. Changes apply as you edit.
+								</p>
+							</div>
+							<button
+								type="button"
+								onClick={() => setIsFilterOpen(false)}
+								aria-label="Close vehicle filters"
+								className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border)] text-lg text-[var(--text-muted)] transition hover:text-[var(--text)] focus:outline-none focus:ring-4 focus:ring-sky-500/20"
+							>
+								×
+							</button>
+						</div>
+
+						<div className="mt-6 grid gap-4 sm:grid-cols-2">
+							<label className="space-y-1.5 sm:col-span-2">
+								<span className="block text-sm font-medium text-[var(--text-muted)]">
+									Search
+								</span>
+								<input
+									value={searchInput}
+									onChange={(e) => {
+										setSearchInput(e.target.value);
+										setCreatedNotice(undefined);
+									}}
+									placeholder="Name, code, chassis, reg..."
+									autoComplete="off"
+									className={inputClass}
+								/>
+							</label>
+							<label className="space-y-1.5">
+								<span className="block text-sm font-medium text-[var(--text-muted)]">
+									Location
+								</span>
+								<select
+									value={locationCode}
+									onChange={(e) => {
+										setLocationCode(e.target.value);
+										setCreatedNotice(undefined);
+									}}
+									disabled={locationsQuery.isLoading || locationsQuery.isError}
+									className={selectClass}
+									style={selectStyle}
+								>
+									<option value="">
+										{locationsQuery.isLoading
+											? 'Loading locations…'
+											: locationsQuery.isError
+												? 'Locations unavailable'
+												: 'All locations'}
+									</option>
+									{(locationsQuery.data?.locations ?? []).map((location) => (
+										<option key={location.id} value={location.code}>
+											{location.name} ({location.code})
+										</option>
+									))}
+								</select>
+							</label>
+							<label className="space-y-1.5">
+								<span className="block text-sm font-medium text-[var(--text-muted)]">
+									Added by
+								</span>
+								<input
+									value={addedBy}
+									onChange={(e) => {
+										setAddedBy(e.target.value);
+										setCreatedNotice(undefined);
+									}}
+									placeholder="Employee name"
+									autoComplete="off"
+									className={inputClass}
+								/>
+							</label>
+							<div className="grid grid-cols-2 gap-3 sm:col-span-2">
+								<label className="space-y-1.5">
+									<span className="block text-sm font-medium text-[var(--text-muted)]">
+										From
+									</span>
+									<input
+										type="date"
+										value={addedFromDate}
+										onChange={(e) => setAddedFromDate(e.target.value)}
+										className={inputClass}
+									/>
+								</label>
+								<label className="space-y-1.5">
+									<span className="block text-sm font-medium text-[var(--text-muted)]">
+										To
+									</span>
+									<input
+										type="date"
+										value={addedToDate}
+										onChange={(e) => setAddedToDate(e.target.value)}
+										className={inputClass}
+									/>
+								</label>
+							</div>
+							<label className="space-y-1.5">
+								<span className="block text-sm font-medium text-[var(--text-muted)]">
+									Sort by
+								</span>
+								<select
+									value={sortBy}
+									onChange={(e) =>
+										setSortBy(
+											e.target.value === 'vehicleName'
+												? 'vehicleName'
+												: 'createdAt',
+										)
+									}
+									className={selectClass}
+									style={selectStyle}
+								>
+									<option value="createdAt">Date added</option>
+									<option value="vehicleName">Vehicle name</option>
+								</select>
+							</label>
+							<label className="space-y-1.5">
+								<span className="block text-sm font-medium text-[var(--text-muted)]">
+									Order
+								</span>
+								<select
+									value={sortOrder}
+									onChange={(e) =>
+										setSortOrder(e.target.value === 'asc' ? 'asc' : 'desc')
+									}
+									className={selectClass}
+									style={selectStyle}
+								>
+									<option value="desc">Descending</option>
+									<option value="asc">Ascending</option>
+								</select>
+							</label>
+						</div>
+
+						{locationsQuery.isError && locationsQuery.data === undefined && (
+							<div
+								role="alert"
+								className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3.5 py-2.5 text-sm text-[var(--danger-text)]"
+							>
+								<span>{getLocationsErrorMessage(locationsQuery.error)}</span>
+								<button
+									type="button"
+									onClick={() => {
+										locationsQuery.refetch().catch(() => undefined);
+									}}
+									className="font-semibold underline underline-offset-2"
+								>
+									Retry
+								</button>
+							</div>
+						)}
+
+						<div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+							<button
+								type="button"
+								onClick={clearFilters}
+								disabled={!hasUserFilters}
+								className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-solid)] px-4 text-sm font-semibold text-[var(--text-muted)] transition hover:text-[var(--text)] focus:outline-none focus:ring-4 focus:ring-sky-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+							>
+								Clear filters
+							</button>
+							<button
+								type="button"
+								onClick={() => setIsFilterOpen(false)}
+								className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-text)] shadow-lg shadow-sky-500/15 transition hover:bg-[var(--accent-hover)] focus:outline-none focus:ring-4 focus:ring-sky-500/20"
+							>
+								Done
+							</button>
+						</div>
 					</div>
-					<label className="space-y-1.5">
-						<span className="block text-sm font-medium text-[var(--text-muted)]">
-							Sort by
-						</span>
-						<select
-							value={sortBy}
-							onChange={(e) =>
-								setSortBy(
-									e.target.value === 'vehicleName' ? 'vehicleName' : 'createdAt',
-								)
-							}
-							className={selectClass}
-							style={selectStyle}
-						>
-							<option value="createdAt">Date added</option>
-							<option value="vehicleName">Vehicle name</option>
-						</select>
-					</label>
-					<label className="space-y-1.5">
-						<span className="block text-sm font-medium text-[var(--text-muted)]">
-							Order
-						</span>
-						<select
-							value={sortOrder}
-							onChange={(e) =>
-								setSortOrder(e.target.value === 'asc' ? 'asc' : 'desc')
-							}
-							className={selectClass}
-							style={selectStyle}
-						>
-							<option value="desc">Descending</option>
-							<option value="asc">Ascending</option>
-						</select>
-					</label>
-					<div className="flex items-end">
-						<button
-							type="button"
-							onClick={clearFilters}
-							disabled={!hasActiveFilters}
-							className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-solid)] px-4 text-sm font-semibold text-[var(--text-muted)] transition hover:text-[var(--text)] focus:outline-none focus:ring-4 focus:ring-sky-500/20 disabled:cursor-not-allowed disabled:opacity-50"
-						>
-							Clear filters
-						</button>
-					</div>
-				</div>
-				{locationsQuery.isError && locationsQuery.data === undefined && (
-					<div
-						role="alert"
-						className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3.5 py-2.5 text-sm text-[var(--danger-text)]"
-					>
-						<span>{getLocationsErrorMessage(locationsQuery.error)}</span>
-						<button
-							type="button"
-							onClick={() => {
-								locationsQuery.refetch().catch(() => undefined);
-							}}
-							className="font-semibold underline underline-offset-2"
-						>
-							Retry
-						</button>
-					</div>
-				)}
-			</div>
+				</dialog>
+			)}
 
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<p role="status" aria-live="polite" className="text-sm text-[var(--text-muted)]">
@@ -452,13 +558,22 @@ export function VehicleList() {
 			) : vehicles.length === 0 ? (
 				<div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-solid)] p-8 text-center shadow-sm">
 					<h2 className="text-base font-semibold text-[var(--text)]">
-						{hasActiveFilters ? 'No vehicles match your filters' : 'No vehicles found'}
+						{hasUserFilters ? 'No vehicles match your filters' : 'No vehicles found'}
 					</h2>
 					<p className="mt-2 text-sm leading-6 text-[var(--text-subtle)]">
-						{hasActiveFilters
+						{hasUserFilters
 							? 'Try a different search, location, date range, or sort.'
 							: 'Vehicles available to your role and location will appear here.'}
 					</p>
+					{hasUserFilters && (
+						<button
+							type="button"
+							onClick={clearFilters}
+							className="mt-4 inline-flex min-h-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-solid)] px-4 text-sm font-semibold text-[var(--text-muted)] transition hover:text-[var(--text)] focus:outline-none focus:ring-4 focus:ring-sky-500/20"
+						>
+							Clear filters
+						</button>
+					)}
 				</div>
 			) : (
 				<div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-solid)] shadow-sm">
@@ -708,7 +823,6 @@ export function VehicleList() {
 	);
 }
 
-
 function HistoryLookup() {
 	const [registrationNumber, setRegistrationNumber] = useState('');
 	const trimmed = registrationNumber.trim();
@@ -721,7 +835,9 @@ function HistoryLookup() {
 		>
 			<div className="flex flex-col gap-3 sm:flex-row sm:items-end">
 				<label className="min-w-0 flex-1 space-y-1.5">
-					<span className="block text-sm font-medium text-[var(--text-muted)]">Open custody history by registration</span>
+					<span className="block text-sm font-medium text-[var(--text-muted)]">
+						Open custody history by registration
+					</span>
 					<input
 						value={registrationNumber}
 						onChange={(event) => setRegistrationNumber(event.target.value)}
@@ -731,7 +847,11 @@ function HistoryLookup() {
 					/>
 				</label>
 				<Link
-					to={trimmed ? `/vehicles/history?registrationNumber=${encodeURIComponent(trimmed)}` : '/vehicles/history'}
+					to={
+						trimmed
+							? `/vehicles/history?registrationNumber=${encodeURIComponent(trimmed)}`
+							: '/vehicles/history'
+					}
 					aria-disabled={!trimmed}
 					onClick={(event) => {
 						if (!trimmed) event.preventDefault();
@@ -741,7 +861,10 @@ function HistoryLookup() {
 					View history
 				</Link>
 			</div>
-			<p className="mt-2 text-xs leading-5 text-[var(--text-subtle)]">Admin/Operations only. Use a vehicle registration number when the QR code is unavailable.</p>
+			<p className="mt-2 text-xs leading-5 text-[var(--text-subtle)]">
+				Admin/Operations only. Use a vehicle registration number when the QR code is
+				unavailable.
+			</p>
 		</form>
 	);
 }
