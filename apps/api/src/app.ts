@@ -9,7 +9,6 @@ import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import scalar from '@scalar/fastify-api-reference';
 import type { FastifyBaseLogger } from 'fastify';
 import Fastify from 'fastify';
-import { NodeEnv } from '#/config/env/env.schema.ts';
 import { env } from '#/config/env/env.ts';
 import { createDatabaseService, type DatabaseService } from '#/lib/db/database.ts';
 import registerErrorHandler from '#/lib/errors/error-handler.ts';
