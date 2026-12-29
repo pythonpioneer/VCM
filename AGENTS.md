@@ -170,7 +170,9 @@ A custody transfer will happen in a sync manner for example warehouse to store.
 - let's say the vehicle is moving outward from warehouse-ggn to store-ggn
 
 - warehouse handler scans the qr in outward.
+- if the warehouse handler wants then he can click picture of the vehicle and upload (max 5 per handover).
 - and then scan the qr code of the runner.
+- Choose destination location.
 - outward request generated.
 - now the runner will scan the qr code of the bike in picking/inward section and 
 - now the custody moved to the runner.
@@ -182,6 +184,18 @@ A custody transfer will happen in a sync manner for example warehouse to store.
 - then the custody transferred from the runner to the store-ggn.
 
 > during the custody transfer (warehouse transferring custody to runner), the runner has to scan the qr code within 10 mins of the transfer request generation. (this way the transfer will always be smooth ans hassle free) 
+
+### Another flow
+Already implemented.
+
+- warehouse handler scans the qr of the vehicle in outward.
+- if the warehouse handler wants then he can click picture of the vehicle and upload (max 5 per handover).
+- skip runner by choosing movement by logistic_service.
+- Choose destination location.
+- Outward request generated.
+- after reaching to the destined location.
+- the vehicle handler can scan the qr code of the bike and
+- then the custody transferred from the from location to the destination location.
 
 ## Admin controls (optional right now, later implement)
 
@@ -710,6 +724,7 @@ The MVP is considered ready for demonstration when:
 - A valid custody transfer can be initiated and completed.
 - Unauthorized and conflicting transfers are rejected.
 - Movement history is recorded correctly.
+- During the vehicle custody changes user can upload the image of the bike. (can upload 5 images max per handover initiation)
 - Critical database updates are transactional.
 - The AI assistant can explain the current screen and answer follow-up questions.
 - The assistant handles unavailable AI services gracefully.
