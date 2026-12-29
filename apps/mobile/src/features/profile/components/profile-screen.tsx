@@ -141,6 +141,8 @@ export function ProfileScreen() {
 						</View>
 					)}
 
+					<ProfileQrCard employee={employee} />
+
 					<View style={styles.card}>
 						<View style={styles.cardHeader}>
 							<View style={styles.avatar}>
@@ -195,8 +197,6 @@ export function ProfileScreen() {
 								last
 							/>
 						</View>
-
-						<ProfileQrCard employee={employee} />
 
 						{locationsQuery.isError && locationsQuery.data === undefined && (
 							<View style={styles.locationError}>
@@ -254,8 +254,8 @@ function ProfileQrCard({ employee }: { employee: Employee }) {
 
 	return (
 		<View style={styles.qrSection}>
-			<Text style={styles.fieldLabel}>Your QR code</Text>
-			<Text style={styles.qrHint}>Use this for custody handoffs.</Text>
+			<Text style={styles.qrTitle}>Your QR code</Text>
+			<Text style={styles.qrHint}>Show or scan this during custody handoffs.</Text>
 			<View
 				style={styles.qrFrame}
 				accessible
@@ -263,7 +263,7 @@ function ProfileQrCard({ employee }: { employee: Employee }) {
 			>
 				<QRCode
 					value={employee.id}
-					size={180}
+					size={200}
 					color="#0f172a"
 					backgroundColor="#ffffff"
 					ecl="M"
@@ -417,21 +417,29 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
 		fieldValue: { color: colors.text, fontSize: 15, fontWeight: '500' },
 		qrSection: {
 			gap: 8,
-			borderTopColor: colors.divider,
-			borderTopWidth: 1,
-			paddingTop: 16,
+			alignItems: 'center',
+			borderRadius: 24,
+			borderWidth: 1,
+			borderColor: colors.border,
+			backgroundColor: colors.surface,
+			paddingHorizontal: 16,
+			paddingVertical: 20,
 		},
-		qrHint: { color: colors.muted, fontSize: 12, lineHeight: 18 },
+		qrTitle: {
+			color: colors.subtle,
+			fontSize: 11,
+			fontWeight: '700',
+			letterSpacing: 1,
+			textTransform: 'uppercase',
+		},
+		qrHint: { color: colors.muted, fontSize: 12, lineHeight: 18, textAlign: 'center' },
 		qrFrame: {
-			alignSelf: 'center',
 			marginTop: 8,
-			padding: 14,
+			padding: 16,
 			borderRadius: 20,
 			backgroundColor: '#ffffff',
 			borderWidth: 1,
 			borderColor: colors.border,
-			minWidth: 208,
-			minHeight: 208,
 			alignItems: 'center',
 			justifyContent: 'center',
 		},
