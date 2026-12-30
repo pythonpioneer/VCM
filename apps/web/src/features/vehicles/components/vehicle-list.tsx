@@ -2,7 +2,9 @@ import {
 	canCreateVehicles,
 	canGenerateVehicleQr,
 	canReadVehicleHistory,
+	normalizeRegistrationNumber,
 	normalizeVehicleFilters,
+	REGISTRATION_NUMBER_VALIDATION_MESSAGE,
 	VEHICLE_STATUS_LABELS,
 	type VehicleFilters,
 	type VehicleListItem,
@@ -809,7 +811,9 @@ export function VehicleList() {
 
 function HistoryLookup() {
 	const [registrationNumber, setRegistrationNumber] = useState('');
-	const trimmed = registrationNumber.trim();
+	const [error, setError] = useState<string | undefined>(undefined);
+	const normalized = normalizeRegistrationNumber(registrationNumber);
+	const showError = error !== undefined;
 	return (
 		<form
 			className="rounded-2xl border border-[var(--border)] bg-[var(--surface-solid)] p-4 shadow-sm"
@@ -824,23 +828,41 @@ function HistoryLookup() {
 					</span>
 					<input
 						value={registrationNumber}
-						onChange={(event) => setRegistrationNumber(event.target.value)}
+						onChange={(event) => {
+							const value = event.target.value;
+							setRegistrationNumber(value);
+							setError(
+								value.trim().length > 0 &&
+									normalizeRegistrationNumber(value) === null
+									? `${REGISTRATION_NUMBER_VALIDATION_MESSAGE}.`
+									: undefined,
+							);
+						}}
 						placeholder="Enter registration number"
 						autoComplete="off"
+						aria-invalid={showError}
 						className="min-h-11 w-full rounded-xl border border-[var(--input-border)] bg-[var(--input)] px-3.5 text-sm text-[var(--text)] placeholder:text-[var(--text-subtle)] shadow-sm outline-none transition focus:border-sky-500/50 focus:ring-4 focus:ring-sky-500/10 dark:focus:border-sky-400/60"
 					/>
+					{showError && (
+						<span
+							role="alert"
+							className="block text-xs font-medium text-rose-600 dark:text-rose-400"
+						>
+							{error}
+						</span>
+					)}
 				</label>
 				<Link
 					to={
-						trimmed
-							? `/vehicles/history?registrationNumber=${encodeURIComponent(trimmed)}`
+						normalized
+							? `/vehicles/history?registrationNumber=${encodeURIComponent(normalized)}`
 							: '/vehicles/history'
 					}
-					aria-disabled={!trimmed}
+					aria-disabled={normalized === null}
 					onClick={(event) => {
-						if (!trimmed) event.preventDefault();
+						if (normalized === null) event.preventDefault();
 					}}
-					className={`inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-sky-500/20 ${trimmed ? 'bg-[var(--accent)] text-[var(--accent-text)] shadow-lg shadow-sky-500/15 hover:bg-[var(--accent-hover)]' : 'cursor-not-allowed border border-[var(--border)] bg-[var(--surface-solid)] text-[var(--text-subtle)] opacity-60'}`}
+					className={`inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-sky-500/20 ${normalized ? 'bg-[var(--accent)] text-[var(--accent-text)] shadow-lg shadow-sky-500/15 hover:bg-[var(--accent-hover)]' : 'cursor-not-allowed border border-[var(--border)] bg-[var(--surface-solid)] text-[var(--text-subtle)] opacity-60'}`}
 				>
 					View history
 				</Link>

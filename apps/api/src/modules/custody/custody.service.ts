@@ -6,6 +6,10 @@ import {
 	LocationType,
 	VehicleStatus,
 } from '@vcm/database/client';
+import {
+	normalizeRegistrationNumber,
+	REGISTRATION_NUMBER_VALIDATION_MESSAGE,
+} from '@vcm/shared/contracts';
 
 import { StatusCode } from '#/constants/statusCode.ts';
 import type { DatabaseService } from '#/lib/db/database.ts';
@@ -26,6 +30,7 @@ import {
 	findPendingHandovers,
 	findRunnerCustodyVehicle,
 	findVehicleForHandover,
+	findVehicleForHandoverByRegistrationNumber,
 	type HandoverRecord,
 	markHandoverExpired,
 	markVehicleInTransitForLogistics,
@@ -305,6 +310,33 @@ export function deriveVehicleStatusForLocationType(locationType: LocationType): 
 	}
 }
 
+type VehicleLookup =
+	| { kind: 'vehicleId'; value: string }
+	| { kind: 'registrationNumber'; value: string };
+
+/**
+ * Requires exactly one dispatch vehicle identifier. RC numbers are normalized
+ * with the shared alphanumeric rule before the transaction resolves them.
+ */
+function resolveVehicleLookup(input: CreateHandoverBody): VehicleLookup {
+	const hasVehicleId = input.vehicleId !== undefined;
+	const hasRegistrationNumber = input.registrationNumber !== undefined;
+	if (hasVehicleId === hasRegistrationNumber) {
+		throw new HttpError(
+			StatusCode.BAD_REQUEST,
+			'Provide either vehicleId or registrationNumber',
+		);
+	}
+	if (input.vehicleId !== undefined) {
+		return { kind: 'vehicleId', value: input.vehicleId };
+	}
+	const registrationNumber = normalizeRegistrationNumber(input.registrationNumber);
+	if (registrationNumber === null) {
+		throw new HttpError(StatusCode.BAD_REQUEST, REGISTRATION_NUMBER_VALIDATION_MESSAGE);
+	}
+	return { kind: 'registrationNumber', value: registrationNumber };
+}
+
 export async function createHandoverService(
 	database: DatabaseService,
 	auth: AuthContext,
@@ -312,11 +344,15 @@ export async function createHandoverService(
 ): Promise<HandoverRecord> {
 	const actorRole = requireRole(auth);
 	const transport = resolveTransport(input);
+	const vehicleLookup = resolveVehicleLookup(input);
 
 	try {
 		return await database.client.$transaction(async (tx) => {
 			const now = new Date();
-			const vehicle = await findVehicleForHandover(tx, input.vehicleId);
+			const vehicle =
+				vehicleLookup.kind === 'vehicleId'
+					? await findVehicleForHandover(tx, vehicleLookup.value)
+					: await findVehicleForHandoverByRegistrationNumber(tx, vehicleLookup.value);
 
 			if (!vehicle) {
 				throw new HttpError(StatusCode.NOT_FOUND, 'Vehicle not found');

@@ -81,7 +81,17 @@ With Postgres running, apply the committed Prisma migrations (the API does not r
 DATABASE_URL=postgresql://vcm:vcm@localhost:5432/vcm pnpm --filter @vcm/database db:migrate:deploy
 ```
 
-If the generated Prisma client is missing, run `pnpm --filter @vcm/database db:generate` first.
+To create and apply a new development migration after editing `packages/database/prisma/schema.prisma`, name the migration explicitly:
+
+```bash
+DATABASE_URL=postgresql://vcm:vcm@localhost:5432/vcm pnpm --filter @vcm/database db:migrate --name <migration_name>
+```
+
+Generate or regenerate the Prisma client after schema or migration changes:
+
+```bash
+pnpm --filter @vcm/database db:generate
+```
 
 ## 5. Run the app
 
@@ -106,7 +116,7 @@ pnpm --filter @vcm/mobile start
 - Web (Vite): http://localhost:3001
 - Mobile: Expo dev server on http://localhost:3002 (press `i` for iOS simulator, `a` for Android emulator, or scan the QR with Expo Go)
 
-In development, mobile derives the API host from Expo's dev server host and uses port `8000`, so physical devices and emulators do not call their own localhost (Android emulator loopback maps to `10.0.2.2`). Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to override it for a custom host, staging, or production.
+In development, mobile derives the API host from Expo's dev server host and uses `EXPO_PUBLIC_API_PORT` (keep it equal to the API `PORT`), so physical devices and emulators do not call their own localhost (Android emulator loopback maps to `10.0.2.2`). Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to override it for a custom host, staging, or production; it is required when no Expo dev host is available.
 
 ### Development ports
 
@@ -129,6 +139,22 @@ cp apps/mobile/.env.example apps/mobile/.env
 
 `.env.example` files contain placeholders only; never commit `.env` files with secrets. Changing `PORT` in an app's `.env` changes the port used by its dev and start/preview scripts.
 
+### Server and public URL configuration
+
+Cross-app URLs are read from each app's `.env` file instead of being hardcoded in source; there are no localhost URL fallbacks in app code. Required URL values fail fast when missing or invalid: the site's three `NEXT_PUBLIC_*` URLs, the web `API_PROXY_TARGET` for dev/preview, and the mobile `EXPO_PUBLIC_API_URL` when no Expo dev host is available.
+
+| Variable                   | App    | Purpose                                                                                    | Local value                  |
+| -------------------------- | ------ | ------------------------------------------------------------------------------------------ | ---------------------------- |
+| `NEXT_PUBLIC_SITE_URL`     | Site   | Canonical origin for metadata, Open Graph, sitemap, robots                                 | `http://localhost:3000`      |
+| `NEXT_PUBLIC_WEB_APP_URL`  | Site   | Web app link shown across the site                                                         | `http://localhost:3001`      |
+| `NEXT_PUBLIC_API_DOCS_URL` | Site   | API reference link (Scalar route on `apps/api`)                                            | `http://localhost:8000/docs` |
+| `VITE_API_URL`             | Web    | Browser API base URL; empty uses the same-origin `/api` proxy                              | empty (`/api`)               |
+| `API_PROXY_TARGET`         | Web    | Required dev/preview proxy target for `/api` requests (not used by production builds)      | `http://localhost:8000`      |
+| `EXPO_PUBLIC_API_PORT`     | Mobile | API port used when deriving the URL from the Expo dev host (matches API `PORT`)            | `8000`                       |
+| `EXPO_PUBLIC_API_URL`      | Mobile | API base URL; required without an Expo dev host or for production builds; empty derives it | empty (derived host)         |
+
+When changing the API server URL or port, update the relevant app `.env` files together. Next.js and Vite inline their public URL values at build time, so rebuild `@vcm/site` and `@vcm/web` after changing them.
+
 ### Site mobile-app download
 
 `apps/site` is a standalone public website and does not call the backend API. Its download page publishes the React Native Android build when one is available.
@@ -143,25 +169,23 @@ When neither is present, the download page shows an availability notice instead 
 
 ## Dummy data seeding (development only)
 
-When `SEED_DUMMY_EMPLOYEES=true` and `NODE_ENV=development`, the API seeds dummy locations and employees before it starts listening. Seeding is idempotent: existing locations and employees are matched by unique code and never overwritten, so restarts and concurrent processes do not create duplicates. If seeding fails (for example Postgres is unavailable), the error is logged and the API still starts so `/health` can report the database status. Env setup fails fast if seeding is enabled outside development or if the password is missing/too short.
+When `SEED_DUMMY_EMPLOYEES=true` and `NODE_ENV=development`, the API seeds dummy locations, employees, vehicles, and accepted custody history in one transaction before it starts listening. Seeding is idempotent: existing locations, employees, and vehicles are matched by unique code and never overwritten, so restarts and concurrent processes do not create duplicates or replace manual edits. Fixture handovers, movements, and status history are inserted only alongside newly seeded vehicles; existing vehicles keep their own custody history. If seeding fails (for example Postgres is unavailable), the error is logged and the API still starts so `/health` can report the database status. Env setup fails fast if seeding is enabled outside development or if the password is missing/too short.
 
 Seeded locations: `PROC-GGN` (procurement point), `YARD-GGN` (yard), `WH-GGN` and `WH-NCR` (warehouses), `WS-GGN` (workshop), `ST-GGN` and `ST-NCR` (stores). Customer locations are operational data and are not seeded.
 
-| Employee code | Email                   | Role                 | Location |
-| ------------- | ----------------------- | -------------------- | -------- |
-| `ADM-001`     | `admin@vcm.test`        | `ADMIN`              | global   |
-| `OM-001`      | `ops.manager1@vcm.test` | `OPERATIONS_MANAGER` | global   |
-| `OM-002`      | `ops.manager2@vcm.test` | `OPERATIONS_MANAGER` | global   |
-| `WH-001`      | `warehouse1@vcm.test`   | `WAREHOUSE_EMPLOYEE` | `WH-GGN` |
-| `WH-002`      | `warehouse2@vcm.test`   | `WAREHOUSE_EMPLOYEE` | `WH-NCR` |
-| `WS-001`      | `workshop1@vcm.test`    | `WORKSHOP_EMPLOYEE`  | `WS-GGN` |
-| `WS-002`      | `workshop2@vcm.test`    | `WORKSHOP_EMPLOYEE`  | `WS-GGN` |
-| `SH-001`      | `showroom1@vcm.test`    | `SHOWROOM_EMPLOYEE`  | `ST-GGN` |
-| `SH-002`      | `showroom2@vcm.test`    | `SHOWROOM_EMPLOYEE`  | `ST-NCR` |
-| `RN-001`      | `runner1@vcm.test`      | `RUNNER`             | global   |
-| `RN-002`      | `runner2@vcm.test`      | `RUNNER`             | global   |
-| `RN-003`      | `runner3@vcm.test`      | `RUNNER`             | global   |
-| `RN-004`      | `runner4@vcm.test`      | `RUNNER`             | global   |
+The 25 dummy employees are shown below (`1..4` expand to the numbered codes/emails in each row):
+
+| Employee codes     | Emails                     | Role                 | Locations                                  |
+| ------------------ | -------------------------- | -------------------- | ------------------------------------------ |
+| `ADM-001`          | `admin@vcm.test`           | `ADMIN`              | `PROC-GGN`                                 |
+| `OM-001`..`OM-004` | `ops.manager1..4@vcm.test` | `OPERATIONS_MANAGER` | `PROC-GGN`, `YARD-GGN`, `WH-GGN`, `ST-NCR` |
+| `WH-001`..`WH-004` | `warehouse1..4@vcm.test`   | `WAREHOUSE_EMPLOYEE` | `WH-GGN` (2), `WH-NCR` (2)                 |
+| `RN-001`..`RN-004` | `runner1..4@vcm.test`      | `RUNNER`             | none                                       |
+| `WS-001`..`WS-004` | `workshop1..4@vcm.test`    | `WORKSHOP_EMPLOYEE`  | `WS-GGN`                                   |
+| `SR-001`..`SR-004` | `showroom1..4@vcm.test`    | `SHOWROOM_EMPLOYEE`  | `ST-GGN` (2), `ST-NCR` (2)                 |
+| `VW-001`..`VW-004` | `viewer1..4@vcm.test`      | `VIEWER`             | `PROC-GGN`, `YARD-GGN`, `WS-GGN`, `ST-NCR` |
+
+Ten deterministic fictional vehicles (`VEH-0001`..`VEH-0010`, RC `HR26DUM1001`..`HR26DUM1010`) cover procured, in-inventory, under-repair, in-transit (assigned to runners with a fixed dropoff destination), and sold states. Non-procured vehicles have matching accepted handovers, movements, and status history so seeded runners can drop off their assigned vehicle and history screens show the full trail. Database constraints enforce non-sold custody exclusivity, sold vehicles having no custodian, uppercase alphanumeric RC numbers, and handover expiry matching the transport medium (`RUNNER` expires, `LOGISTIC_SERVICE` does not).
 
 All dummy employees share the password from `SEED_EMPLOYEE_PASSWORD`, stored as an Argon2id hash (`node:crypto`) with a unique salt per employee. Passwords and hashes are never logged. Only fictional data belongs in this seed.
 
@@ -179,34 +203,35 @@ Web routes are `/login`, `/employees`, `/vehicles`, `/custody`, `/custody/dispat
 
 `ADMIN`/`OPERATIONS_MANAGER` can generate QR codes from the web/mobile lists by selecting an employee, location, or vehicle (vehicles require a registration number). The UI calls `GET /qr/employees/:entityId`, `GET /qr/locations/:entityId`, or `GET /qr/vehicles/:registrationNumber` and renders the returned UUID payload as a scannable QR (manual ID copy/fallback included).
 
-Custody screens on both apps integrate the existing `POST /custody/handovers`, `POST /custody/handovers/accept`, and `POST /custody/handovers/dropoff` endpoints with QR scanning plus a manual UUID fallback (web: `getUserMedia` + `BarcodeDetector` where available; mobile: `expo-camera`). Location employees identify runners by scanning the runner QR — only `ADMIN`/`OPERATIONS_MANAGER` sessions query the employee directory. All mutations require an explicit confirmation tap after scanning, stop the camera on the first detection, and surface server errors (including `410` expiry) without auto-retrying.
+Custody screens on both apps integrate the existing `POST /custody/handovers`, `POST /custody/handovers/accept`, and `POST /custody/handovers/dropoff` endpoints with QR scanning plus manual vehicle UUID or RC-number entry and a manual UUID fallback for other QR fields (web: `getUserMedia` + `BarcodeDetector` where available; mobile: `expo-camera`). Registration (RC) numbers are normalized to uppercase and must be 3–50 ASCII letters and digits only across vehicle creation, history/QR lookups, and dispatch. Location employees identify runners by scanning the runner QR — only `ADMIN`/`OPERATIONS_MANAGER` sessions query the employee directory. All mutations require an explicit confirmation tap after scanning, stop the camera on the first detection, and surface server errors (including `410` expiry) without auto-retrying.
 
 ## API endpoints
 
-| Method | Path                         | Purpose                                                                                                                 |
-| ------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/live`                      | Liveness probe                                                                                                          |
-| GET    | `/health`                    | Readiness probe (checks Postgres and Redis)                                                                             |
-| GET    | `/ready`                     | Readiness probe (checks Postgres and Redis)                                                                             |
-| GET    | `/startup`                   | Startup probe (checks Postgres and Redis)                                                                               |
-| POST   | `/auth/login`                | Authenticate with `identifier` and `password`; returns tokens and the employee summary                                  |
-| POST   | `/auth/refresh`              | Rotate the refresh token via HttpOnly cookie (web) or JSON `refreshToken` body (mobile)                                 |
-| POST   | `/auth/logout`               | Revoke the session refresh token                                                                                        |
-| GET    | `/employees`                 | Authenticated employee directory; supports `search`, `locationCode`, `locationName`; returns `{ employees, total }`     |
-| GET    | `/employees/me`              | Current authenticated employee profile                                                                                  |
-| POST   | `/employees`                 | Create an employee with an active location (requires `ADMIN`)                                                           |
-| GET    | `/locations`                 | List configured operational locations; returns `{ locations, total }`                                                   |
-| GET    | `/vehicles`                  | List vehicles with role/location scoping, search/filter/sort, and Redis caching                                         |
-| POST   | `/vehicles`                  | Register a vehicle; assigns it to the procurement location with no employee custodian                                   |
-| GET    | `/vehicles/:vehicleId`       | Get vehicle details (ADMIN/OPERATIONS_MANAGER)                                                                          |
-| GET    | `/vehicles/:vehicleId/qr`    | Get vehicle QR payload (vehicle UUID); admin/OM only (compatibility route)                                              |
-| GET    | `/qr/vehicles/:entityId`     | Get vehicle QR payload (vehicle UUID) for admin/OM                                                                      |
-| GET    | `/qr/employees/:entityId`    | Get employee QR payload (employee UUID) for admin/OM                                                                    |
-| GET    | `/qr/locations/:entityId`    | Get location QR payload (location UUID) for admin/OM                                                                    |
-| GET    | `/custody/handovers/pending` | List live pending handovers visible to the recipient, scoped by role/location with enriched vehicle and party summaries |
-| POST   | `/custody/handovers`         | Location staff or admin/OM dispatch a vehicle via runner or logistic service with an intended destination               |
-| POST   | `/custody/handovers/dropoff` | Runner scans the assigned destination location QR to create the runner→location handover                                |
-| POST   | `/custody/handovers/accept`  | Runner or destination location staff/admin/OM scan the bike QR to accept custody                                        |
+| Method | Path                                                 | Purpose                                                                                                                                                       |
+| ------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/live`                                              | Liveness probe                                                                                                                                                |
+| GET    | `/health`                                            | Readiness probe (checks Postgres and Redis)                                                                                                                   |
+| GET    | `/ready`                                             | Readiness probe (checks Postgres and Redis)                                                                                                                   |
+| GET    | `/startup`                                           | Startup probe (checks Postgres and Redis)                                                                                                                     |
+| POST   | `/auth/login`                                        | Authenticate with `identifier` and `password`; returns tokens and the employee summary                                                                        |
+| POST   | `/auth/refresh`                                      | Rotate the refresh token via HttpOnly cookie (web) or JSON `refreshToken` body (mobile)                                                                       |
+| POST   | `/auth/logout`                                       | Revoke the session refresh token                                                                                                                              |
+| GET    | `/employees`                                         | Authenticated employee directory; supports `search`, `locationCode`, `locationName`; returns `{ employees, total }`                                           |
+| GET    | `/employees/me`                                      | Current authenticated employee profile                                                                                                                        |
+| POST   | `/employees`                                         | Create an employee with an active location (requires `ADMIN`)                                                                                                 |
+| GET    | `/locations`                                         | List configured operational locations; returns `{ locations, total }`                                                                                         |
+| GET    | `/vehicles`                                          | List vehicles with role/location scoping, search/filter/sort, and Redis caching                                                                               |
+| POST   | `/vehicles`                                          | Register a vehicle; assigns it to the procurement location with no employee custodian                                                                         |
+| GET    | `/vehicles/:vehicleId`                               | Get vehicle details (ADMIN/OPERATIONS_MANAGER)                                                                                                                |
+| GET    | `/vehicles/registration/:registrationNumber/history` | Get vehicle custody history by alphanumeric RC number (case-insensitive)                                                                                      |
+| GET    | `/vehicles/:vehicleId/qr`                            | Get vehicle QR payload (vehicle UUID); admin/OM only (compatibility route)                                                                                    |
+| GET    | `/qr/vehicles/:entityId`                             | Get vehicle QR payload (vehicle UUID) for admin/OM                                                                                                            |
+| GET    | `/qr/employees/:entityId`                            | Get employee QR payload (employee UUID) for admin/OM                                                                                                          |
+| GET    | `/qr/locations/:entityId`                            | Get location QR payload (location UUID) for admin/OM                                                                                                          |
+| GET    | `/custody/handovers/pending`                         | List live pending handovers visible to the recipient, scoped by role/location with enriched vehicle and party summaries                                       |
+| POST   | `/custody/handovers`                                 | Location staff or admin/OM dispatch a vehicle by `vehicleId` or alphanumeric `registrationNumber` via runner or logistic service with an intended destination |
+| POST   | `/custody/handovers/dropoff`                         | Runner scans the assigned destination location QR to create the runner→location handover                                                                      |
+| POST   | `/custody/handovers/accept`                          | Runner or destination location staff/admin/OM scan the bike QR to accept custody                                                                              |
 
 Protected endpoints require authentication and role permissions on the API; the frontends do not enforce access on their own.
 
@@ -226,7 +251,7 @@ Dispatch supports two transport media (`medium`, default `RUNNER`; if `runnerId`
 
 ### Runner medium
 
-1. Location staff initiate dispatch with vehicle ID, runner ID, and destination location ID. A pending `LOCATION → EMPLOYEE` handover is created and expires after 10 minutes; vehicle custody is unchanged.
+1. Location staff initiate dispatch with the vehicle QR UUID or its alphanumeric RC number (`registrationNumber`), runner ID, and destination location ID. Exactly one vehicle identifier is required; the server resolves the RC inside the dispatch transaction. A pending `LOCATION → EMPLOYEE` handover is created and expires after 10 minutes; vehicle custody is unchanged.
 2. The assigned runner scans the bike QR via `/custody/handovers/accept`. Custody moves to the runner, status becomes `IN_TRANSIT`, and a movement + status history row is written atomically.
 3. At the destination, the runner scans the location QR via `/custody/handovers/dropoff`. The location must match the dispatch destination; a pending `EMPLOYEE → LOCATION` handover expires after 10 minutes.
 4. Destination location staff (or admin/OM) accept by scanning the bike QR. Custody moves to the location and status derives from location type (`WAREHOUSE`/`YARD`/`STORE → IN_INVENTORY`, `WORKSHOP → UNDER_REPAIR`, `PROCUREMENT_POINT → PROCURED`).
@@ -249,12 +274,23 @@ Vehicle list cache entries (`vehicles:list:v1:*`) are invalidated after logistic
 The schema defines `Employee`, `Location`, `Vehicle`, `VehicleHandover`, `VehicleMovement`, and `VehicleStatusHistory` with committed Prisma migrations under `packages/database/prisma/migrations`. `Employee.phone` has a nullable unique index; applying the migration fails if existing rows contain duplicate phone numbers.
 
 ```bash
+# Create and apply a new development migration after editing schema.prisma
+DATABASE_URL=postgresql://vcm:vcm@localhost:5432/vcm pnpm --filter @vcm/database db:migrate --name <migration_name>
+
+# Apply committed migrations to an existing database
+DATABASE_URL=postgresql://vcm:vcm@localhost:5432/vcm pnpm --filter @vcm/database db:migrate:deploy
+
+# Generate or regenerate the Prisma client
 pnpm --filter @vcm/database db:generate
-DATABASE_URL=postgresql://vcm:vcm@localhost:5432/vcm pnpm --filter @vcm/database db:migrate
-pnpm --filter @vcm/database db:studio
+
+# Validate the Prisma schema
+pnpm --filter @vcm/database db:validate
+
+# Open Prisma Studio
+DATABASE_URL=postgresql://vcm:vcm@localhost:5432/vcm pnpm --filter @vcm/database db:studio
 ```
 
-`db:migrate` creates/applies development migrations; use `db:migrate:deploy` for an existing migration history. Prisma CLI commands read `DATABASE_URL` from the environment or `packages/database/.env`.
+`db:migrate` creates and applies development migrations; use `db:migrate:deploy` for an existing migration history. Prisma CLI commands read `DATABASE_URL` from the environment (or `apps/api/.env` via `packages/database/prisma7.config.ts`).
 
 ## Validation schemas
 
@@ -263,6 +299,7 @@ Reusable field validators live in `packages/shared/validationSchema/fields.schem
 - Add new reusable fields or field constraints to `fields.schema.ts` and reuse them across modules.
 - Keep module-local schemas for enums, relations, and composition (for example `EmployeeRole`).
 - Coordinate password policy changes in `fields.password` with auth and seed configuration.
+- `fields.registrationNumber` and `fields.nullableRegistrationNumber` enforce 3–50 ASCII alphanumeric characters (`^[A-Za-z0-9]+$`). Use the shared `normalizeRegistrationNumber` helper to trim, uppercase, and reject non-alphanumeric RC input consistently in API, web, and mobile.
 
 ## Quality checks
 

@@ -1,4 +1,8 @@
 import type { VehicleStatus } from '@vcm/database/client';
+import {
+	normalizeRegistrationNumber,
+	REGISTRATION_NUMBER_VALIDATION_MESSAGE,
+} from '@vcm/shared/contracts';
 import { StatusCode } from '#/constants/statusCode.ts';
 import type { DatabaseService } from '#/lib/db/database.ts';
 import { HttpError } from '#/lib/errors/http-error.ts';
@@ -164,7 +168,10 @@ export async function getVehicleHistoryByRegistrationNumber(
 	database: DatabaseService,
 	registrationNumber: string,
 ): Promise<VehicleHistoryResult> {
-	const normalized = normalizeRequired(registrationNumber, 'Registration number');
+	const normalized = normalizeRegistrationNumber(registrationNumber);
+	if (normalized === null) {
+		throw new HttpError(StatusCode.BAD_REQUEST, REGISTRATION_NUMBER_VALIDATION_MESSAGE);
+	}
 	const history = await findVehicleHistoryByRegistrationNumber(database, normalized);
 	if (history === null) {
 		throw new HttpError(StatusCode.NOT_FOUND, 'Vehicle not found');
@@ -184,7 +191,12 @@ export async function createVehicle(
 	const brand = normalizeRequired(input.brand, 'Brand');
 	const model = normalizeRequired(input.model, 'Model');
 	const engineNumber = normalizeOptional(input.engineNumber)?.toUpperCase() ?? null;
-	const registrationNumber = normalizeOptional(input.registrationNumber)?.toUpperCase() ?? null;
+	const rawRegistrationNumber = normalizeOptional(input.registrationNumber);
+	const registrationNumber =
+		rawRegistrationNumber === null ? null : normalizeRegistrationNumber(rawRegistrationNumber);
+	if (rawRegistrationNumber !== null && registrationNumber === null) {
+		throw new HttpError(StatusCode.BAD_REQUEST, REGISTRATION_NUMBER_VALIDATION_MESSAGE);
+	}
 	const variant = normalizeOptional(input.variant);
 	const color = normalizeOptional(input.color);
 	const procurementLocationId = normalizeRequired(

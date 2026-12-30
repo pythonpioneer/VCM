@@ -1,0 +1,48 @@
+# Dependencies
+node_modules
+**/node_modules
+
+# Build and test artifacts
+dist
+**/dist
+build
+**/build
+coverage
+**/coverage
+.turbo
+**/.turbo
+**/*.tsbuildinfo
+apps/site/out
+apps/site/.next
+apps/mobile/.expo
+
+# Generated Prisma client (regenerated inside the image build)
+packages/database/generated
+
+# Environment and secret files (examples are allowed)
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+
+# Git and local tooling metadata
+.git
+.gitignore
+.husky
+.DS_Store
+**/.DS_Store
+.vscode
+.idea
+.claude
+.agents
+.windsurf
+
+# Docs, agent instructions, and non-runtime workspace data
+docs
+agents
+AGENTS.md
+README.md
+benchmarks
+casestudies
+**/*.desc.md

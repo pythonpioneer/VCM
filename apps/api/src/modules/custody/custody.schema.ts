@@ -10,11 +10,14 @@ import { fields } from '@vcm/shared/validationSchema/fields';
 
 const remarks = Type.Optional(Type.String({ maxLength: 500 }));
 
-// Dispatch: a location employee (or admin/OM) scans the bike and selects either
-// a runner or a logistic service, plus the intended destination.
+// Dispatch: a location employee (or admin/OM) scans the bike (vehicleId UUID)
+// or enters its alphanumeric RC number, then selects either a runner or a
+// logistic service plus the intended destination. Exactly one vehicle
+// identifier is enforced in the service layer.
 export const createHandoverBodySchema = Type.Object(
 	{
-		vehicleId: fields.uuid,
+		vehicleId: Type.Optional(fields.uuid),
+		registrationNumber: Type.Optional(fields.registrationNumber),
 		medium: Type.Optional(Type.Enum(HandoverMedium)),
 		runnerId: Type.Optional(fields.uuid),
 		logisticServiceVehicleNumber: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),

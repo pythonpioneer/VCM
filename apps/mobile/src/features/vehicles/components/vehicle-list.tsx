@@ -2,7 +2,9 @@ import {
 	canCreateVehicles,
 	canGenerateVehicleQr,
 	canReadVehicleHistory,
+	normalizeRegistrationNumber,
 	normalizeVehicleFilters,
+	REGISTRATION_NUMBER_VALIDATION_MESSAGE,
 	VEHICLE_STATUS_LABELS,
 	type VehicleFilters,
 	type VehicleListItem,
@@ -532,7 +534,8 @@ function HistoryLookup({
 	onOpen: (registrationNumber: string) => void;
 }) {
 	const [registrationNumber, setRegistrationNumber] = useState('');
-	const trimmed = registrationNumber.trim();
+	const normalized = normalizeRegistrationNumber(registrationNumber);
+	const showError = registrationNumber.trim().length > 0 && normalized === null;
 	return (
 		<View style={styles.filterCard}>
 			<Text style={styles.filterLabel}>Open custody history by registration</Text>
@@ -545,17 +548,26 @@ function HistoryLookup({
 				autoCapitalize="characters"
 				autoCorrect={false}
 			/>
+			{showError && (
+				<Text
+					style={[styles.helperHint, { color: colors.errorText }]}
+					accessibilityRole="alert"
+				>
+					{REGISTRATION_NUMBER_VALIDATION_MESSAGE}.
+				</Text>
+			)}
 			<Pressable
 				onPress={() => {
-					if (!trimmed) return;
-					onOpen(trimmed);
+					if (normalized === null) return;
+					onOpen(normalized);
 				}}
-				disabled={!trimmed}
+				disabled={normalized === null}
 				accessibilityRole="button"
 				accessibilityLabel="Open custody history"
+				accessibilityState={{ disabled: normalized === null }}
 				style={({ pressed }) => [
 					styles.primaryButton,
-					!trimmed && { opacity: 0.5 },
+					normalized === null && { opacity: 0.5 },
 					pressed && styles.pressed,
 				]}
 			>

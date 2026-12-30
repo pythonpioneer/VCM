@@ -14,6 +14,32 @@ export type VehicleSortBy = (typeof VEHICLE_SORT_BY_VALUES)[number];
 export const SORT_ORDER_VALUES = ['asc', 'desc'] as const;
 export type SortOrder = (typeof SORT_ORDER_VALUES)[number];
 
+export const REGISTRATION_NUMBER_MIN_LENGTH = 3;
+export const REGISTRATION_NUMBER_MAX_LENGTH = 50;
+export const REGISTRATION_NUMBER_VALIDATION_MESSAGE =
+	'Registration number must be 3-50 letters and digits only';
+const REGISTRATION_NUMBER_PATTERN = /^[A-Za-z0-9]+$/;
+
+/**
+ * Normalizes an RC number to its canonical uppercase form. Returns null when
+ * the value is blank, too short/long, or contains anything other than letters
+ * and digits so every caller enforces the same alphanumeric invariant.
+ */
+export function normalizeRegistrationNumber(raw: string | null | undefined): string | null {
+	if (typeof raw !== 'string') {
+		return null;
+	}
+	const normalized = raw.trim().toUpperCase();
+	if (
+		normalized.length < REGISTRATION_NUMBER_MIN_LENGTH ||
+		normalized.length > REGISTRATION_NUMBER_MAX_LENGTH ||
+		!REGISTRATION_NUMBER_PATTERN.test(normalized)
+	) {
+		return null;
+	}
+	return normalized;
+}
+
 export interface VehicleListFilters {
 	search?: string;
 	locationCode?: string;
@@ -267,7 +293,13 @@ function isHandoverStatus(value: unknown): value is HandoverStatus {
 }
 
 function parseHistoryLocation(value: unknown): HistoryLocationSummary | null {
-	if (!isRecord(value) || !isUuid(value.id) || !isNonEmptyString(value.code) || !isNonEmptyString(value.name) || !isNonEmptyString(value.type)) {
+	if (
+		!isRecord(value) ||
+		!isUuid(value.id) ||
+		!isNonEmptyString(value.code) ||
+		!isNonEmptyString(value.name) ||
+		!isNonEmptyString(value.type)
+	) {
 		return null;
 	}
 	return { id: value.id.toLowerCase(), code: value.code, name: value.name, type: value.type };
@@ -279,7 +311,12 @@ function parseNullableHistoryLocation(value: unknown): HistoryLocationSummary | 
 }
 
 function parseHistoryEmployee(value: unknown): HistoryEmployeeSummary | null {
-	if (!isRecord(value) || !isUuid(value.id) || !isNonEmptyString(value.employeeCode) || !isNonEmptyString(value.name)) {
+	if (
+		!isRecord(value) ||
+		!isUuid(value.id) ||
+		!isNonEmptyString(value.employeeCode) ||
+		!isNonEmptyString(value.name)
+	) {
 		return null;
 	}
 	return { id: value.id.toLowerCase(), employeeCode: value.employeeCode, name: value.name };
@@ -320,7 +357,8 @@ function parseVehicleMovementHistoryItem(value: unknown): VehicleMovementHistory
 		!isUuid(value.id) ||
 		!isUuid(value.handoverId) ||
 		!isHandoverMedium(value.medium) ||
-		(value.logisticServiceVehicleNumber !== null && typeof value.logisticServiceVehicleNumber !== 'string') ||
+		(value.logisticServiceVehicleNumber !== null &&
+			typeof value.logisticServiceVehicleNumber !== 'string') ||
 		!isCustodyType(value.fromType) ||
 		fromLocation === undefined ||
 		fromEmployee === undefined ||
@@ -388,7 +426,8 @@ function parseVehicleHandoverTrailItem(value: unknown): VehicleHandoverTrailItem
 		!isUuid(value.id) ||
 		!isHandoverStatus(value.status) ||
 		!isHandoverMedium(value.medium) ||
-		(value.logisticServiceVehicleNumber !== null && typeof value.logisticServiceVehicleNumber !== 'string') ||
+		(value.logisticServiceVehicleNumber !== null &&
+			typeof value.logisticServiceVehicleNumber !== 'string') ||
 		!isCustodyType(value.fromType) ||
 		fromLocation === undefined ||
 		fromEmployee === undefined ||
@@ -458,7 +497,6 @@ export function parseVehicleHistoryResponse(value: unknown): VehicleHistoryRespo
 	return { vehicle, movements, statusHistory, handovers };
 }
 
-
 export const VEHICLE_STATUS_LABELS: Record<VehicleStatus, string> = {
 	PROCURED: 'Procured',
 	IN_TRANSIT: 'In transit',
@@ -518,7 +556,7 @@ export const VEHICLE_FORM_LIMITS = {
 	vehicleCodeMaxLength: 50,
 	chassisNumberMaxLength: 100,
 	engineNumberMaxLength: 100,
-	registrationNumberMaxLength: 50,
+	registrationNumberMaxLength: REGISTRATION_NUMBER_MAX_LENGTH,
 	brandMaxLength: 100,
 	modelMaxLength: 100,
 	variantMaxLength: 100,
@@ -604,7 +642,9 @@ export function parseCreateVehicleForm(
 	const vehicleCode = normalizeRequired(values.vehicleCode).toUpperCase();
 	const chassisNumber = normalizeRequired(values.chassisNumber).toUpperCase();
 	const engineNumber = normalizeOptional(values.engineNumber);
-	const registrationNumber = normalizeOptional(values.registrationNumber);
+	const rawRegistrationNumber = normalizeOptional(values.registrationNumber);
+	const registrationNumber =
+		rawRegistrationNumber === null ? null : normalizeRegistrationNumber(rawRegistrationNumber);
 	const brand = normalizeRequired(values.brand);
 	const model = normalizeRequired(values.model);
 	const variant = normalizeOptional(values.variant);
@@ -630,12 +670,8 @@ export function parseCreateVehicleForm(
 	) {
 		errors.engineNumber = 'Engine number must be 3-100 characters.';
 	}
-	if (
-		registrationNumber !== null &&
-		(registrationNumber.length < 3 ||
-			registrationNumber.length > VEHICLE_FORM_LIMITS.registrationNumberMaxLength)
-	) {
-		errors.registrationNumber = 'Registration number must be 3-50 characters.';
+	if (rawRegistrationNumber !== null && registrationNumber === null) {
+		errors.registrationNumber = `${REGISTRATION_NUMBER_VALIDATION_MESSAGE}.`;
 	}
 	if (brand.length === 0 || brand.length > VEHICLE_FORM_LIMITS.brandMaxLength) {
 		errors.brand = 'Brand is required.';
@@ -666,7 +702,7 @@ export function parseCreateVehicleForm(
 			vehicleCode,
 			chassisNumber,
 			engineNumber: engineNumber?.toUpperCase() ?? null,
-			registrationNumber: registrationNumber?.toUpperCase() ?? null,
+			registrationNumber,
 			brand,
 			model,
 			variant,

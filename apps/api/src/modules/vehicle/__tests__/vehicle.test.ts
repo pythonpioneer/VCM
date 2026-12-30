@@ -19,7 +19,7 @@ const vehicleRow = {
 	vehicleCode: 'VEH-0001',
 	chassisNumber: 'DUM-HSP-2024-0001',
 	engineNumber: 'DUM-HSP-ENG-0001',
-	registrationNumber: 'HR26-DUM-1001',
+	registrationNumber: 'HR26DUM1001',
 	brand: 'Hero',
 	model: 'Splendor Plus',
 	variant: 'Self Start',
@@ -277,7 +277,7 @@ describe('vehicle routes', () => {
 					vehicleCode: 'veh-0011',
 					chassisNumber: 'dum-test-0011',
 					engineNumber: 'dum-eng-0011',
-					registrationNumber: 'hr26-dum-1011',
+					registrationNumber: 'hr26dum1011',
 					brand: 'Hero',
 					model: 'Splendor Plus',
 					variant: 'Standard',
@@ -292,7 +292,7 @@ describe('vehicle routes', () => {
 				vehicleCode: 'VEH-0011',
 				chassisNumber: 'DUM-TEST-0011',
 				engineNumber: 'DUM-ENG-0011',
-				registrationNumber: 'HR26-DUM-1011',
+				registrationNumber: 'HR26DUM1011',
 				variant: 'Standard',
 				color: 'Blue',
 			});
@@ -304,11 +304,50 @@ describe('vehicle routes', () => {
 			expect(createArgs.data.vehicleCode).toBe('VEH-0011');
 			expect(createArgs.data.chassisNumber).toBe('DUM-TEST-0011');
 			expect(createArgs.data.engineNumber).toBe('DUM-ENG-0011');
-			expect(createArgs.data.registrationNumber).toBe('HR26-DUM-1011');
+			expect(createArgs.data.registrationNumber).toBe('HR26DUM1011');
 			expect(createArgs.data.registeredById).toBe(employeeId);
 			// Custody invariant: procurement location holds the vehicle; registrar is not a custodian.
 			expect(createArgs.data.currentLocationId).toBe(locationId);
 			expect(createArgs.data.currentCustodianId).toBeNull();
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('rejects non-alphanumeric registration numbers when creating a vehicle', async () => {
+		const locationFindUnique = vi.fn<LocationFindUnique>(async () => ({
+			id: locationId,
+			type: LocationType.PROCUREMENT_POINT,
+			isActive: true,
+		}));
+		const vehicleCreate = vi.fn(async () => vehicleRow);
+		const database = createFakeDatabaseService({ locationFindUnique, vehicleCreate } as never);
+		const app = await buildApp({ database, redis: createFakeRedisService() });
+
+		try {
+			const responses = await Promise.all(
+				['HR26-DUM-1011', 'HR26 DUM 1011', 'AB'].map((registrationNumber) =>
+					app.inject({
+						method: 'POST',
+						url: '/vehicles',
+						headers: {
+							authorization: `Bearer ${createAccessToken(EmployeeRole.ADMIN)}`,
+						},
+						payload: {
+							vehicleCode: 'VEH-0011',
+							chassisNumber: 'DUM-TEST-0011',
+							registrationNumber,
+							brand: 'Hero',
+							model: 'Splendor Plus',
+							procurementLocationId: locationId,
+						},
+					}),
+				),
+			);
+			for (const response of responses) {
+				expect(response.statusCode).toBe(400);
+			}
+			expect(vehicleCreate).not.toHaveBeenCalled();
 		} finally {
 			await app.close();
 		}
@@ -497,6 +536,36 @@ it('returns the vehicle QR payload via legacy vehicle route for admin/OM', async
 		});
 		expect(response.statusCode).toBe(200);
 		expect(response.json()).toEqual({ qrCode: vehicleRow.id });
+	} finally {
+		await app.close();
+	}
+});
+
+it('rejects non-alphanumeric registration numbers on QR and history lookups', async () => {
+	const vehicleFindFirst = vi.fn(async () => ({ id: vehicleRow.id }));
+	const database = createFakeDatabaseService({ vehicleFindFirst } as never);
+	const app = await buildApp({ database, redis: createFakeRedisService() });
+	const headers = { authorization: `Bearer ${createAccessToken(EmployeeRole.ADMIN)}` };
+	try {
+		const invalidRegistrationNumbers = ['HR26-DUM-1001', 'HR26 DUM 1001', 'AB'];
+		const responses = await Promise.all(
+			invalidRegistrationNumbers.flatMap((registrationNumber) => [
+				app.inject({
+					method: 'GET',
+					url: `/vehicles/registration/${registrationNumber}/qr`,
+					headers,
+				}),
+				app.inject({
+					method: 'GET',
+					url: `/vehicles/registration/${registrationNumber}/history`,
+					headers,
+				}),
+			]),
+		);
+		for (const response of responses) {
+			expect(response.statusCode).toBe(400);
+		}
+		expect(vehicleFindFirst).not.toHaveBeenCalled();
 	} finally {
 		await app.close();
 	}

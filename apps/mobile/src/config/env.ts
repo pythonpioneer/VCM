@@ -7,5 +7,6 @@ export const env = {
 		process.env.EXPO_PUBLIC_API_URL,
 		Constants.expoConfig?.hostUri,
 		Platform.OS,
+		process.env.EXPO_PUBLIC_API_PORT,
 	),
 };

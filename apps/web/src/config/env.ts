@@ -6,7 +6,7 @@ const TRAILING_SLASHES = /\/+$/;
  * `/api`) are proxied by Vite in development and by the web server in
  * production; absolute URLs target a separate API origin.
  */
-function resolveApiBaseUrl(raw: string | undefined): string {
+export function resolveApiBaseUrl(raw: string | undefined): string {
 	const value = raw?.trim();
 	if (!value) {
 		return DEFAULT_API_BASE_PATH;

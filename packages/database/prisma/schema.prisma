@@ -120,6 +120,7 @@ model Vehicle {
   procurementLocationId String @db.Uuid
   registeredById        String @db.Uuid
 
+  // DB check: non-SOLD vehicles have exactly one of these; SOLD vehicles have neither.
   currentLocationId  String? @db.Uuid
   currentCustodianId String? @db.Uuid
 
@@ -184,7 +185,7 @@ model VehicleHandover {
   // Intended destination selected at dispatch; dropoff phases set it to the destination location.
   targetLocationId String? @db.Uuid
 
-  // Runner handovers expire; null marks a logistics handover that never expires.
+  // DB check: RUNNER handovers require expiresAt; LOGISTIC_SERVICE handovers require null.
   expiresAt DateTime? @db.Timestamptz(3)
 
   // Transport medium and external logistics vehicle number when medium is LOGISTIC_SERVICE.

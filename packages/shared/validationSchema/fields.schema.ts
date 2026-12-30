@@ -3,6 +3,14 @@ import { Type } from '@sinclair/typebox';
 const uuid = Type.String({ format: 'uuid' });
 const phone = Type.String();
 
+// RC numbers are case-insensitive alphanumeric identifiers. Clients trim input
+// before sending; the pattern keeps punctuation and whitespace out of the domain.
+const registrationNumber = Type.String({
+	minLength: 3,
+	maxLength: 50,
+	pattern: '^[A-Za-z0-9]+$',
+});
+
 export const fields = {
 	uuid,
 
@@ -92,18 +100,9 @@ export const fields = {
 		Type.Null(),
 	]),
 
-	registrationNumber: Type.String({
-		minLength: 3,
-		maxLength: 50,
-	}),
+	registrationNumber,
 
-	nullableRegistrationNumber: Type.Union([
-		Type.String({
-			minLength: 3,
-			maxLength: 50,
-		}),
-		Type.Null(),
-	]),
+	nullableRegistrationNumber: Type.Union([registrationNumber, Type.Null()]),
 
 	vehicleBrand: Type.String({
 		minLength: 1,

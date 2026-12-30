@@ -88,7 +88,7 @@ function makePendingHandoverRow(
 			model: 'Swift',
 			variant: 'VXi',
 			color: 'White',
-			registrationNumber: 'DL-01-TEST',
+			registrationNumber: 'DL01TEST',
 			status: VehicleStatus.IN_INVENTORY,
 		},
 		fromLocation:
@@ -240,6 +240,166 @@ describe('custody handover routes', () => {
 			const expiry = createArgs?.data.expiresAt as Date;
 			expect(expiry.getTime()).toBeGreaterThanOrEqual(before + HANDOVER_TTL_MS);
 			expect(expiry.getTime()).toBeLessThanOrEqual(after + HANDOVER_TTL_MS);
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('dispatches a runner handover by alphanumeric RC number', async () => {
+		const vehicleFindUnique = vi.fn(async () => null);
+		const employeeFindUnique = vi.fn(async () => ({
+			id: runnerId,
+			role: EmployeeRole.RUNNER,
+			isActive: true,
+		}));
+		const locationFindUnique = vi.fn(async () => ({
+			id: destinationStoreId,
+			type: LocationType.STORE,
+			isActive: true,
+		}));
+		// First vehicle.findFirst resolves the RC; later lookups (runner custody,
+		// pending handover guards) see no conflicting vehicle.
+		const vehicleFindFirst = vi
+			.fn()
+			.mockResolvedValueOnce({
+				id: vehicleId,
+				status: VehicleStatus.IN_INVENTORY,
+				currentLocationId: originWarehouseId,
+				currentCustodianId: null,
+			})
+			.mockResolvedValue(null);
+		const vehicleHandoverFindFirst = vi.fn<VehicleHandoverFindFirst>(async () => null);
+		const vehicleHandoverUpdateMany = vi.fn(async () => ({ count: 0 }));
+		const vehicleHandoverCreate = vi.fn<VehicleHandoverCreate>(async (args) => ({
+			id: handoverId,
+			vehicleId: args.data.vehicleId,
+			medium: args.data.medium,
+			logisticServiceVehicleNumber: args.data.logisticServiceVehicleNumber,
+			fromType: args.data.fromType,
+			fromLocationId: args.data.fromLocationId,
+			fromEmployeeId: args.data.fromEmployeeId,
+			toType: args.data.toType,
+			toLocationId: args.data.toLocationId,
+			toEmployeeId: args.data.toEmployeeId,
+			targetLocationId: args.data.targetLocationId,
+			initiatedById: args.data.initiatedById,
+			respondedById: null,
+			status: HandoverStatus.PENDING,
+			remarks: args.data.remarks,
+			expiresAt: args.data.expiresAt,
+			createdAt: new Date(),
+			respondedAt: null,
+		}));
+
+		const database = createFakeDatabaseService({
+			vehicleFindUnique,
+			employeeFindUnique,
+			locationFindUnique,
+			vehicleFindFirst,
+			vehicleHandoverFindFirst,
+			vehicleHandoverUpdateMany,
+			vehicleHandoverCreate,
+		} as never);
+		const app = await buildApp({ database, redis: createFakeRedisService() });
+
+		try {
+			const response = await app.inject({
+				method: 'POST',
+				url: '/custody/handovers',
+				headers: {
+					authorization: `Bearer ${token(warehouseEmployeeId, EmployeeRole.WAREHOUSE_EMPLOYEE, originWarehouseId)}`,
+				},
+				payload: {
+					registrationNumber: 'ka01ab1234',
+					runnerId,
+					destinationLocationId: destinationStoreId,
+				},
+			});
+
+			expect(response.statusCode).toBe(201);
+			expect(response.json()).toMatchObject({
+				success: true,
+				data: {
+					vehicleId,
+					medium: 'RUNNER',
+					status: 'PENDING',
+					fromLocationId: originWarehouseId,
+					toEmployeeId: runnerId,
+				},
+			});
+			expect(vehicleFindFirst).toHaveBeenNthCalledWith(
+				1,
+				expect.objectContaining({
+					where: {
+						registrationNumber: {
+							equals: 'KA01AB1234',
+							mode: 'insensitive',
+						},
+					},
+				}),
+			);
+			expect(vehicleFindUnique).not.toHaveBeenCalled();
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('rejects dispatch with invalid, missing, or duplicate vehicle identifiers', async () => {
+		const vehicleFindUnique = vi.fn(async () => null);
+		const vehicleFindFirst = vi.fn(async () => null);
+		const database = createFakeDatabaseService({
+			vehicleFindUnique,
+			vehicleFindFirst,
+		} as never);
+		const app = await buildApp({ database, redis: createFakeRedisService() });
+		const headers = {
+			authorization: `Bearer ${token(warehouseEmployeeId, EmployeeRole.WAREHOUSE_EMPLOYEE, originWarehouseId)}`,
+		};
+		const basePayload = {
+			runnerId,
+			destinationLocationId: destinationStoreId,
+		};
+
+		try {
+			const invalidIdentifierResponses = await Promise.all(
+				['KA-01-AB-1234', 'KA 01 AB 1234', 'AB'].map((registrationNumber) =>
+					app.inject({
+						method: 'POST',
+						url: '/custody/handovers',
+						headers,
+						payload: { ...basePayload, registrationNumber },
+					}),
+				),
+			);
+			for (const response of invalidIdentifierResponses) {
+				expect(response.statusCode).toBe(400);
+			}
+
+			const missing = await app.inject({
+				method: 'POST',
+				url: '/custody/handovers',
+				headers,
+				payload: basePayload,
+			});
+			expect(missing.statusCode).toBe(400);
+
+			const duplicates = await app.inject({
+				method: 'POST',
+				url: '/custody/handovers',
+				headers,
+				payload: { ...basePayload, vehicleId, registrationNumber: 'KA01AB1234' },
+			});
+			expect(duplicates.statusCode).toBe(400);
+
+			const unknown = await app.inject({
+				method: 'POST',
+				url: '/custody/handovers',
+				headers,
+				payload: { ...basePayload, registrationNumber: 'KA01AB9999' },
+			});
+			expect(unknown.statusCode).toBe(404);
+			expect(vehicleFindUnique).not.toHaveBeenCalled();
+			expect(vehicleFindFirst).toHaveBeenCalled();
 		} finally {
 			await app.close();
 		}
@@ -1751,7 +1911,7 @@ describe('custody handover routes', () => {
 							model: 'Swift',
 							variant: 'VXi',
 							color: 'White',
-							registrationNumber: 'DL-01-TEST',
+							registrationNumber: 'DL01TEST',
 							status: VehicleStatus.IN_INVENTORY,
 						},
 						fromLocation: {

@@ -1,0 +1,17 @@
+# Local verification override: serves the same images over plain HTTP without
+# TLS certificates or real domains.
+#
+# Usage:
+#   docker compose -f docker-compose.prod.yml -f docker-compose.local.yml up -d --build
+#   Web: http://localhost:8080   API: http://localhost:8081/health
+services:
+  nginx:
+    ports: !override
+      - "8080:80"
+      - "8081:81"
+    volumes:
+      - ./nginx.local.conf:/etc/nginx/templates/default.conf.template:ro
+    environment:
+      # The local config has no domain placeholders; disable envsubst filtering
+      # so nginx runtime variables are left untouched.
+      NGINX_ENVSUBST_FILTER: ^local-never-matches$

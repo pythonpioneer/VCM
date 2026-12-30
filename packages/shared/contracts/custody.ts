@@ -1,6 +1,11 @@
 import type { LocationListItem, LocationType } from './location.ts';
 import type { EmployeeRole } from './roles.ts';
-import type { VehicleListItem } from './vehicle.ts';
+import {
+	normalizeRegistrationNumber,
+	REGISTRATION_NUMBER_MAX_LENGTH,
+	REGISTRATION_NUMBER_MIN_LENGTH,
+	type VehicleListItem,
+} from './vehicle.ts';
 
 // Custody enums mirror the Prisma enums used by the API. They are declared
 // locally (instead of imported from the database client) so the shared
@@ -69,14 +74,21 @@ export interface Handover {
 	respondedAt: string | null;
 }
 
-export interface CreateHandoverRequest {
-	vehicleId: string;
+interface CreateHandoverBaseRequest {
 	destinationLocationId: string;
 	medium?: HandoverMedium;
 	runnerId?: string;
 	logisticServiceVehicleNumber?: string;
 	remarks?: string;
 }
+
+// Dispatch identifies the vehicle by either its QR UUID or its RC number.
+// The union prevents callers from accidentally sending both identifiers.
+export type CreateHandoverRequest = CreateHandoverBaseRequest &
+	(
+		| { vehicleId: string; registrationNumber?: never }
+		| { registrationNumber: string; vehicleId?: never }
+	);
 
 export interface AcceptHandoverRequest {
 	vehicleId: string;
@@ -106,6 +118,31 @@ export function normalizeScannedId(raw: string | null | undefined): string | nul
 
 export function getScannedIdError(entityLabel: string): string {
 	return `Scan or enter a valid ${entityLabel} QR ID.`;
+}
+
+export type DispatchVehicleIdentifier =
+	| { kind: 'vehicleId'; value: string }
+	| { kind: 'registrationNumber'; value: string };
+
+/**
+ * Resolves manual dispatch entry to a QR vehicle UUID or an alphanumeric RC
+ * number. UUIDs contain hyphens, so the two identifier formats never overlap.
+ */
+export function parseDispatchVehicleIdentifier(
+	raw: string | null | undefined,
+): DispatchVehicleIdentifier | null {
+	if (typeof raw !== 'string') {
+		return null;
+	}
+	const vehicleId = normalizeScannedId(raw);
+	if (vehicleId !== null) {
+		return { kind: 'vehicleId', value: vehicleId };
+	}
+	const registrationNumber = normalizeRegistrationNumber(raw);
+	if (registrationNumber !== null) {
+		return { kind: 'registrationNumber', value: registrationNumber };
+	}
+	return null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -325,7 +362,7 @@ export function findHeldVehicle(
 // --- Request builders ------------------------------------------------------
 
 export interface DispatchFormValues {
-	vehicleId: string;
+	vehicleIdentifier: string;
 	destinationLocationId: string;
 	medium: HandoverMedium;
 	runnerId: string;
@@ -334,7 +371,7 @@ export interface DispatchFormValues {
 }
 
 export interface DispatchFieldErrors {
-	vehicleId?: string;
+	vehicleIdentifier?: string;
 	destinationLocationId?: string;
 	medium?: string;
 	runnerId?: string;
@@ -360,13 +397,17 @@ export function buildCreateHandoverRequest(
 	options?: { sourceLocationId?: string | null },
 ): BuildCreateHandoverResult {
 	const errors: DispatchFieldErrors = {};
-	const vehicleId = normalizeScannedId(values.vehicleId);
+	const trimmedVehicleIdentifier = values.vehicleIdentifier.trim();
+	const vehicleIdentifier = parseDispatchVehicleIdentifier(trimmedVehicleIdentifier);
 	const destinationLocationId = normalizeScannedId(values.destinationLocationId);
 	const remarks = values.remarks.trim();
 	const logisticServiceVehicleNumber = values.logisticServiceVehicleNumber.trim();
 
-	if (vehicleId === null) {
-		errors.vehicleId = getScannedIdError('vehicle');
+	if (vehicleIdentifier === null) {
+		errors.vehicleIdentifier =
+			trimmedVehicleIdentifier.length === 0
+				? 'Scan the vehicle QR or enter its UUID or RC number.'
+				: `Enter a valid vehicle UUID or RC number (${REGISTRATION_NUMBER_MIN_LENGTH}-${REGISTRATION_NUMBER_MAX_LENGTH} letters and digits only).`;
 	}
 	if (destinationLocationId === null) {
 		errors.destinationLocationId = 'Select a destination location.';
@@ -398,12 +439,16 @@ export function buildCreateHandoverRequest(
 		errors.remarks = `Remarks must be at most ${HANDOVER_REMARKS_MAX_LENGTH} characters.`;
 	}
 
-	if (hasDispatchErrors(errors) || vehicleId === null || destinationLocationId === null) {
+	if (hasDispatchErrors(errors) || vehicleIdentifier === null || destinationLocationId === null) {
 		return { ok: false, errors };
 	}
 
+	const vehicleFields =
+		vehicleIdentifier.kind === 'vehicleId'
+			? { vehicleId: vehicleIdentifier.value }
+			: { registrationNumber: vehicleIdentifier.value };
 	const data: CreateHandoverRequest = {
-		vehicleId,
+		...vehicleFields,
 		destinationLocationId,
 		...(values.medium === 'LOGISTIC_SERVICE'
 			? {

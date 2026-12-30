@@ -6,6 +6,7 @@ import type {
 	Prisma,
 	VehicleStatus,
 } from '@vcm/database/client';
+import { normalizeRegistrationNumber } from '@vcm/shared/contracts';
 import type { DatabaseService } from '#/lib/db/database.ts';
 import type { VehicleAccessScope } from './vehicle.access.ts';
 
@@ -334,10 +335,6 @@ export async function createVehicleRecord(
 	return toVehicleRecord(row);
 }
 
-function normalizeRegistrationNumber(registrationNumber: string): string {
-	return registrationNumber.trim().toUpperCase();
-}
-
 export async function findVehicleHistoryById(
 	database: DatabaseService,
 	vehicleId: string,
@@ -349,10 +346,14 @@ export async function findVehicleHistoryByRegistrationNumber(
 	database: DatabaseService,
 	registrationNumber: string,
 ): Promise<VehicleHistoryResult | null> {
+	const normalized = normalizeRegistrationNumber(registrationNumber);
+	if (normalized === null) {
+		return null;
+	}
 	const vehicle = await database.client.vehicle.findFirst({
 		where: {
 			registrationNumber: {
-				equals: normalizeRegistrationNumber(registrationNumber),
+				equals: normalized,
 				mode: 'insensitive',
 			},
 		},

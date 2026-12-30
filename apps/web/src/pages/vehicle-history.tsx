@@ -1,3 +1,7 @@
+import {
+	normalizeRegistrationNumber,
+	REGISTRATION_NUMBER_VALIDATION_MESSAGE,
+} from '@vcm/shared/contracts';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { VehicleHistoryPanel } from '@/features/vehicles/components/vehicle-history-panel.tsx';
@@ -36,6 +40,8 @@ export function VehicleHistoryPage() {
 	const vehicleId = searchParams.get('id')?.trim() || undefined;
 	const registrationNumber = searchParams.get('registrationNumber')?.trim() || undefined;
 	const [registrationInput, setRegistrationInput] = useState(registrationNumber ?? '');
+	const [registrationError, setRegistrationError] = useState<string | undefined>(undefined);
+	const normalizedInput = normalizeRegistrationNumber(registrationInput);
 
 	const activeMode = vehicleId ? 'id' : registrationNumber ? 'registration' : undefined;
 	const idQuery = useVehicleHistoryById(activeMode === 'id' ? vehicleId : undefined);
@@ -70,9 +76,13 @@ export function VehicleHistoryPage() {
 				className="rounded-2xl border border-[var(--border)] bg-[var(--surface-solid)] p-4 shadow-sm"
 				onSubmit={(event) => {
 					event.preventDefault();
-					const value = registrationInput.trim();
-					if (!value) return;
-					setSearchParams({ registrationNumber: value });
+					if (registrationInput.trim().length === 0) return;
+					if (normalizedInput === null) {
+						setRegistrationError(`${REGISTRATION_NUMBER_VALIDATION_MESSAGE}.`);
+						return;
+					}
+					setRegistrationError(undefined);
+					setSearchParams({ registrationNumber: normalizedInput });
 				}}
 			>
 				<div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -80,15 +90,29 @@ export function VehicleHistoryPage() {
 						<span className="block text-sm font-medium text-[var(--text-muted)]">Find by registration number</span>
 						<input
 							value={registrationInput}
-							onChange={(event) => setRegistrationInput(event.target.value)}
+							onChange={(event) => {
+								const value = event.target.value;
+								setRegistrationInput(value);
+								setRegistrationError(
+									value.trim().length > 0 && normalizeRegistrationNumber(value) === null
+										? `${REGISTRATION_NUMBER_VALIDATION_MESSAGE}.`
+										: undefined,
+								);
+							}}
 							placeholder="Enter registration number"
 							autoComplete="off"
+							aria-invalid={registrationError !== undefined}
 							className="min-h-11 w-full rounded-xl border border-[var(--input-border)] bg-[var(--input)] px-3.5 text-sm text-[var(--text)] placeholder:text-[var(--text-subtle)] shadow-sm outline-none transition focus:border-sky-500/50 focus:ring-4 focus:ring-sky-500/10 dark:focus:border-sky-400/60"
 						/>
+						{registrationError && (
+							<span role="alert" className="block text-xs font-medium text-rose-600 dark:text-rose-400">
+								{registrationError}
+							</span>
+						)}
 					</label>
 					<button
 						type="submit"
-						disabled={registrationInput.trim().length === 0}
+						disabled={normalizedInput === null || registrationInput.trim().length === 0}
 						className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-text)] shadow-lg shadow-sky-500/15 transition hover:bg-[var(--accent-hover)] focus:outline-none focus:ring-4 focus:ring-sky-500/20 disabled:cursor-not-allowed disabled:opacity-50"
 					>
 						Load history

@@ -12,7 +12,8 @@ export const createHandoverOptions: FastifySchema = {
 	tags: ['Custody'],
 	summary: 'Initiate a location handover via runner or logistic service',
 	description:
-		'Location staff scan the vehicle and pick the destination plus a transport medium. ' +
+		'Location staff scan the vehicle QR (vehicleId) or enter its alphanumeric RC number ' +
+		'(registrationNumber) and pick the destination plus a transport medium. ' +
 		'Runner medium (default, and selected when runnerId is present) creates a pending ' +
 		'handover expiring in 10 minutes; vehicle custody changes when the runner scans the ' +
 		'vehicle QR. Logistic service medium records the external vehicle number, immediately ' +

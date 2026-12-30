@@ -1,4 +1,5 @@
 import { Type } from '@sinclair/typebox';
+import { fields } from '@vcm/shared/validationSchema/fields';
 import type { FastifySchema } from 'fastify';
 import { StatusCode } from '#/constants/statusCode.ts';
 import {
@@ -44,7 +45,7 @@ export const vehicleQrCodeOptions: FastifySchema = {
 	summary: 'Get vehicle QR payload',
 	description:
 		'Returns the vehicle QR payload (vehicle UUID) by looking up the vehicle registration number. Requires qr:read permission (ADMIN/OPERATIONS_MANAGER). Kept for compatibility; prefer /qr/vehicles/:registrationNumber.',
-	params: Type.Object({ registrationNumber: Type.String({ minLength: 1, maxLength: 64 }) }),
+	params: Type.Object({ registrationNumber: fields.registrationNumber }),
 	response: {
 		[StatusCode.OK]: {
 			description: 'Vehicle QR payload (the vehicle ID).',

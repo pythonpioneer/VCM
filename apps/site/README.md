@@ -14,7 +14,7 @@ pnpm --filter @vcm/site start    # serve apps/site/out locally
 
 ## Environment variables
 
-| Variable                   | Purpose                                                    | Default                      |
+| Variable                   | Purpose                                                    | Local value in `.env`        |
 | -------------------------- | ---------------------------------------------------------- | ---------------------------- |
 | `PORT`                     | Port for `dev` and local static preview servers            | `3000`                       |
 | `NEXT_PUBLIC_SITE_URL`     | Canonical origin for metadata, Open Graph, sitemap, robots | `http://localhost:3000`      |
@@ -22,7 +22,7 @@ pnpm --filter @vcm/site start    # serve apps/site/out locally
 | `NEXT_PUBLIC_API_DOCS_URL` | API reference link (Scalar route on `apps/api`)            | `http://localhost:8000/docs` |
 | `MOBILE_APP_DOWNLOAD_URL`  | Optional absolute HTTPS APK URL                            | local public APK if present  |
 
-`NEXT_PUBLIC_*` values are inlined at build time because the site is a static export. Rebuild after changing them.
+All public URLs come exclusively from `apps/site/.env`; there are no hardcoded URL defaults in source. Missing or invalid values fail the dev/build/start command with a clear error. `NEXT_PUBLIC_*` values are inlined at build time because the site is a static export, so rebuild after changing them.
 
 The Android download resolves in this order: `MOBILE_APP_DOWNLOAD_URL` (HTTPS only, no credentials) then `public/downloads/vcm-mobile.apk` (non-empty file). If neither exists, the page shows an availability notice. Static hosting platforms may reject very large files; prefer a remote APK URL in that case.
 

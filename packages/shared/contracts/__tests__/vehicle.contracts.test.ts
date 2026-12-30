@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { parseVehicleListResponse, parseVehicleQrResponse } from '../vehicle.ts';
+import {
+	EMPTY_CREATE_VEHICLE_FORM,
+	normalizeRegistrationNumber,
+	parseCreateVehicleForm,
+	parseVehicleListResponse,
+	parseVehicleQrResponse,
+} from '../vehicle.ts';
 import { canGenerateVehicleQr, canViewVehicles } from '../vehicle-access.ts';
 
 const validVehicle = {
@@ -63,6 +69,48 @@ describe('vehicle QR contract', () => {
 		expect(parseVehicleQrResponse({ qrCode: 'VEH-001' })).toBeNull();
 		expect(parseVehicleQrResponse({ qrCode: 42 })).toBeNull();
 		expect(parseVehicleQrResponse({ qrCode: '' })).toBeNull();
+	});
+});
+
+describe('registration number validation', () => {
+	it('normalizes alphanumeric RC values and rejects punctuation or wrong lengths', () => {
+		expect(normalizeRegistrationNumber(' ka01ab1234 ')).toBe('KA01AB1234');
+		expect(normalizeRegistrationNumber('HR26DUM1001')).toBe('HR26DUM1001');
+		expect(normalizeRegistrationNumber('HR26-DUM-1001')).toBeNull();
+		expect(normalizeRegistrationNumber('HR26 DUM 1001')).toBeNull();
+		expect(normalizeRegistrationNumber('AB')).toBeNull();
+		expect(normalizeRegistrationNumber('A'.repeat(51))).toBeNull();
+		expect(normalizeRegistrationNumber('')).toBeNull();
+	});
+
+	it('enforces alphanumeric RC numbers when creating a vehicle', () => {
+		const valid = parseCreateVehicleForm({
+			...EMPTY_CREATE_VEHICLE_FORM,
+			vehicleCode: 'VEH-0011',
+			chassisNumber: 'DUM-CHASSIS-0011',
+			registrationNumber: 'ka01ab1234',
+			brand: 'Hero',
+			model: 'Splendor',
+			procurementLocationId: '22222222-2222-4222-8222-222222222222',
+		});
+		expect(valid).toMatchObject({
+			ok: true,
+			data: { registrationNumber: 'KA01AB1234' },
+		});
+
+		const invalid = parseCreateVehicleForm({
+			...EMPTY_CREATE_VEHICLE_FORM,
+			vehicleCode: 'VEH-0012',
+			chassisNumber: 'DUM-CHASSIS-0012',
+			registrationNumber: 'KA-01-AB-1234',
+			brand: 'Hero',
+			model: 'Splendor',
+			procurementLocationId: '22222222-2222-4222-8222-222222222222',
+		});
+		expect(invalid.ok).toBe(false);
+		if (!invalid.ok) {
+			expect(invalid.errors.registrationNumber).toContain('letters and digits only');
+		}
 	});
 });
 

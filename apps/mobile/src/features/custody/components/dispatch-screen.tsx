@@ -11,6 +11,7 @@ import {
 	isDispatchEligibleVehicle,
 	LOGISTIC_SERVICE_VEHICLE_NUMBER_MAX_LENGTH,
 	normalizeScannedId,
+	parseDispatchVehicleIdentifier,
 	VEHICLE_STATUS_LABELS,
 } from '@vcm/shared/contracts';
 import { useEffect, useMemo, useState } from 'react';
@@ -61,7 +62,7 @@ export function DispatchScreen() {
 	const styles = useCustodyStyles();
 	const session = useAuthSession();
 	const employee = session.employee;
-	const [vehicleId, setVehicleId] = useState('');
+	const [vehicleIdentifier, setVehicleIdentifier] = useState('');
 	const [destinationId, setDestinationId] = useState('');
 	const [medium, setMedium] = useState<HandoverMedium>('RUNNER');
 	const [runnerId, setRunnerId] = useState('');
@@ -79,11 +80,16 @@ export function DispatchScreen() {
 
 	const vehicles = useMemo(() => vehiclesQuery.data?.vehicles ?? [], [vehiclesQuery.data]);
 	const locations = useMemo(() => locationsQuery.data?.locations ?? [], [locationsQuery.data]);
-	const normalizedVehicleId = normalizeScannedId(vehicleId);
+	const parsedVehicleIdentifier = parseDispatchVehicleIdentifier(vehicleIdentifier);
 	const matchedVehicle =
-		normalizedVehicleId === null
+		parsedVehicleIdentifier === null
 			? undefined
-			: vehicles.find((vehicle) => vehicle.id === normalizedVehicleId);
+			: vehicles.find((vehicle) =>
+					parsedVehicleIdentifier.kind === 'vehicleId'
+						? vehicle.id === parsedVehicleIdentifier.value
+						: vehicle.registrationNumber?.toUpperCase() ===
+							parsedVehicleIdentifier.value,
+				);
 	const isLocationEmployee =
 		employee?.role === 'WAREHOUSE_EMPLOYEE' ||
 		employee?.role === 'WORKSHOP_EMPLOYEE' ||
@@ -138,7 +144,7 @@ export function DispatchScreen() {
 		setSubmitError(undefined);
 		const result = buildCreateHandoverRequest(
 			{
-				vehicleId,
+				vehicleIdentifier,
 				destinationLocationId: destinationId,
 				medium,
 				runnerId,
@@ -155,7 +161,7 @@ export function DispatchScreen() {
 		createHandover.mutate(result.data, {
 			onSuccess: (handover) => {
 				setSubmitted(handover);
-				setVehicleId('');
+				setVehicleIdentifier('');
 				setDestinationId('');
 				setRunnerId('');
 				setRunnerLabel(undefined);
@@ -253,18 +259,19 @@ export function DispatchScreen() {
 						<View style={styles.card}>
 							<Text style={styles.sectionTitle}>1. Vehicle</Text>
 							<Text style={styles.hintText}>
-								Scan or paste the vehicle QR ID, or pick a vehicle below.
+								Scan the vehicle QR, enter its UUID or RC number, or pick a vehicle
+								below.
 							</Text>
 							<QrScannerField
-								label="Vehicle QR"
-								value={vehicleId}
+								label="Vehicle QR / RC number"
+								value={vehicleIdentifier}
 								onChange={(value) => {
-									setVehicleId(value);
-									clearFieldError('vehicleId');
+									setVehicleIdentifier(value);
+									clearFieldError('vehicleIdentifier');
 								}}
-								error={errors.vehicleId}
-								hint="The bike QR payload is the vehicle ID."
-								placeholder="Vehicle ID (UUID)"
+								error={errors.vehicleIdentifier}
+								hint="Scan the bike QR, paste the UUID payload, or enter the RC number (letters and digits only)."
+								placeholder="Vehicle QR UUID or RC number"
 								disabled={isPending}
 							/>
 							{matchedVehicle ? (
@@ -280,7 +287,7 @@ export function DispatchScreen() {
 											'an unknown location'}
 									</Text>
 								</View>
-							) : normalizedVehicleId !== null && !vehiclesQuery.isLoading ? (
+							) : parsedVehicleIdentifier !== null && !vehiclesQuery.isLoading ? (
 								<Text style={styles.hintText} accessibilityLiveRegion="polite">
 									This vehicle is not in your eligible list. The server will
 									validate it when you dispatch.
@@ -328,13 +335,13 @@ export function DispatchScreen() {
 								</Text>
 							) : (
 								pickedVehicles.map((vehicle) => {
-									const selected = vehicle.id === normalizedVehicleId;
+									const selected = vehicle.id === matchedVehicle?.id;
 									return (
 										<Pressable
 											key={vehicle.id}
 											onPress={() => {
-												setVehicleId(vehicle.id);
-												clearFieldError('vehicleId');
+												setVehicleIdentifier(vehicle.id);
+												clearFieldError('vehicleIdentifier');
 											}}
 											disabled={isPending}
 											accessibilityRole="button"
@@ -602,7 +609,11 @@ export function DispatchScreen() {
 								<Text style={styles.summaryValue}>
 									{matchedVehicle
 										? `${getVehicleName(matchedVehicle)} (${matchedVehicle.vehicleCode})`
-										: (normalizeScannedId(vehicleId) ?? '—')}
+										: parsedVehicleIdentifier === null
+											? '—'
+											: parsedVehicleIdentifier.kind === 'registrationNumber'
+												? `RC ${parsedVehicleIdentifier.value}`
+												: parsedVehicleIdentifier.value}
 								</Text>
 							</View>
 							<View style={styles.summaryBlock}>

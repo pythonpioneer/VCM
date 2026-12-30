@@ -1,15 +1,26 @@
 import type {
+	CustodyType,
 	DatabaseClient,
 	EmployeeCreateManyInput,
 	EmployeeRole,
+	HandoverMedium,
+	HandoverStatus,
 	LocationCreateManyInput,
 	LocationType,
 	VehicleCreateManyInput,
 	VehicleStatus,
 } from '@vcm/database/client';
-import { EmployeeRole as EmployeeRoleEnum } from '@vcm/database/client';
+import {
+	CustodyType as CustodyTypeEnum,
+	EmployeeRole as EmployeeRoleEnum,
+	HandoverMedium as HandoverMediumEnum,
+	HandoverStatus as HandoverStatusEnum,
+	VehicleStatus as VehicleStatusEnum,
+} from '@vcm/database/client';
+import { HANDOVER_TTL_SECONDS } from '@vcm/shared/contracts';
 import { describe, expect, it } from 'vitest';
 import { verifyPassword } from '#/lib/auth/password.ts';
+import { DUMMY_ACCEPTED_HANDOVERS } from '../dummy-custody.fixtures.ts';
 import { seedDummyData } from '../dummy-data.seed.ts';
 import { DUMMY_EMPLOYEES } from '../dummy-employees.fixtures.ts';
 import { DUMMY_LOCATIONS } from '../dummy-locations.fixtures.ts';
@@ -52,10 +63,68 @@ interface StoredVehicle {
 	currentCustodianId?: string | null;
 }
 
+interface NewHandoverInput {
+	id: string;
+	vehicleId: string;
+	medium: HandoverMedium;
+	logisticServiceVehicleNumber: string | null;
+	fromType: CustodyType;
+	fromLocationId: string | null;
+	fromEmployeeId: string | null;
+	toType: CustodyType;
+	toLocationId: string | null;
+	toEmployeeId: string | null;
+	targetLocationId: string;
+	initiatedById: string;
+	respondedById: string;
+	status: HandoverStatus;
+	remarks: string | null;
+	createdAt: Date;
+	respondedAt: Date;
+	expiresAt: Date | null;
+}
+
+interface StoredHandover extends NewHandoverInput {}
+
+interface NewMovementInput {
+	id: string;
+	vehicleId: string;
+	handoverId: string;
+	medium: HandoverMedium;
+	logisticServiceVehicleNumber: string | null;
+	fromType: CustodyType;
+	fromLocationId: string | null;
+	fromEmployeeId: string | null;
+	toType: CustodyType;
+	toLocationId: string | null;
+	toEmployeeId: string | null;
+	initiatedById: string;
+	acceptedById: string;
+	remarks: string | null;
+	movedAt: Date;
+}
+
+interface StoredMovement extends NewMovementInput {}
+
+interface NewStatusHistoryInput {
+	id: string;
+	vehicleId: string;
+	handoverId: string;
+	fromStatus: VehicleStatus;
+	toStatus: VehicleStatus;
+	changedById: string;
+	changedAt: Date;
+}
+
+interface StoredStatusHistory extends NewStatusHistoryInput {}
+
 interface FakeSeedClient {
 	locations: StoredLocation[];
 	employees: StoredEmployee[];
 	vehicles: StoredVehicle[];
+	handovers: StoredHandover[];
+	movements: StoredMovement[];
+	statusHistory: StoredStatusHistory[];
 	location: {
 		createMany(input: {
 			data: LocationCreateManyInput[];
@@ -83,6 +152,24 @@ interface FakeSeedClient {
 			where?: { vehicleCode?: { in?: string[] } };
 		}): Promise<{ vehicleCode: string }[]>;
 	};
+	vehicleHandover: {
+		createMany(input: {
+			data: NewHandoverInput[];
+			skipDuplicates?: boolean;
+		}): Promise<{ count: number }>;
+	};
+	vehicleMovement: {
+		createMany(input: {
+			data: NewMovementInput[];
+			skipDuplicates?: boolean;
+		}): Promise<{ count: number }>;
+	};
+	vehicleStatusHistory: {
+		createMany(input: {
+			data: NewStatusHistoryInput[];
+			skipDuplicates?: boolean;
+		}): Promise<{ count: number }>;
+	};
 	$transaction<T>(callback: (tx: FakeSeedClient) => Promise<T>): Promise<T>;
 }
 
@@ -90,11 +177,17 @@ function createFakeSeedClient(): FakeSeedClient {
 	const locations: StoredLocation[] = [];
 	const employees: StoredEmployee[] = [];
 	const vehicles: StoredVehicle[] = [];
+	const handovers: StoredHandover[] = [];
+	const movements: StoredMovement[] = [];
+	const statusHistory: StoredStatusHistory[] = [];
 
 	const fake: FakeSeedClient = {
 		locations,
 		employees,
 		vehicles,
+		handovers,
+		movements,
+		statusHistory,
 		location: {
 			async createMany({ data, skipDuplicates }) {
 				let count = 0;
@@ -201,6 +294,45 @@ function createFakeSeedClient(): FakeSeedClient {
 					.map((vehicle) => ({ vehicleCode: vehicle.vehicleCode }));
 			},
 		},
+		vehicleHandover: {
+			async createMany({ data, skipDuplicates }) {
+				let count = 0;
+				for (const item of data) {
+					if (skipDuplicates && handovers.some((row) => row.id === item.id)) {
+						continue;
+					}
+					handovers.push({ ...item });
+					count += 1;
+				}
+				return { count };
+			},
+		},
+		vehicleMovement: {
+			async createMany({ data, skipDuplicates }) {
+				let count = 0;
+				for (const item of data) {
+					if (skipDuplicates && movements.some((row) => row.id === item.id)) {
+						continue;
+					}
+					movements.push({ ...item });
+					count += 1;
+				}
+				return { count };
+			},
+		},
+		vehicleStatusHistory: {
+			async createMany({ data, skipDuplicates }) {
+				let count = 0;
+				for (const item of data) {
+					if (skipDuplicates && statusHistory.some((row) => row.id === item.id)) {
+						continue;
+					}
+					statusHistory.push({ ...item });
+					count += 1;
+				}
+				return { count };
+			},
+		},
 		async $transaction<T>(callback: (tx: FakeSeedClient) => Promise<T>): Promise<T> {
 			return callback(fake);
 		},
@@ -229,6 +361,14 @@ describe('seedDummyData', () => {
 		expect(fake.locations).toHaveLength(DUMMY_LOCATIONS.length);
 		expect(fake.employees).toHaveLength(DUMMY_EMPLOYEES.length);
 		expect(fake.vehicles).toHaveLength(DUMMY_VEHICLES.length);
+		const expectedStatusHistoryCount = DUMMY_ACCEPTED_HANDOVERS.reduce(
+			(count, entry) =>
+				count + (entry.medium === HandoverMediumEnum.LOGISTIC_SERVICE ? 2 : 1),
+			0,
+		);
+		expect(fake.handovers).toHaveLength(DUMMY_ACCEPTED_HANDOVERS.length);
+		expect(fake.movements).toHaveLength(DUMMY_ACCEPTED_HANDOVERS.length);
+		expect(fake.statusHistory).toHaveLength(expectedStatusHistoryCount);
 
 		const locationIdByCode = new Map(
 			fake.locations.map((location) => [location.code, location.id]),
@@ -263,12 +403,8 @@ describe('seedDummyData', () => {
 			expect(stored?.registeredById).toBe(
 				employeeByCode.get(fixture.registeredByEmployeeCode)?.id,
 			);
-			const currentLocationCode =
-				'currentLocationCode' in fixture ? fixture.currentLocationCode : undefined;
-			const currentCustodianEmployeeCode =
-				'currentCustodianEmployeeCode' in fixture
-					? fixture.currentCustodianEmployeeCode
-					: undefined;
+			const currentLocationCode = fixture.currentLocationCode;
+			const currentCustodianEmployeeCode = fixture.currentCustodianEmployeeCode;
 			const expectedCurrentLocationId =
 				currentLocationCode === undefined
 					? null
@@ -298,6 +434,87 @@ describe('seedDummyData', () => {
 				expect(custodian?.isActive, `${fixture.vehicleCode} custodian active`).toBe(true);
 			}
 		}
+
+		for (const fixture of DUMMY_ACCEPTED_HANDOVERS) {
+			const vehicle = vehicleByCode.get(fixture.vehicleCode);
+			expect(vehicle, fixture.vehicleCode).toBeDefined();
+			if (vehicle === undefined) continue;
+
+			const handover = fake.handovers.find((row) => row.vehicleId === vehicle.id);
+			expect(handover, `${fixture.vehicleCode} handover`).toBeDefined();
+			if (handover === undefined) continue;
+
+			expect(handover.status).toBe(HandoverStatusEnum.ACCEPTED);
+			expect(handover.medium).toBe(fixture.medium);
+			expect(handover.fromType).toBe(CustodyTypeEnum.LOCATION);
+			expect(handover.fromLocationId).toBe(locationIdByCode.get(fixture.fromLocationCode));
+			expect(handover.fromEmployeeId).toBeNull();
+			expect(handover.toType).toBe(fixture.toType);
+			expect(handover.targetLocationId).toBe(
+				locationIdByCode.get(fixture.targetLocationCode),
+			);
+			expect(handover.initiatedById).toBe(
+				employeeByCode.get(fixture.initiatedByEmployeeCode)?.id,
+			);
+			expect(handover.respondedById).toBe(
+				employeeByCode.get(fixture.respondedByEmployeeCode)?.id,
+			);
+			expect(handover.createdAt.toISOString()).toBe(fixture.createdAt);
+			expect(handover.respondedAt.toISOString()).toBe(fixture.respondedAt);
+			if (fixture.medium === HandoverMediumEnum.RUNNER) {
+				expect(handover.toLocationId).toBeNull();
+				expect(handover.toEmployeeId).toBe(employeeByCode.get(fixture.toEmployeeCode)?.id);
+				expect(handover.logisticServiceVehicleNumber).toBeNull();
+				expect(handover.expiresAt?.toISOString()).toBe(
+					new Date(
+						Date.parse(fixture.createdAt) + HANDOVER_TTL_SECONDS * 1000,
+					).toISOString(),
+				);
+			} else {
+				expect(handover.toLocationId).toBe(locationIdByCode.get(fixture.toLocationCode));
+				expect(handover.toEmployeeId).toBeNull();
+				expect(handover.logisticServiceVehicleNumber).toBe(
+					fixture.logisticServiceVehicleNumber,
+				);
+				expect(handover.expiresAt).toBeNull();
+			}
+
+			const movement = fake.movements.find((row) => row.handoverId === handover.id);
+			expect(movement, `${fixture.vehicleCode} movement`).toBeDefined();
+			expect(movement?.vehicleId).toBe(vehicle.id);
+			expect(movement?.acceptedById).toBe(handover.respondedById);
+			expect(movement?.movedAt.toISOString()).toBe(fixture.respondedAt);
+			expect(movement?.logisticServiceVehicleNumber).toBe(
+				handover.logisticServiceVehicleNumber,
+			);
+
+			const statusChanges = fake.statusHistory
+				.filter((row) => row.handoverId === handover.id)
+				.sort((left, right) => left.changedAt.getTime() - right.changedAt.getTime());
+			if (fixture.medium === HandoverMediumEnum.LOGISTIC_SERVICE) {
+				expect(statusChanges, `${fixture.vehicleCode} status history`).toHaveLength(2);
+				expect(statusChanges[0]?.fromStatus).toBe(fixture.fromStatus);
+				expect(statusChanges[0]?.toStatus).toBe(VehicleStatusEnum.IN_TRANSIT);
+				expect(statusChanges[0]?.changedById).toBe(handover.initiatedById);
+				expect(statusChanges[0]?.changedAt.toISOString()).toBe(fixture.createdAt);
+				expect(statusChanges[1]?.fromStatus).toBe(VehicleStatusEnum.IN_TRANSIT);
+				expect(statusChanges[1]?.toStatus).toBe(fixture.toStatus);
+				expect(statusChanges[1]?.changedById).toBe(handover.respondedById);
+				expect(statusChanges[1]?.changedAt.toISOString()).toBe(fixture.respondedAt);
+			} else {
+				expect(statusChanges, `${fixture.vehicleCode} status history`).toHaveLength(1);
+				expect(statusChanges[0]?.fromStatus).toBe(fixture.fromStatus);
+				expect(statusChanges[0]?.toStatus).toBe(fixture.toStatus);
+				expect(statusChanges[0]?.changedById).toBe(handover.respondedById);
+				expect(statusChanges[0]?.changedAt.toISOString()).toBe(fixture.respondedAt);
+			}
+		}
+
+		expect(new Set(fake.handovers.map((row) => row.id)).size).toBe(fake.handovers.length);
+		expect(new Set(fake.movements.map((row) => row.id)).size).toBe(fake.movements.length);
+		expect(new Set(fake.statusHistory.map((row) => row.id)).size).toBe(
+			fake.statusHistory.length,
+		);
 
 		expect(locationIdByCode.size).toBe(DUMMY_LOCATIONS.length);
 		expect(new Set(fake.employees.map((employee) => employee.id)).size).toBe(
@@ -348,6 +565,9 @@ describe('seedDummyData', () => {
 		const employeeSnapshot = fake.employees.map((employee) => ({ ...employee }));
 		const locationSnapshot = fake.locations.map((location) => ({ ...location }));
 		const vehicleSnapshot = fake.vehicles.map((vehicle) => ({ ...vehicle }));
+		const handoverSnapshot = fake.handovers.map((handover) => ({ ...handover }));
+		const movementSnapshot = fake.movements.map((movement) => ({ ...movement }));
+		const statusHistorySnapshot = fake.statusHistory.map((row) => ({ ...row }));
 
 		const second = await seedDummyData(client, { password });
 
@@ -359,6 +579,9 @@ describe('seedDummyData', () => {
 		expect(fake.employees).toEqual(employeeSnapshot);
 		expect(fake.locations).toEqual(locationSnapshot);
 		expect(fake.vehicles).toEqual(vehicleSnapshot);
+		expect(fake.handovers).toEqual(handoverSnapshot);
+		expect(fake.movements).toEqual(movementSnapshot);
+		expect(fake.statusHistory).toEqual(statusHistorySnapshot);
 		expect(existingEmployee?.name).toBe('Manually Edited Employee');
 		expect(existingLocation?.name).toBe('Manually Edited Location');
 		expect(existingVehicle?.brand).toBe('Edited Brand');

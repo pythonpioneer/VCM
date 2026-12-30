@@ -1,0 +1,31 @@
+FROM node:24-alpine AS builder
+WORKDIR /app
+
+RUN corepack enable && corepack prepare pnpm@10.34.9 --activate
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/web/package.json ./apps/web/package.json
+COPY packages/config/package.json ./packages/config/package.json
+COPY packages/shared/package.json ./packages/shared/package.json
+
+RUN pnpm install --frozen-lockfile
+
+COPY packages/config ./packages/config
+COPY packages/shared ./packages/shared
+COPY apps/web ./apps/web
+
+# Vite inlines VITE_* variables at build time; apps/web reads VITE_API_URL.
+ARG VITE_API_URL
+ENV VITE_API_URL=$VITE_API_URL
+
+RUN pnpm --filter @vcm/web build
+
+# Nginx setup
+FROM nginx:1.27-alpine AS runner
+COPY --from=builder /app/apps/web/dist /usr/share/nginx/html
+# Mounted at /etc/nginx/templates so the nginx entrypoint can substitute the
+# APP_DOMAIN/API_DOMAIN values at container start.
+COPY infrastructure/prod/nginx.conf /etc/nginx/templates/default.conf.template
+
+EXPOSE 80 443
+CMD ["nginx", "-g", "daemon off;"]

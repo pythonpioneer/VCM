@@ -1,44 +1,70 @@
-export const DEFAULT_SITE_URL = 'http://localhost:3000';
-export const DEFAULT_WEB_APP_URL = 'http://localhost:3001';
-export const DEFAULT_API_DOCS_URL = 'http://localhost:8000/docs';
-
-const TRAILING_SLASH_PATTERN = /\/$/;
+const TRAILING_SLASH_PATTERN = /\/+$/;
 
 export const siteName = 'VCM';
 export const siteTitle = 'VCM — Vehicle Custody Management';
 export const siteDescription =
 	'QR-verified vehicle custody, server-side location tracking, and an append-only movement history for vehicle operations teams.';
 
-/**
- * Accepts only absolute HTTP(S) URLs without embedded credentials so public
- * link configuration can never be turned into a javascript: or credential leak.
- * Invalid values fall back to a safe local default.
- */
-export function resolveHttpUrl(raw: string | undefined, fallback: string): string {
-	const trimmed = raw?.trim();
-	if (!trimmed) {
-		return fallback;
-	}
-
-	let url: URL;
-	try {
-		url = new URL(trimmed);
-	} catch {
-		return fallback;
-	}
-
-	if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-		return fallback;
-	}
-	if (url.username.length > 0 || url.password.length > 0) {
-		return fallback;
-	}
-
-	return url.toString().replace(TRAILING_SLASH_PATTERN, '');
+export interface SiteConfigEnv {
+	readonly [name: string]: string | undefined;
+	NEXT_PUBLIC_SITE_URL?: string;
+	NEXT_PUBLIC_WEB_APP_URL?: string;
+	NEXT_PUBLIC_API_DOCS_URL?: string;
 }
 
-export const siteConfig = {
-	siteUrl: resolveHttpUrl(process.env.NEXT_PUBLIC_SITE_URL, DEFAULT_SITE_URL),
-	webAppUrl: resolveHttpUrl(process.env.NEXT_PUBLIC_WEB_APP_URL, DEFAULT_WEB_APP_URL),
-	apiDocsUrl: resolveHttpUrl(process.env.NEXT_PUBLIC_API_DOCS_URL, DEFAULT_API_DOCS_URL),
-} as const;
+export interface SiteConfig {
+	siteUrl: string;
+	webAppUrl: string;
+	apiDocsUrl: string;
+}
+
+type SiteUrlEnvName =
+	| 'NEXT_PUBLIC_SITE_URL'
+	| 'NEXT_PUBLIC_WEB_APP_URL'
+	| 'NEXT_PUBLIC_API_DOCS_URL';
+
+/**
+ * Resolves a required public URL from the environment. Missing or invalid
+ * values fail fast instead of silently falling back to hardcoded hosts, so
+ * every deployment (including local development) configures its links in .env.
+ * Only absolute HTTP(S) URLs without embedded credentials are accepted.
+ */
+export function resolveRequiredHttpUrl(name: SiteUrlEnvName, raw: string | undefined): string {
+	const trimmed = raw?.trim();
+	if (!trimmed) {
+		throw new Error(`Missing required environment variable ${name}.`);
+	}
+
+	let parsed: URL;
+	try {
+		parsed = new URL(trimmed);
+	} catch {
+		throw new Error(`Invalid ${name}: expected an absolute http(s) URL.`);
+	}
+
+	if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+		throw new Error(`Invalid ${name}: only http and https URLs are supported.`);
+	}
+	if (parsed.username.length > 0 || parsed.password.length > 0) {
+		throw new Error(`Invalid ${name}: credentials are not allowed in public URLs.`);
+	}
+
+	return parsed.toString().replace(TRAILING_SLASH_PATTERN, '');
+}
+
+/**
+ * Reads all public site links from environment values so changing the server
+ * URLs only requires updating .env and rebuilding the static export.
+ */
+export function resolveSiteConfig(env: SiteConfigEnv = process.env): SiteConfig {
+	return {
+		siteUrl: resolveRequiredHttpUrl('NEXT_PUBLIC_SITE_URL', env.NEXT_PUBLIC_SITE_URL),
+		webAppUrl: resolveRequiredHttpUrl('NEXT_PUBLIC_WEB_APP_URL', env.NEXT_PUBLIC_WEB_APP_URL),
+		apiDocsUrl: resolveRequiredHttpUrl(
+			'NEXT_PUBLIC_API_DOCS_URL',
+			env.NEXT_PUBLIC_API_DOCS_URL,
+		),
+	};
+}
+
+export const siteConfig = resolveSiteConfig();

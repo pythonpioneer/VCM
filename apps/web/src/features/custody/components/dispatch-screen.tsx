@@ -13,6 +13,7 @@ import {
 	type LocationListItem,
 	type LocationType,
 	normalizeScannedId,
+	parseDispatchVehicleIdentifier,
 	VEHICLE_STATUS_LABELS,
 } from '@vcm/shared/contracts';
 import { useEffect, useMemo, useState } from 'react';
@@ -79,7 +80,7 @@ function locationName(
 export function DispatchScreen() {
 	const session = useAuthSession();
 	const employee = session.employee;
-	const [vehicleId, setVehicleId] = useState('');
+	const [vehicleIdentifier, setVehicleIdentifier] = useState('');
 	const [destinationId, setDestinationId] = useState('');
 	const [medium, setMedium] = useState<HandoverMedium>('RUNNER');
 	const [runnerId, setRunnerId] = useState('');
@@ -97,11 +98,16 @@ export function DispatchScreen() {
 
 	const vehicles = useMemo(() => vehiclesQuery.data?.vehicles ?? [], [vehiclesQuery.data]);
 	const locations = useMemo(() => locationsQuery.data?.locations ?? [], [locationsQuery.data]);
-	const normalizedVehicleId = normalizeScannedId(vehicleId);
+	const parsedVehicleIdentifier = parseDispatchVehicleIdentifier(vehicleIdentifier);
 	const matchedVehicle =
-		normalizedVehicleId === null
+		parsedVehicleIdentifier === null
 			? undefined
-			: vehicles.find((vehicle) => vehicle.id === normalizedVehicleId);
+			: vehicles.find((vehicle) =>
+					parsedVehicleIdentifier.kind === 'vehicleId'
+						? vehicle.id === parsedVehicleIdentifier.value
+						: vehicle.registrationNumber?.toUpperCase() ===
+							parsedVehicleIdentifier.value,
+				);
 	const isLocationEmployee =
 		employee?.role === 'WAREHOUSE_EMPLOYEE' ||
 		employee?.role === 'WORKSHOP_EMPLOYEE' ||
@@ -151,7 +157,7 @@ export function DispatchScreen() {
 		setSubmitError(undefined);
 		const result = buildCreateHandoverRequest(
 			{
-				vehicleId,
+				vehicleIdentifier,
 				destinationLocationId: destinationId,
 				medium,
 				runnerId,
@@ -168,7 +174,7 @@ export function DispatchScreen() {
 		createHandover.mutate(result.data, {
 			onSuccess: (handover) => {
 				setSubmitted(handover);
-				setVehicleId('');
+				setVehicleIdentifier('');
 				setDestinationId('');
 				setRunnerId('');
 				setRunnerLabel(undefined);
@@ -262,19 +268,19 @@ export function DispatchScreen() {
 
 				<CustodySectionCard
 					title="1. Vehicle"
-					description="Scan or paste the vehicle QR ID. Vehicles already at a location can also be picked from the list."
+					description="Scan the vehicle QR, enter its UUID or RC number, or pick an eligible vehicle from the list."
 				>
 					<div className="space-y-4">
 						<QrScannerField
-							label="Vehicle QR"
-							value={vehicleId}
+							label="Vehicle QR / RC number"
+							value={vehicleIdentifier}
 							onChange={(value) => {
-								setVehicleId(value);
-								clearFieldError('vehicleId');
+								setVehicleIdentifier(value);
+								clearFieldError('vehicleIdentifier');
 							}}
-							error={errors.vehicleId}
-							hint="The bike QR payload is the vehicle ID."
-							placeholder="Vehicle ID (UUID)"
+							error={errors.vehicleIdentifier}
+							hint="Scan the bike QR, paste the UUID payload, or enter the RC number (letters and digits only)."
+							placeholder="Vehicle QR UUID or RC number"
 							disabled={isPending}
 						/>
 
@@ -289,7 +295,7 @@ export function DispatchScreen() {
 									{matchedVehicle.currentLocationName ?? 'an unknown location'}
 								</p>
 							</div>
-						) : normalizedVehicleId !== null && !vehiclesQuery.isLoading ? (
+						) : parsedVehicleIdentifier !== null && !vehiclesQuery.isLoading ? (
 							<p
 								role="status"
 								className="text-xs leading-5 text-[var(--text-subtle)]"
@@ -338,10 +344,10 @@ export function DispatchScreen() {
 							) : (
 								<select
 									aria-label="Eligible vehicles"
-									value={normalizedVehicleId ?? ''}
+									value={matchedVehicle?.id ?? ''}
 									onChange={(event) => {
-										setVehicleId(event.target.value);
-										clearFieldError('vehicleId');
+										setVehicleIdentifier(event.target.value);
+										clearFieldError('vehicleIdentifier');
 									}}
 									disabled={isPending || pickedVehicles.length === 0}
 									className={custodySelectClass}
@@ -600,7 +606,11 @@ export function DispatchScreen() {
 							value={
 								matchedVehicle
 									? `${getVehicleName(matchedVehicle)} (${matchedVehicle.vehicleCode})`
-									: (normalizeScannedId(vehicleId) ?? '—')
+									: parsedVehicleIdentifier === null
+										? '—'
+										: parsedVehicleIdentifier.kind === 'registrationNumber'
+											? `RC ${parsedVehicleIdentifier.value}`
+											: parsedVehicleIdentifier.value
 							}
 						/>
 						<SummaryField

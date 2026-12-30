@@ -1,9 +1,11 @@
 import {
 	HANDOVER_MEDIUM_LABELS,
 	HANDOVER_STATUS_LABELS,
-	VEHICLE_STATUS_LABELS,
 	type HistoryEmployeeSummary,
 	type HistoryLocationSummary,
+	normalizeRegistrationNumber,
+	REGISTRATION_NUMBER_VALIDATION_MESSAGE,
+	VEHICLE_STATUS_LABELS,
 	type VehicleHistoryResponse,
 } from '@vcm/shared/contracts';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -181,6 +183,8 @@ export function VehicleHistoryScreen() {
 	const vehicleId = typeof params.id === 'string' && params.id.trim() ? params.id.trim() : undefined;
 	const registrationNumber = typeof params.registrationNumber === 'string' && params.registrationNumber.trim() ? params.registrationNumber.trim() : undefined;
 	const [registrationInput, setRegistrationInput] = useState(registrationNumber ?? '');
+	const normalizedInput = normalizeRegistrationNumber(registrationInput);
+	const showRegistrationError = registrationInput.trim().length > 0 && normalizedInput === null;
 	const activeMode = vehicleId ? 'id' : registrationNumber ? 'registration' : undefined;
 	const idQuery = useVehicleHistoryById(activeMode === 'id' ? vehicleId : undefined);
 	const regQuery = useVehicleHistoryByRegistration(activeMode === 'registration' ? registrationNumber : undefined);
@@ -206,16 +210,21 @@ export function VehicleHistoryScreen() {
 					autoCapitalize="characters"
 					autoCorrect={false}
 				/>
+				{showRegistrationError && (
+					<Text style={[styles.helperText, { color: colors.errorText }]} accessibilityRole="alert">
+						{REGISTRATION_NUMBER_VALIDATION_MESSAGE}.
+					</Text>
+				)}
 				<View style={styles.actionRow}>
 					<Pressable
 						onPress={() => {
-							const value = registrationInput.trim();
-							if (!value) return;
-							router.replace({ pathname: '/(app)/vehicles/history', params: { registrationNumber: value } });
+							if (normalizedInput === null) return;
+							router.replace({ pathname: '/(app)/vehicles/history', params: { registrationNumber: normalizedInput } });
 						}}
-						disabled={registrationInput.trim().length === 0}
+						disabled={normalizedInput === null}
 						accessibilityRole="button"
-						style={({ pressed }) => [styles.primaryButton, registrationInput.trim().length === 0 && styles.buttonDisabled, pressed && styles.pressed]}
+						accessibilityState={{ disabled: normalizedInput === null }}
+						style={({ pressed }) => [styles.primaryButton, normalizedInput === null && styles.buttonDisabled, pressed && styles.pressed]}
 					>
 						<Text style={styles.primaryButtonText}>Load history</Text>
 					</Pressable>

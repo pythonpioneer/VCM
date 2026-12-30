@@ -16,6 +16,7 @@ import {
 	isHandoverExpired,
 	isUuidString,
 	normalizeScannedId,
+	parseDispatchVehicleIdentifier,
 	parseHandover,
 	parseHandoverResponse,
 } from '../custody.ts';
@@ -161,10 +162,27 @@ describe('scanned ID handling', () => {
 	});
 });
 
+describe('dispatch vehicle identifier parsing', () => {
+	it('distinguishes QR UUIDs from alphanumeric RC numbers', () => {
+		expect(parseDispatchVehicleIdentifier(` ${VEHICLE_ID.toUpperCase()} `)).toEqual({
+			kind: 'vehicleId',
+			value: VEHICLE_ID,
+		});
+		expect(parseDispatchVehicleIdentifier(' ka01ab1234 ')).toEqual({
+			kind: 'registrationNumber',
+			value: 'KA01AB1234',
+		});
+		expect(parseDispatchVehicleIdentifier('KA-01-AB-1234')).toBeNull();
+		expect(parseDispatchVehicleIdentifier('KA 01 AB 1234')).toBeNull();
+		expect(parseDispatchVehicleIdentifier('AB')).toBeNull();
+		expect(parseDispatchVehicleIdentifier('')).toBeNull();
+	});
+});
+
 describe('dispatch request builder', () => {
 	it('builds a runner dispatch omitting logistic fields and blank remarks', () => {
 		const result = buildCreateHandoverRequest({
-			vehicleId: ` ${VEHICLE_ID} `,
+			vehicleIdentifier: ` ${VEHICLE_ID} `,
 			destinationLocationId: DESTINATION_ID,
 			medium: 'RUNNER',
 			runnerId: RUNNER_ID,
@@ -183,7 +201,7 @@ describe('dispatch request builder', () => {
 
 	it('builds a logistic dispatch with trimmed values and remarks', () => {
 		const result = buildCreateHandoverRequest({
-			vehicleId: VEHICLE_ID,
+			vehicleIdentifier: VEHICLE_ID,
 			destinationLocationId: DESTINATION_ID,
 			medium: 'LOGISTIC_SERVICE',
 			runnerId: RUNNER_ID,
@@ -202,10 +220,46 @@ describe('dispatch request builder', () => {
 		});
 	});
 
+	it('builds a dispatch by RC number instead of vehicle UUID', () => {
+		const result = buildCreateHandoverRequest({
+			vehicleIdentifier: '  ka01ab1234  ',
+			destinationLocationId: DESTINATION_ID,
+			medium: 'RUNNER',
+			runnerId: RUNNER_ID,
+			logisticServiceVehicleNumber: '',
+			remarks: '',
+		});
+		expect(result).toEqual({
+			ok: true,
+			data: {
+				registrationNumber: 'KA01AB1234',
+				destinationLocationId: DESTINATION_ID,
+				runnerId: RUNNER_ID,
+			},
+		});
+	});
+
+	it('rejects non-alphanumeric RC numbers in dispatch input', () => {
+		for (const identifier of ['KA-01-AB-1234', 'KA 01 AB 1234', 'KA01@1234', 'AB']) {
+			const result = buildCreateHandoverRequest({
+				vehicleIdentifier: identifier,
+				destinationLocationId: DESTINATION_ID,
+				medium: 'RUNNER',
+				runnerId: RUNNER_ID,
+				logisticServiceVehicleNumber: '',
+				remarks: '',
+			});
+			expect(result.ok).toBe(false);
+			if (!result.ok) {
+				expect(result.errors.vehicleIdentifier).toBeDefined();
+			}
+		}
+	});
+
 	it('rejects invalid dispatch forms field by field', () => {
 		const result = buildCreateHandoverRequest(
 			{
-				vehicleId: 'VEH-001',
+				vehicleIdentifier: 'VEH-001',
 				destinationLocationId: SOURCE_ID,
 				medium: 'RUNNER',
 				runnerId: '',
@@ -216,14 +270,14 @@ describe('dispatch request builder', () => {
 		);
 		expect(result.ok).toBe(false);
 		if (!result.ok) {
-			expect(result.errors.vehicleId).toBeDefined();
+			expect(result.errors.vehicleIdentifier).toBeDefined();
 			expect(result.errors.destinationLocationId).toBeDefined();
 			expect(result.errors.runnerId).toBeDefined();
 			expect(result.errors.remarks).toBeDefined();
 		}
 
 		const logistic = buildCreateHandoverRequest({
-			vehicleId: VEHICLE_ID,
+			vehicleIdentifier: VEHICLE_ID,
 			destinationLocationId: DESTINATION_ID,
 			medium: 'LOGISTIC_SERVICE',
 			runnerId: '',

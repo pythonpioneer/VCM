@@ -1,9 +1,9 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
+import { resolveApiProxyTarget } from './src/config/api-proxy-target.ts';
 
 const DEFAULT_PORT = 3001;
-const DEFAULT_API_PROXY_TARGET = 'http://localhost:8000';
 const API_PREFIX = /^\/api/;
 
 /**
@@ -26,24 +26,26 @@ function resolvePort(raw: string | undefined): number {
 	return port;
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
 	// The empty prefix also exposes server-side config variables such as PORT.
 	// loadEnv only reads .env files here; VITE_* values remain the client contract.
 	const env = loadEnv(mode, process.cwd(), '');
-	const apiProxyTarget =
-		process.env.API_PROXY_TARGET?.trim() ||
-		env.API_PROXY_TARGET?.trim() ||
-		DEFAULT_API_PROXY_TARGET;
 
 	// Same-origin `/api` calls avoid browser CORS in development while keeping
-	// production free to use an absolute VITE_API_URL or a reverse proxy.
-	const apiProxy = {
-		'/api': {
-			target: apiProxyTarget,
-			changeOrigin: true,
-			rewrite: (path: string) => path.replace(API_PREFIX, ''),
-		},
-	};
+	// production free to use an absolute VITE_API_URL or a reverse proxy. The
+	// proxy target is only needed by dev/preview, not by production builds.
+	const apiProxy =
+		command === 'serve'
+			? {
+					'/api': {
+						target: resolveApiProxyTarget(
+							process.env.API_PROXY_TARGET?.trim() || env.API_PROXY_TARGET?.trim(),
+						),
+						changeOrigin: true,
+						rewrite: (path: string) => path.replace(API_PREFIX, ''),
+					},
+				}
+			: undefined;
 
 	return {
 		plugins: [react(), tailwindcss()],
@@ -54,12 +56,12 @@ export default defineConfig(({ mode }) => {
 		server: {
 			port: resolvePort(process.env.PORT ?? env.PORT),
 			strictPort: true,
-			proxy: apiProxy,
+			...(apiProxy ? { proxy: apiProxy } : {}),
 		},
 		preview: {
 			port: resolvePort(process.env.PORT ?? env.PORT),
 			strictPort: true,
-			proxy: apiProxy,
+			...(apiProxy ? { proxy: apiProxy } : {}),
 		},
 	};
 });

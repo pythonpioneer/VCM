@@ -15,6 +15,9 @@ export type {
 	EmployeeCreateManyInput,
 	LocationCreateManyInput,
 	VehicleCreateManyInput,
+	VehicleHandoverCreateManyInput,
+	VehicleMovementCreateManyInput,
+	VehicleStatusHistoryCreateManyInput,
 } from '../generated/prisma/models.ts';
 
 export type DatabaseClient = PrismaClient;

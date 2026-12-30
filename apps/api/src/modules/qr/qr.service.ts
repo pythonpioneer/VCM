@@ -1,3 +1,7 @@
+import {
+	normalizeRegistrationNumber,
+	REGISTRATION_NUMBER_VALIDATION_MESSAGE,
+} from '@vcm/shared/contracts';
 import { StatusCode } from '#/constants/statusCode.ts';
 import type { DatabaseService } from '#/lib/db/database.ts';
 import { HttpError } from '#/lib/errors/http-error.ts';
@@ -24,7 +28,10 @@ export async function getVehicleQrCode(
 	database: DatabaseService,
 	registrationNumber: string,
 ): Promise<{ qrCode: string }> {
-	const normalized = registrationNumber.trim().toUpperCase();
+	const normalized = normalizeRegistrationNumber(registrationNumber);
+	if (normalized === null) {
+		throw new HttpError(StatusCode.BAD_REQUEST, REGISTRATION_NUMBER_VALIDATION_MESSAGE);
+	}
 	const vehicle = await findVehicleQrByRegistrationNumber(database, normalized);
 	if (vehicle === null) {
 		throw new HttpError(StatusCode.NOT_FOUND, 'Vehicle not found');

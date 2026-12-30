@@ -1,0 +1,132 @@
+name: vcm-prod
+
+# Shared API image definition so api and migrate always use the same build.
+x-api-build: &api-build
+  context: ../..
+  dockerfile: infrastructure/prod/Dockerfile.api
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: vcm-prod-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - vcm_postgres_data:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:8-alpine
+    container_name: vcm-prod-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - vcm_redis_data:/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # One-off service that applies committed Prisma migrations before the API
+  # starts; exits after the migrations complete.
+  migrate:
+    build: *api-build
+    restart: "no"
+    env_file:
+      - .env.production
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal
+    command: ["pnpm", "--filter", "@vcm/database", "db:migrate:deploy"]
+
+  api:
+    build: *api-build
+    container_name: vcm-prod-api
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - internal
+    stop_grace_period: 15s
+    healthcheck:
+      # Readiness endpoint checks both PostgreSQL and Redis connectivity.
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8000/health').then((res) => process.exit(res.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  nginx:
+    build:
+      context: ../..
+      dockerfile: infrastructure/prod/Dockerfile.web
+      args:
+        VITE_API_URL: ${VITE_API_URL:?VITE_API_URL is required}
+    container_name: vcm-prod-nginx
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN is required}
+      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN is required}
+      # Only substitute our domain placeholders in the nginx template; leave
+      # nginx runtime variables such as $host and $uri untouched.
+      NGINX_ENVSUBST_FILTER: ^(APP|API)_DOMAIN$
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/templates/default.conf.template:ro
+      - certbot_www:/var/www/certbot:ro
+      - certbot_conf:/etc/letsencrypt:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - internal
+
+  # Manual helper for issuing/renewing certificates; never started by `up`.
+  # Example:
+  # docker compose -f docker-compose.prod.yml run --rm certbot certonly --webroot -w /var/www/certbot -d $APP_DOMAIN -d $API_DOMAIN
+  certbot:
+    image: certbot/certbot:latest
+    container_name: vcm-prod-certbot
+    volumes:
+      - certbot_www:/var/www/certbot
+      - certbot_conf:/etc/letsencrypt
+    profiles: ["certbot"]
+
+volumes:
+  vcm_postgres_data:
+  vcm_redis_data:
+  certbot_www:
+  certbot_conf:
+
+networks:
+  internal:
+    driver: bridge

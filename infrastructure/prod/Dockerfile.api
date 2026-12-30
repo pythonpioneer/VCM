@@ -1,0 +1,52 @@
+FROM node:24-alpine AS deps
+WORKDIR /app
+
+# Match pinned pnpm version from root package.json
+RUN corepack enable && corepack prepare pnpm@10.34.9 --activate
+
+# Copy Required info
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json ./apps/api/package.json
+COPY packages/config/package.json ./packages/config/package.json
+COPY packages/database/package.json ./packages/database/package.json
+COPY packages/shared/package.json ./packages/shared/package.json
+
+RUN pnpm install --frozen-lockfile
+
+# Production runner
+FROM node:24-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+
+RUN apk add --no-cache openssl \
+	&& corepack enable \
+	&& corepack prepare pnpm@10.34.9 --activate
+
+# Copy dependencies and workspace links installed in the deps stage
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
+COPY --from=deps /app/packages/database/node_modules ./packages/database/node_modules
+COPY --from=deps /app/packages/shared/node_modules ./packages/shared/node_modules
+
+# Copy source code needed by @vcm/api at runtime
+COPY package.json pnpm-workspace.yaml ./
+COPY packages/config ./packages/config
+COPY packages/shared ./packages/shared
+COPY packages/database ./packages/database
+COPY apps/api ./apps/api
+
+# Prisma config resolves DATABASE_URL at CLI time; generate does not connect to
+# the database, so a placeholder satisfies config validation during the build.
+ARG DATABASE_URL=postgresql://build:build@localhost:5432/build
+ENV DATABASE_URL=$DATABASE_URL
+
+# Generate Prisma client
+RUN pnpm --filter @vcm/database db:generate
+
+# Run as non-root user for security
+USER node
+
+WORKDIR /app/apps/api
+EXPOSE 8000
+
+CMD ["node", "src/server.ts"]

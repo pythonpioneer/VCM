@@ -217,18 +217,37 @@ function getPrismaErrorCode(error: unknown): string | undefined {
 	return isRecord(error) && typeof error.code === 'string' ? error.code : undefined;
 }
 
+const vehicleForHandoverSelect = {
+	id: true,
+	status: true,
+	currentLocationId: true,
+	currentCustodianId: true,
+} as const;
+
 export async function findVehicleForHandover(
 	client: CustodyTransactionClient,
 	vehicleId: string,
 ): Promise<VehicleForHandover | null> {
 	return client.vehicle.findUnique({
 		where: { id: vehicleId },
-		select: {
-			id: true,
-			status: true,
-			currentLocationId: true,
-			currentCustodianId: true,
+		select: vehicleForHandoverSelect,
+	});
+}
+
+export async function findVehicleForHandoverByRegistrationNumber(
+	client: CustodyTransactionClient,
+	registrationNumber: string,
+): Promise<VehicleForHandover | null> {
+	// RC lookup is case-insensitive so manually typed lowercase numbers resolve
+	// to the same vehicle as the uppercase value stored by vehicle creation.
+	return client.vehicle.findFirst({
+		where: {
+			registrationNumber: {
+				equals: registrationNumber,
+				mode: 'insensitive',
+			},
 		},
+		select: vehicleForHandoverSelect,
 	});
 }
 
@@ -267,12 +286,7 @@ export async function findRunnerCustodyVehicle(
 	// The DB partial unique index guarantees at most one row, so findFirst is exact.
 	return client.vehicle.findFirst({
 		where: { currentCustodianId: runnerId },
-		select: {
-			id: true,
-			status: true,
-			currentLocationId: true,
-			currentCustodianId: true,
-		},
+		select: vehicleForHandoverSelect,
 	});
 }
 

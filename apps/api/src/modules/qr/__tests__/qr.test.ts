@@ -26,7 +26,9 @@ describe('QR routes', () => {
 	it('returns vehicle QR payload for admin and operations manager using registration number', async () => {
 		const roles = [EmployeeRole.ADMIN, EmployeeRole.OPERATIONS_MANAGER] as const;
 		for (const role of roles) {
-			const vehicleFindFirst = vi.fn(async () => ({ id: '33333333-3333-4333-8333-333333333333' }));
+			const vehicleFindFirst = vi.fn(async () => ({
+				id: '33333333-3333-4333-8333-333333333333',
+			}));
 			const database = createFakeDatabaseService({ vehicleFindFirst } as never);
 			const app = await buildApp({ database, redis: createFakeRedisService() });
 			try {
@@ -38,7 +40,9 @@ describe('QR routes', () => {
 				expect(response.statusCode).toBe(200);
 				expect(response.json()).toEqual({ qrCode: '33333333-3333-4333-8333-333333333333' });
 				expect(vehicleFindFirst).toHaveBeenCalledWith({
-					where: { registrationNumber: { equals: registrationNumber, mode: 'insensitive' } },
+					where: {
+						registrationNumber: { equals: registrationNumber, mode: 'insensitive' },
+					},
 					select: { id: true },
 				});
 			} finally {
@@ -82,7 +86,10 @@ describe('QR routes', () => {
 		} as never);
 		const app = await buildApp({ database, redis: createFakeRedisService() });
 		try {
-			const unauth = await app.inject({ method: 'GET', url: `/qr/vehicles/${registrationNumber}` });
+			const unauth = await app.inject({
+				method: 'GET',
+				url: `/qr/vehicles/${registrationNumber}`,
+			});
 			expect(unauth.statusCode).toBe(401);
 
 			const forbiddenRoles = [
@@ -130,6 +137,13 @@ describe('QR routes', () => {
 				headers: { authorization: `Bearer ${token(employeeId, EmployeeRole.ADMIN)}` },
 			});
 			expect(invalid.statusCode).toBe(400);
+
+			const invalidVehicleRc = await app.inject({
+				method: 'GET',
+				url: '/qr/vehicles/DL-01-AB-1234',
+				headers: { authorization: `Bearer ${token(employeeId, EmployeeRole.ADMIN)}` },
+			});
+			expect(invalidVehicleRc.statusCode).toBe(400);
 		} finally {
 			await app.close();
 		}
