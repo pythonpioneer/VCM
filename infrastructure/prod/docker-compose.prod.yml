@@ -37,7 +37,11 @@ services:
   # One-off service that applies committed Prisma migrations before the API
   # starts; exits after the migrations complete.
   migrate:
-    image: ghcr.io/pythonpioneer/vcm-api:${IMAGE_TAG:?IMAGE_TAG is required}
+    image: vcm-api:prod
+    pull_policy: never
+    build:
+      context: ../..
+      dockerfile: infrastructure/prod/Dockerfile.api
     restart: "no"
     env_file:
       - .env.production
@@ -49,7 +53,11 @@ services:
     command: [ "pnpm", "--filter", "@vcm/database", "db:migrate:deploy" ]
 
   api:
-    image: ghcr.io/pythonpioneer/vcm-api:${IMAGE_TAG:?IMAGE_TAG is required}
+    image: vcm-api:prod
+    pull_policy: never
+    build:
+      context: ../..
+      dockerfile: infrastructure/prod/Dockerfile.api
     container_name: vcm-prod-api
     restart: unless-stopped
     env_file:
@@ -79,7 +87,13 @@ services:
       start_period: 20s
 
   nginx:
-    image: ghcr.io/pythonpioneer/vcm-web:${IMAGE_TAG:?IMAGE_TAG is required}
+    image: vcm-web:prod
+    pull_policy: never
+    build:
+      context: ../..
+      dockerfile: infrastructure/prod/Dockerfile.web
+      args:
+        VITE_API_URL: ${VITE_API_URL:-/api}
     container_name: vcm-prod-nginx
     restart: unless-stopped
     environment:
