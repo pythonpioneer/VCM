@@ -5,5 +5,9 @@
 	"description": "Shared development configurations for VCM",
 	"files": [
 		"typescript"
-	]
+	],
+	"scripts": {
+		"test": "node -e \"process.exit(0)\"",
+		"test:ci": "node -e \"process.exit(0)\""
+	}
 }
