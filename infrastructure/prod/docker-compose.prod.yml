@@ -1,10 +1,5 @@
 name: vcm-prod
 
-# Shared API image definition so api and migrate always use the same build.
-x-api-build: &api-build
-  context: ../..
-  dockerfile: infrastructure/prod/Dockerfile.api
-
 services:
   postgres:
     image: postgres:17-alpine
@@ -19,7 +14,7 @@ services:
     networks:
       - internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -28,13 +23,13 @@ services:
     image: redis:8-alpine
     container_name: vcm-prod-redis
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    command: [ "redis-server", "--appendonly", "yes" ]
     volumes:
       - vcm_redis_data:/data
     networks:
       - internal
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: [ "CMD", "redis-cli", "ping" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -42,7 +37,7 @@ services:
   # One-off service that applies committed Prisma migrations before the API
   # starts; exits after the migrations complete.
   migrate:
-    build: *api-build
+    image: ghcr.io/pythonpioneer/vcm-api:${IMAGE_TAG:?IMAGE_TAG is required}
     restart: "no"
     env_file:
       - .env.production
@@ -51,10 +46,10 @@ services:
         condition: service_healthy
     networks:
       - internal
-    command: ["pnpm", "--filter", "@vcm/database", "db:migrate:deploy"]
+    command: [ "pnpm", "--filter", "@vcm/database", "db:migrate:deploy" ]
 
   api:
-    build: *api-build
+    image: ghcr.io/pythonpioneer/vcm-api:${IMAGE_TAG:?IMAGE_TAG is required}
     container_name: vcm-prod-api
     restart: unless-stopped
     env_file:
@@ -84,11 +79,7 @@ services:
       start_period: 20s
 
   nginx:
-    build:
-      context: ../..
-      dockerfile: infrastructure/prod/Dockerfile.web
-      args:
-        VITE_API_URL: ${VITE_API_URL:?VITE_API_URL is required}
+    image: ghcr.io/pythonpioneer/vcm-web:${IMAGE_TAG:?IMAGE_TAG is required}
     container_name: vcm-prod-nginx
     restart: unless-stopped
     environment:
@@ -112,14 +103,14 @@ services:
 
   # Manual helper for issuing/renewing certificates; never started by `up`.
   # Example:
-  # docker compose -f docker-compose.prod.yml run --rm certbot certonly --webroot -w /var/www/certbot -d $APP_DOMAIN -d $API_DOMAIN
+  # docker compose -f docker-compose.prod.yml --profile certbot run --rm certbot certonly --webroot -w /var/www/certbot -d $APP_DOMAIN -d $API_DOMAIN
   certbot:
     image: certbot/certbot:latest
     container_name: vcm-prod-certbot
     volumes:
       - certbot_www:/var/www/certbot
       - certbot_conf:/etc/letsencrypt
-    profiles: ["certbot"]
+    profiles: [ "certbot" ]
 
 volumes:
   vcm_postgres_data:

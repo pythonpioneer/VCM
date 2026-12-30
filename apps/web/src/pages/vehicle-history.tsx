@@ -29,7 +29,10 @@ function Skeleton() {
 	return (
 		<div className="space-y-3" aria-hidden="true">
 			{['one', 'two', 'three'].map((key) => (
-				<div key={key} className="h-28 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface-solid)]" />
+				<div
+					key={key}
+					className="h-28 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface-solid)]"
+				/>
 			))}
 		</div>
 	);
@@ -48,7 +51,8 @@ export function VehicleHistoryPage() {
 	const regQuery = useVehicleHistoryByRegistration(
 		activeMode === 'registration' ? registrationNumber : undefined,
 	);
-	const activeQuery = activeMode === 'id' ? idQuery : activeMode === 'registration' ? regQuery : undefined;
+	const activeQuery =
+		activeMode === 'id' ? idQuery : activeMode === 'registration' ? regQuery : undefined;
 	const errorState = useMemo(
 		() => (activeQuery?.error ? getErrorState(activeQuery.error) : null),
 		[activeQuery?.error],
@@ -58,8 +62,12 @@ export function VehicleHistoryPage() {
 		<section className="space-y-5">
 			<div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
 				<div>
-					<p className="text-xs font-semibold tracking-[0.2em] text-sky-700 uppercase dark:text-sky-300">Vehicles</p>
-					<h1 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--text)] sm:text-4xl">Custody history</h1>
+					<p className="text-xs font-semibold tracking-[0.2em] text-sky-700 uppercase dark:text-sky-300">
+						Vehicles
+					</p>
+					<h1 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--text)] sm:text-4xl">
+						Custody history
+					</h1>
 					<p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-subtle)]">
 						Review movements, status changes, and all handover attempts for a vehicle.
 					</p>
@@ -87,14 +95,17 @@ export function VehicleHistoryPage() {
 			>
 				<div className="flex flex-col gap-3 sm:flex-row sm:items-end">
 					<label className="min-w-0 flex-1 space-y-1.5">
-						<span className="block text-sm font-medium text-[var(--text-muted)]">Find by registration number</span>
+						<span className="block text-sm font-medium text-[var(--text-muted)]">
+							Find by registration number
+						</span>
 						<input
 							value={registrationInput}
 							onChange={(event) => {
 								const value = event.target.value;
 								setRegistrationInput(value);
 								setRegistrationError(
-									value.trim().length > 0 && normalizeRegistrationNumber(value) === null
+									value.trim().length > 0 &&
+										normalizeRegistrationNumber(value) === null
 										? `${REGISTRATION_NUMBER_VALIDATION_MESSAGE}.`
 										: undefined,
 								);
@@ -105,7 +116,10 @@ export function VehicleHistoryPage() {
 							className="min-h-11 w-full rounded-xl border border-[var(--input-border)] bg-[var(--input)] px-3.5 text-sm text-[var(--text)] placeholder:text-[var(--text-subtle)] shadow-sm outline-none transition focus:border-sky-500/50 focus:ring-4 focus:ring-sky-500/10 dark:focus:border-sky-400/60"
 						/>
 						{registrationError && (
-							<span role="alert" className="block text-xs font-medium text-rose-600 dark:text-rose-400">
+							<span
+								role="alert"
+								className="block text-xs font-medium text-rose-600 dark:text-rose-400"
+							>
 								{registrationError}
 							</span>
 						)}
@@ -119,14 +133,19 @@ export function VehicleHistoryPage() {
 					</button>
 				</div>
 				{activeMode === 'id' && (
-					<p className="mt-2 text-xs leading-5 text-[var(--text-subtle)]">Showing history for a selected vehicle. Enter a registration number to look up another vehicle.</p>
+					<p className="mt-2 text-xs leading-5 text-[var(--text-subtle)]">
+						Showing history for a selected vehicle. Enter a registration number to look
+						up another vehicle.
+					</p>
 				)}
 			</form>
 
 			{!activeMode && (
 				<div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-solid)] p-8 text-center shadow-sm">
 					<h2 className="text-base font-semibold text-[var(--text)]">Select a vehicle</h2>
-					<p className="mt-2 text-sm leading-6 text-[var(--text-subtle)]">Open history from the vehicles list or enter a registration number above.</p>
+					<p className="mt-2 text-sm leading-6 text-[var(--text-subtle)]">
+						Open history from the vehicles list or enter a registration number above.
+					</p>
 				</div>
 			)}
 
@@ -134,11 +153,18 @@ export function VehicleHistoryPage() {
 
 			{activeQuery?.isError && errorState && (
 				<div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-solid)] p-8 text-center shadow-sm">
-					<h2 className="text-base font-semibold text-[var(--text)]">{errorState.title}</h2>
-					<p role="alert" className="mt-2 text-sm text-[var(--text-muted)]">{errorState.message}</p>
+					<h2 className="text-base font-semibold text-[var(--text)]">
+						{errorState.title}
+					</h2>
+					<p role="alert" className="mt-2 text-sm text-[var(--text-muted)]">
+						{errorState.message}
+					</p>
 					<div className="mt-5 flex flex-wrap items-center justify-center gap-3">
 						{errorState.action === 'sign-in' ? (
-							<Link to="/login" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)] focus:outline-none focus:ring-4 focus:ring-sky-500/20">
+							<Link
+								to="/login"
+								className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-text)] transition hover:bg-[var(--accent-hover)] focus:outline-none focus:ring-4 focus:ring-sky-500/20"
+							>
 								Sign in
 							</Link>
 						) : (
