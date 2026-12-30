@@ -69,6 +69,12 @@ export const refreshTokenTtlValidationSchema = Type.Number({
 	default: 604_800,
 });
 
+// Secure flag for auth cookies. Defaults to true (fail-safe); local/HTTP
+// environments must set COOKIE_SECURE=false explicitly in their .env.
+export const cookieSecureValidationSchema = Type.Boolean({
+	default: true,
+});
+
 export const redisConnectTimeoutMsValidationSchema = Type.Number({
 	minimum: 100,
 	maximum: 30_000,
@@ -106,6 +112,7 @@ export const envSchema = Type.Object({
 	JWT_ACCESS_SECRET: jwtAccessSecretValidationSchema,
 	ACCESS_TOKEN_TTL_SECONDS: accessTokenTtlValidationSchema,
 	REFRESH_TOKEN_TTL_SECONDS: refreshTokenTtlValidationSchema,
+	COOKIE_SECURE: cookieSecureValidationSchema,
 	SEED_DUMMY_EMPLOYEES: seedDummyEmployeesValidationSchema,
 	SEED_EMPLOYEE_PASSWORD: Type.Optional(seedEmployeePasswordValidationSchema),
 });

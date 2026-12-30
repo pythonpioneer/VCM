@@ -16,6 +16,7 @@ describe('env config', () => {
 	const originalSeedEmployeePassword = process.env.SEED_EMPLOYEE_PASSWORD;
 	const originalJwtAccessSecret = process.env.JWT_ACCESS_SECRET;
 	const originalRedisUrl = process.env.REDIS_URL;
+	const originalCookieSecure = process.env.COOKIE_SECURE;
 
 	beforeEach(() => {
 		vi.resetModules();
@@ -23,6 +24,7 @@ describe('env config', () => {
 		vi.doUnmock('@sinclair/typebox/value');
 		delete process.env.SEED_DUMMY_EMPLOYEES;
 		delete process.env.SEED_EMPLOYEE_PASSWORD;
+		delete process.env.COOKIE_SECURE;
 	});
 
 	afterEach(() => {
@@ -31,6 +33,7 @@ describe('env config', () => {
 		restoreEnv('SEED_EMPLOYEE_PASSWORD', originalSeedEmployeePassword);
 		restoreEnv('JWT_ACCESS_SECRET', originalJwtAccessSecret);
 		restoreEnv('REDIS_URL', originalRedisUrl);
+		restoreEnv('COOKIE_SECURE', originalCookieSecure);
 	});
 
 	it('should terminate via fatal when environment configuration is invalid', async () => {
@@ -119,6 +122,30 @@ describe('env config', () => {
 			expect(details?.some((detail) => detail.includes('SEED_DUMMY_EMPLOYEES'))).toBe(true);
 		},
 	);
+
+	it('defaults COOKIE_SECURE to true when unset', async () => {
+		process.env.NODE_ENV = 'development';
+
+		const { default: fatal } = await import('#/lib/errors/fatal.ts');
+		const { env } = await import('#/config/env/env.ts');
+
+		expect(env.COOKIE_SECURE).toBe(true);
+		expect(fatal).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['true', true],
+		['false', false],
+	] as const)('parses COOKIE_SECURE=%s into %s', async (raw, expected) => {
+		process.env.NODE_ENV = 'production';
+		process.env.COOKIE_SECURE = raw;
+
+		const { default: fatal } = await import('#/lib/errors/fatal.ts');
+		const { env } = await import('#/config/env/env.ts');
+
+		expect(env.COOKIE_SECURE).toBe(expected);
+		expect(fatal).not.toHaveBeenCalled();
+	});
 
 	it('requires SEED_EMPLOYEE_PASSWORD when dummy seeding is enabled', async () => {
 		process.env.NODE_ENV = 'development';

@@ -7,8 +7,10 @@ export const REFRESH_TOKEN_COOKIE = 'vcm_refresh_token';
 
 const BEARER_TOKEN_PATTERN = /^Bearer\s+(\S+)$/i;
 
+// The Secure flag is explicit per-environment configuration (see .env files)
+// rather than derived from NODE_ENV; the schema defaults it to true.
 function isSecureCookie(): boolean {
-	return env.NODE_ENV === 'production' || env.NODE_ENV === 'stage';
+	return env.COOKIE_SECURE;
 }
 
 function baseCookieOptions() {

@@ -61,9 +61,10 @@ DATABASE_URL=postgresql://vcm:vcm@localhost:5432/vcm
 REDIS_URL=redis://localhost:6379
 SEED_DUMMY_EMPLOYEES=true
 SEED_EMPLOYEE_PASSWORD=<dev-only-password-min-7-chars>
+COOKIE_SECURE=false
 ```
 
-`SEED_DUMMY_EMPLOYEES` is optional (default `false`) and only permitted when `NODE_ENV=development`. `SEED_EMPLOYEE_PASSWORD` is required when seeding is enabled and must be at least 7 characters; the local `.env` contains a dev-only value.
+`SEED_DUMMY_EMPLOYEES` is optional (default `false`) and only permitted when `NODE_ENV=development`. `SEED_EMPLOYEE_PASSWORD` is required when seeding is enabled and must be at least 7 characters; the local `.env` contains a dev-only value. `COOKIE_SECURE` controls the `Secure` flag on auth cookies and defaults to `true` (fail-safe); local HTTP development and the compose local override set it to `false` explicitly, while production keeps `true` so cookies are HTTPS-only.
 
 If `.env` is missing, copy it from the example and adjust:
 
@@ -336,7 +337,10 @@ docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml run --rm certbot certonly --webroot -w /var/www/certbot -d <APP_DOMAIN> -d <API_DOMAIN>
 ```
 
+- The bundled web app calls the API through nginx on its own origin at `/api/...`, so browser sessions use first-party cookies without CORS. Keep `VITE_API_URL=/api` in `.env`. The API subdomain (`API_DOMAIN`) remains for mobile clients and direct API access. An absolute `VITE_API_URL` only works if the API also serves that origin; browser requests to `api.<domain>` from `app.<domain>` are treated as cross-origin.
 - `VITE_API_URL` is baked into the web build at image build time; rebuild nginx after changing it.
+- `COOKIE_SECURE` in `.env.production` sets the `Secure` auth-cookie flag explicitly: keep `true` for HTTPS deployments. The local verification override sets `COOKIE_SECURE=false` for plain HTTP.
+- `SEED_DUMMY_EMPLOYEES` is intentionally development-only in env validation. Leave it `false` in `.env.production`; use the local verification override below when you need demo data.
 - Never commit `infrastructure/prod/.env` or `.env.production`.
 
 To verify the full stack locally over plain HTTP without certificates or domains:
@@ -344,8 +348,13 @@ To verify the full stack locally over plain HTTP without certificates or domains
 ```bash
 docker compose -f docker-compose.prod.yml -f docker-compose.local.yml up -d --build
 # Web: http://localhost:8080  API health: http://localhost:8081/health
-docker compose -f docker-compose.prod.yml -f docker-compose.local.yml down -v
 ```
+
+- The local override (`docker-compose.local.yml`) runs the API with `NODE_ENV=development`, enables idempotent dummy seeding using `SEED_EMPLOYEE_PASSWORD` from `.env` (min 8 characters), and sets `COOKIE_SECURE=false` so cookies work over HTTP.
+- The web app calls the API through `http://localhost:8080/api/...`; `http://localhost:8081` remains available for direct API checks such as `/health`, `/docs`, and `/swagger`.
+- Log in with seeded demo accounts (for example `admin@vcm.test`, `warehouse1@vcm.test`, `runner1@vcm.test`) using the `SEED_EMPLOYEE_PASSWORD` value. Seeding runs on every API start and skips existing rows.
+
+Stop the stack with `docker compose -f docker-compose.prod.yml -f docker-compose.local.yml down`; add `-v` only if you want to delete the local compose database volumes.
 
 ## Stopping services
 
