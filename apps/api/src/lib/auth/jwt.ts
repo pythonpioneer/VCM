@@ -1,5 +1,5 @@
-import { env } from '#/config/env/env.ts';
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { env } from '#/config/env/env.ts';
 
 export interface AccessTokenClaims {
 	sub: string;

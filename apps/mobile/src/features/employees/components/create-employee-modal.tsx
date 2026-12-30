@@ -1,15 +1,14 @@
 import {
 	ASSIGNABLE_EMPLOYEE_ROLES,
-	canAssignLocationTypeToRole,
 	type CreateEmployeeFieldErrors,
 	type CreateEmployeeFormValues,
+	canAssignLocationTypeToRole,
 	EMPLOYEE_FORM_LIMITS,
 	EMPLOYEE_ROLE_DESCRIPTIONS,
 	EMPLOYEE_ROLE_LABELS,
 	EMPTY_CREATE_EMPLOYEE_FORM,
 	type Employee,
 	getAssignableEmployeeCodePrefix,
-	isAssignableEmployeeRole,
 	isEmployeeLocationForbidden,
 	isEmployeeLocationRequired,
 	type LocationListItem,
@@ -131,8 +130,13 @@ export function CreateEmployeeModal({
 				return { ...next, locationId: '' };
 			}
 			if (current.locationId !== '') {
-				const selectedLocation = locations.find((location) => location.id === current.locationId);
-				if (selectedLocation === undefined || !canAssignLocationTypeToRole(nextRole, selectedLocation.type)) {
+				const assignedLocation = locations.find(
+					(location) => location.id === current.locationId,
+				);
+				if (
+					assignedLocation === undefined ||
+					!canAssignLocationTypeToRole(nextRole, assignedLocation.type)
+				) {
 					return { ...next, locationId: '' };
 				}
 			}
@@ -140,12 +144,8 @@ export function CreateEmployeeModal({
 		});
 		setSubmitError(undefined);
 		setIsLocationMenuOpen(false);
-		setErrors((current) => {
-			const next = { ...current };
-			delete next.role;
-			delete next.locationId;
-			return next;
-		});
+		// Role and location validation errors no longer apply after a role change.
+		setErrors((current) => ({ ...current, role: undefined, locationId: undefined }));
 	}
 
 	function handleSubmit() {
@@ -246,18 +246,27 @@ export function CreateEmployeeModal({
 								<Text style={styles.label}>Employee code</Text>
 								<View style={styles.codeRow}>
 									<View style={styles.prefixBadge}>
-										<Text style={styles.prefixBadgeText}>{rolePrefix ?? '—'}</Text>
+										<Text style={styles.prefixBadgeText}>
+											{rolePrefix ?? '—'}
+										</Text>
 									</View>
 									<TextInput
 										ref={employeeCodeSuffixRef}
 										style={[
 											styles.input,
 											styles.codeSuffixInput,
-											errors.employeeCodeSuffix !== undefined && styles.inputError,
+											errors.employeeCodeSuffix !== undefined &&
+												styles.inputError,
 										]}
 										value={values.employeeCodeSuffix}
 										onChangeText={(value) =>
-											updateField('employeeCodeSuffix', normalizeEmployeeCodeSuffix(value).replace(/\D/g, ''))
+											updateField(
+												'employeeCodeSuffix',
+												normalizeEmployeeCodeSuffix(value).replace(
+													/\D/g,
+													'',
+												),
+											)
 										}
 										placeholder={rolePrefix ? '001' : 'Select a role first'}
 										placeholderTextColor={colors.placeholder}
@@ -272,7 +281,9 @@ export function CreateEmployeeModal({
 									/>
 								</View>
 								{errors.employeeCodeSuffix !== undefined ? (
-									<Text style={styles.inlineError}>{errors.employeeCodeSuffix}</Text>
+									<Text style={styles.inlineError}>
+										{errors.employeeCodeSuffix}
+									</Text>
 								) : (
 									<Text style={styles.helperText}>
 										{rolePrefix
@@ -420,12 +431,25 @@ export function CreateEmployeeModal({
 									disabled={createEmployee.isPending}
 									accessibilityRole="button"
 									accessibilityLabel="Select role"
-									style={({ pressed }) => [styles.selectTrigger, errors.role !== undefined && styles.inputError, pressed && styles.pressed]}
+									style={({ pressed }) => [
+										styles.selectTrigger,
+										errors.role !== undefined && styles.inputError,
+										pressed && styles.pressed,
+									]}
 								>
-									<Text style={[styles.selectTriggerText, selectedRole === null && styles.selectPlaceholder]}>
-										{selectedRole === null ? 'Select a role' : `${EMPLOYEE_ROLE_LABELS[selectedRole]} (${getAssignableEmployeeCodePrefix(selectedRole)})`}
+									<Text
+										style={[
+											styles.selectTriggerText,
+											selectedRole === null && styles.selectPlaceholder,
+										]}
+									>
+										{selectedRole === null
+											? 'Select a role'
+											: `${EMPLOYEE_ROLE_LABELS[selectedRole]} (${getAssignableEmployeeCodePrefix(selectedRole)})`}
 									</Text>
-									<Text style={styles.selectChevron}>{isRoleMenuOpen ? '▲' : '▼'}</Text>
+									<Text style={styles.selectChevron}>
+										{isRoleMenuOpen ? '▲' : '▼'}
+									</Text>
 								</Pressable>
 								{isRoleMenuOpen && (
 									<View style={styles.optionList} accessibilityRole="radiogroup">
@@ -441,41 +465,107 @@ export function CreateEmployeeModal({
 													disabled={createEmployee.isPending}
 													accessibilityRole="radio"
 													accessibilityLabel={`${EMPLOYEE_ROLE_LABELS[role]} (${getAssignableEmployeeCodePrefix(role)})`}
-													accessibilityState={{ selected, disabled: createEmployee.isPending }}
-													style={({ pressed }) => [styles.option, selected && styles.optionSelected, pressed && !selected && styles.pressed, createEmployee.isPending && styles.disabled]}
+													accessibilityState={{
+														selected,
+														disabled: createEmployee.isPending,
+													}}
+													style={({ pressed }) => [
+														styles.option,
+														selected && styles.optionSelected,
+														pressed && !selected && styles.pressed,
+														createEmployee.isPending && styles.disabled,
+													]}
 												>
-													<View style={[styles.radio, selected && styles.radioSelected]}>{selected && <View style={styles.radioDot} />}</View>
+													<View
+														style={[
+															styles.radio,
+															selected && styles.radioSelected,
+														]}
+													>
+														{selected && (
+															<View style={styles.radioDot} />
+														)}
+													</View>
 													<View style={styles.optionText}>
-														<Text style={[styles.optionLabel, selected && styles.optionLabelSelected]}>{EMPLOYEE_ROLE_LABELS[role]} ({getAssignableEmployeeCodePrefix(role)})</Text>
-														{selected && selectedRoleDescription !== undefined && <Text style={styles.optionDescription}>{selectedRoleDescription}</Text>}
+														<Text
+															style={[
+																styles.optionLabel,
+																selected &&
+																	styles.optionLabelSelected,
+															]}
+														>
+															{EMPLOYEE_ROLE_LABELS[role]} (
+															{getAssignableEmployeeCodePrefix(role)})
+														</Text>
+														{selected &&
+															selectedRoleDescription !==
+																undefined && (
+																<Text
+																	style={styles.optionDescription}
+																>
+																	{selectedRoleDescription}
+																</Text>
+															)}
 													</View>
 												</Pressable>
 											);
 										})}
 									</View>
 								)}
-								{errors.role !== undefined ? <Text style={styles.inlineError}>{errors.role}</Text> : <Text style={styles.helperText}>{selectedRoleDescription ?? 'Choose the access level for this employee.'}</Text>}
+								{errors.role !== undefined ? (
+									<Text style={styles.inlineError}>{errors.role}</Text>
+								) : (
+									<Text style={styles.helperText}>
+										{selectedRoleDescription ??
+											'Choose the access level for this employee.'}
+									</Text>
+								)}
 							</View>
 
 							<View style={styles.field}>
 								<Text style={styles.label}>
 									Primary location{' '}
-									{selectedRole !== null && !locationRequired ? <Text style={styles.optional}>(optional)</Text> : null}
+									{selectedRole !== null && !locationRequired ? (
+										<Text style={styles.optional}>(optional)</Text>
+									) : null}
 								</Text>
 								<Pressable
 									onPress={() => {
 										if (locationForbidden) return;
 										setIsLocationMenuOpen((open) => !open);
 									}}
-									disabled={createEmployee.isPending || isLocationsLoading || locationForbidden}
+									disabled={
+										createEmployee.isPending ||
+										isLocationsLoading ||
+										locationForbidden
+									}
 									accessibilityRole="button"
 									accessibilityLabel="Select primary location"
-									style={({ pressed }) => [styles.selectTrigger, errors.locationId !== undefined && styles.inputError, pressed && !locationForbidden && styles.pressed, (locationForbidden || isLocationsLoading) && styles.disabled]}
+									style={({ pressed }) => [
+										styles.selectTrigger,
+										errors.locationId !== undefined && styles.inputError,
+										pressed && !locationForbidden && styles.pressed,
+										(locationForbidden || isLocationsLoading) &&
+											styles.disabled,
+									]}
 								>
-									<Text style={[styles.selectTriggerText, (selectedLocation === undefined || locationForbidden) && !locationRequired ? styles.selectPlaceholder : undefined]} numberOfLines={1}>
-										{isLocationsLoading ? 'Loading locations…' : locationDisplayValue}
+									<Text
+										style={[
+											styles.selectTriggerText,
+											(selectedLocation === undefined || locationForbidden) &&
+											!locationRequired
+												? styles.selectPlaceholder
+												: undefined,
+										]}
+										numberOfLines={1}
+									>
+										{isLocationsLoading
+											? 'Loading locations…'
+											: locationDisplayValue}
 									</Text>
-									<Text style={styles.selectChevron}>{isLocationMenuOpen ? '▲' : '▼'}</Text>
+									<Text style={styles.selectChevron}>
+										{isLocationMenuOpen ? '▲' : '▼'}
+									</Text>
 								</Pressable>
 								{isLocationMenuOpen && !locationForbidden && (
 									<View style={styles.optionList} accessibilityRole="radiogroup">
@@ -487,13 +577,42 @@ export function CreateEmployeeModal({
 												}}
 												accessibilityRole="radio"
 												accessibilityLabel="No location"
-												accessibilityState={{ selected: values.locationId === '' }}
-												style={({ pressed }) => [styles.option, values.locationId === '' && styles.optionSelected, pressed && values.locationId !== '' && styles.pressed]}
+												accessibilityState={{
+													selected: values.locationId === '',
+												}}
+												style={({ pressed }) => [
+													styles.option,
+													values.locationId === '' &&
+														styles.optionSelected,
+													pressed &&
+														values.locationId !== '' &&
+														styles.pressed,
+												]}
 											>
-												<View style={[styles.radio, values.locationId === '' && styles.radioSelected]}>{values.locationId === '' && <View style={styles.radioDot} />}</View>
+												<View
+													style={[
+														styles.radio,
+														values.locationId === '' &&
+															styles.radioSelected,
+													]}
+												>
+													{values.locationId === '' && (
+														<View style={styles.radioDot} />
+													)}
+												</View>
 												<View style={styles.optionText}>
-													<Text style={[styles.optionLabel, values.locationId === '' && styles.optionLabelSelected]}>No location</Text>
-													<Text style={styles.optionDescription}>Leave unassigned for now.</Text>
+													<Text
+														style={[
+															styles.optionLabel,
+															values.locationId === '' &&
+																styles.optionLabelSelected,
+														]}
+													>
+														No location
+													</Text>
+													<Text style={styles.optionDescription}>
+														Leave unassigned for now.
+													</Text>
 												</View>
 											</Pressable>
 										)}
@@ -509,25 +628,62 @@ export function CreateEmployeeModal({
 													accessibilityRole="radio"
 													accessibilityLabel={`${location.name} (${location.code})`}
 													accessibilityState={{ selected }}
-													style={({ pressed }) => [styles.option, selected && styles.optionSelected, pressed && !selected && styles.pressed]}
+													style={({ pressed }) => [
+														styles.option,
+														selected && styles.optionSelected,
+														pressed && !selected && styles.pressed,
+													]}
 												>
-													<View style={[styles.radio, selected && styles.radioSelected]}>{selected && <View style={styles.radioDot} />}</View>
+													<View
+														style={[
+															styles.radio,
+															selected && styles.radioSelected,
+														]}
+													>
+														{selected && (
+															<View style={styles.radioDot} />
+														)}
+													</View>
 													<View style={styles.optionText}>
-														<Text style={[styles.optionLabel, selected && styles.optionLabelSelected]}>{location.name}</Text>
-														<Text style={styles.optionDescription}>{location.code} · {location.type.replaceAll('_', ' ')}</Text>
+														<Text
+															style={[
+																styles.optionLabel,
+																selected &&
+																	styles.optionLabelSelected,
+															]}
+														>
+															{location.name}
+														</Text>
+														<Text style={styles.optionDescription}>
+															{location.code} ·{' '}
+															{location.type.replaceAll('_', ' ')}
+														</Text>
 													</View>
 												</Pressable>
 											);
 										})}
 										{activeLocations.length === 0 && (
-											<Text style={styles.helperText}>{selectedRole === null ? 'Select a role to see valid locations.' : 'No active locations match this role.'}</Text>
+											<Text style={styles.helperText}>
+												{selectedRole === null
+													? 'Select a role to see valid locations.'
+													: 'No active locations match this role.'}
+											</Text>
 										)}
 									</View>
 								)}
 								{locationsError !== undefined && !locationForbidden && (
-									<View style={styles.inlineErrorBanner} accessibilityRole="alert">
+									<View
+										style={styles.inlineErrorBanner}
+										accessibilityRole="alert"
+									>
 										<Text style={styles.errorBannerText}>{locationsError}</Text>
-										<Pressable onPress={onRetryLocations} disabled={isLocationsLoading} accessibilityRole="button" accessibilityLabel="Retry loading locations" hitSlop={8}>
+										<Pressable
+											onPress={onRetryLocations}
+											disabled={isLocationsLoading}
+											accessibilityRole="button"
+											accessibilityLabel="Retry loading locations"
+											hitSlop={8}
+										>
 											<Text style={styles.bannerAction}>Retry</Text>
 										</Pressable>
 									</View>
@@ -690,7 +846,12 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
 			alignItems: 'center',
 			justifyContent: 'center',
 		},
-		prefixBadgeText: { color: colors.textSecondary, fontSize: 13, fontWeight: '700', letterSpacing: 0.4 },
+		prefixBadgeText: {
+			color: colors.textSecondary,
+			fontSize: 13,
+			fontWeight: '700',
+			letterSpacing: 0.4,
+		},
 		inlineLoading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 		inlineErrorBanner: {
 			flexDirection: 'row',

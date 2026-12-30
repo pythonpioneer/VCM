@@ -481,7 +481,7 @@ export function VehicleList() {
 				}
 				keyboardDismissMode="on-drag"
 			/>
-			{qrVehicle !== undefined && qrVehicle.registrationNumber && (
+			{qrVehicle?.registrationNumber && (
 				<QrCodeModal
 					target={{ kind: 'vehicle', registrationNumber: qrVehicle.registrationNumber }}
 					title={getVehicleName(qrVehicle)}

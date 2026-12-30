@@ -106,7 +106,7 @@ The MVP is designed around these proposed concepts:
 - Vehicle movement history
 - Audit record
 
-*Potential operational locations include:*
+_Potential operational locations include:_
 
 - Procurement point
 - Yard
@@ -115,7 +115,7 @@ The MVP is designed around these proposed concepts:
 - Store
 - Customer
 
-*Medium*
+_Medium_
 
 - Runner
 - Logistic Service (porter)
@@ -161,7 +161,8 @@ This is a starting assumption. Keep lifecycle rules explicit and adjustable. Do 
 
 A custody transfer will happen in a sync manner for example warehouse to store.
 
-*warehouse to store*
+_warehouse to store_
+
 - The current vehicle state shows that
   - vehicle at warehouse-ggn, arrived at x time by y person from z location.
   - and admin can see the vehicle movement history (out of scope for now)
@@ -174,10 +175,10 @@ A custody transfer will happen in a sync manner for example warehouse to store.
 - and then scan the qr code of the runner.
 - Choose destination location.
 - outward request generated.
-- now the runner will scan the qr code of the bike in picking/inward section and 
+- now the runner will scan the qr code of the bike in picking/inward section and
 - now the custody moved to the runner.
 - and now he can deliver the vehicle from one place to another.
-- after reaching to the store-ggn, 
+- after reaching to the store-ggn,
 - the runner will scan the store-ggn vehicle handler qr code in outward or deliverd section
 - and now the deliverd request has generated
 - the vehicle handler can scan the qr code of the bike and
@@ -186,6 +187,7 @@ A custody transfer will happen in a sync manner for example warehouse to store.
 > during the custody transfer (warehouse transferring custody to runner), the runner has to scan the qr code within 10 mins of the transfer request generation. (this way the transfer will always be smooth ans hassle free) 
 
 ### Another flow
+
 Already implemented.
 
 - warehouse handler scans the qr of the vehicle in outward.
@@ -224,7 +226,7 @@ Prioritize a complete end-to-end workflow over a large collection of incomplete 
 > Vehicle tracking should happen on server side (scan the qr and all tracking data fetched and updated)
 > Also take a picture of the vehicle during movement (optional feature)
 
-*Do not consider this for mvp v1*
+_Do not consider this for mvp v1_
 
 12. Page-aware AI assistant.
 13. Minimal operational dashboard where useful.
@@ -830,7 +832,6 @@ A polished, reliable end-to-end workflow is preferred over a feature-heavy but i
 - If background execution is necessary, record the PID and provide a reliable cleanup mechanism.
 
 > If rules clashes then choose the project's configuration files above `AGENTS.md`.
-
 
 # Important rules
 

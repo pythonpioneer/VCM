@@ -104,10 +104,15 @@ export async function getVehicleHistoryById(
 	vehicleId: string,
 	signal?: AbortSignal,
 ): Promise<VehicleHistoryResponse> {
-	const payload = await apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/history`, { signal });
+	const payload = await apiRequest(`/vehicles/${encodeURIComponent(vehicleId)}/history`, {
+		signal,
+	});
 	const parsed = parseVehicleHistoryResponse(payload);
 	if (parsed === null) {
-		throw new ApiError('invalid-response', 'The server returned an unexpected vehicle history.');
+		throw new ApiError(
+			'invalid-response',
+			'The server returned an unexpected vehicle history.',
+		);
 	}
 	return parsed;
 }
@@ -122,7 +127,10 @@ export async function getVehicleHistoryByRegistration(
 	);
 	const parsed = parseVehicleHistoryResponse(payload);
 	if (parsed === null) {
-		throw new ApiError('invalid-response', 'The server returned an unexpected vehicle history.');
+		throw new ApiError(
+			'invalid-response',
+			'The server returned an unexpected vehicle history.',
+		);
 	}
 	return parsed;
 }
@@ -154,4 +162,3 @@ export function getVehicleHistoryErrorMessage(error: unknown): string {
 	}
 	return 'Unable to load custody history right now. Please try again.';
 }
-

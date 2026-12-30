@@ -76,7 +76,7 @@ export function createRedisService(url: string, options?: CreateRedisServiceOpti
 		}
 	}
 
-	async function ensureConnected(options?: {
+	async function ensureConnected(connectOptions?: {
 		bypassCooldown?: boolean;
 		block?: boolean;
 	}): Promise<void> {
@@ -86,7 +86,7 @@ export function createRedisService(url: string, options?: CreateRedisServiceOpti
 		}
 
 		const now = Date.now();
-		if (!options?.bypassCooldown && unavailableUntil > now) {
+		if (!connectOptions?.bypassCooldown && unavailableUntil > now) {
 			throw new Error('Redis is temporarily unavailable');
 		}
 
@@ -119,7 +119,7 @@ export function createRedisService(url: string, options?: CreateRedisServiceOpti
 				});
 		}
 
-		if (options?.block === false) {
+		if (connectOptions?.block === false) {
 			// Avoid blocking request latency on Redis outages; background connect
 			// updates cooldown state and cache callers fall back to DB.
 			void connectPromise.catch(() => undefined);

@@ -42,7 +42,6 @@ describe('resolveRequiredHttpUrl', () => {
 			'not-a-url',
 			'javascript:alert(1)',
 			'ftp://example.com/app',
-			// biome-ignore lint/security/noSecrets: invalid URL input used to verify credential rejection.
 			'https://user:pass@example.com/app',
 		]) {
 			expect(() => resolveRequiredHttpUrl('NEXT_PUBLIC_SITE_URL', invalid)).toThrow(

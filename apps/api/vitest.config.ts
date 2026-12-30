@@ -15,10 +15,8 @@ export default defineConfig({
 		include: ['src/**/__tests__/**/*.test.ts'],
 		env: {
 			NODE_ENV: 'test',
-			// biome-ignore lint/security/noSecrets: local test-only connection string for in-process tests.
 			DATABASE_URL: testDatabaseUrl,
 			REDIS_URL: 'redis://localhost:6379',
-			// biome-ignore lint/security/noSecrets: test-only signing key for in-process auth tests.
 			JWT_ACCESS_SECRET: 'test-only-jwt-access-secret-at-least-32-chars',
 			// In-process tests run over plain HTTP; production sets this true.
 			COOKIE_SECURE: 'false',

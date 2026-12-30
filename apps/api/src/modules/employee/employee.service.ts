@@ -143,7 +143,10 @@ export async function createEmployee(
 	const locationId = typeof input.locationId === 'string' ? input.locationId.trim() : '';
 	if (isEmployeeLocationForbidden(input.role)) {
 		if (locationId.length > 0) {
-			throw new HttpError(StatusCode.BAD_REQUEST, 'Runner employees cannot be assigned a location');
+			throw new HttpError(
+				StatusCode.BAD_REQUEST,
+				'Runner employees cannot be assigned a location',
+			);
 		}
 	} else if (locationId.length === 0) {
 		if (isEmployeeLocationRequired(input.role)) {
@@ -155,7 +158,10 @@ export async function createEmployee(
 			throw new HttpError(StatusCode.BAD_REQUEST, 'Location not found or inactive');
 		}
 		if (!canAssignLocationTypeToRole(input.role, location.type)) {
-			throw new HttpError(StatusCode.BAD_REQUEST, 'Selected location is not valid for this role');
+			throw new HttpError(
+				StatusCode.BAD_REQUEST,
+				'Selected location is not valid for this role',
+			);
 		}
 	}
 
