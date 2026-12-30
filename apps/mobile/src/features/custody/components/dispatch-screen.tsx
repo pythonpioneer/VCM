@@ -8,7 +8,6 @@ import {
 	HANDOVER_TTL_SECONDS,
 	type Handover,
 	type HandoverMedium,
-	isDispatchEligibleVehicle,
 	LOGISTIC_SERVICE_VEHICLE_NUMBER_MAX_LENGTH,
 	normalizeScannedId,
 	parseDispatchVehicleIdentifier,
@@ -30,7 +29,6 @@ import { useEmployees } from '@/features/employees/hooks/use-employees';
 import { useLocations } from '@/features/locations/hooks/use-locations';
 import { getLocationsErrorMessage } from '@/features/locations/services/location.service';
 import { useVehicles } from '@/features/vehicles/hooks/use-vehicles';
-import { getVehicleListErrorMessage } from '@/features/vehicles/services/vehicle.service';
 import { useTheme } from '@/theme/theme-provider';
 import { useCreateHandover } from '../hooks/use-custody';
 import { getDispatchErrorMessage, isCustodyExpiryError } from '../services/custody.service';
@@ -72,7 +70,6 @@ export function DispatchScreen() {
 	const [errors, setErrors] = useState<DispatchFieldErrors>({});
 	const [submitError, setSubmitError] = useState<string | undefined>(undefined);
 	const [submitted, setSubmitted] = useState<Handover | null>(null);
-	const [vehiclePickSearch, setVehiclePickSearch] = useState('');
 	const createHandover = useCreateHandover();
 	const vehiclesQuery = useVehicles({});
 	const locationsQuery = useLocations();
@@ -102,27 +99,6 @@ export function DispatchScreen() {
 		[locations, sourceLocationId],
 	);
 	const selectedDestination = locations.find((location) => location.id === destinationId);
-	const eligibleVehicles = useMemo(
-		() => vehicles.filter((vehicle) => isDispatchEligibleVehicle(vehicle, employee)),
-		[vehicles, employee],
-	);
-	const pickedVehicles = useMemo(() => {
-		const search = vehiclePickSearch.trim().toLowerCase();
-		const filtered = search
-			? eligibleVehicles.filter((vehicle) =>
-					[
-						vehicle.brand,
-						vehicle.model,
-						vehicle.vehicleCode,
-						vehicle.registrationNumber ?? '',
-					]
-						.join(' ')
-						.toLowerCase()
-						.includes(search),
-				)
-			: eligibleVehicles;
-		return filtered.slice(0, PICKER_ROW_LIMIT);
-	}, [eligibleVehicles, vehiclePickSearch]);
 	const sourceLocationName = sourceLocationId
 		? (locations.find((location) => location.id === sourceLocationId)?.name ?? sourceLocationId)
 		: undefined;
@@ -259,8 +235,7 @@ export function DispatchScreen() {
 						<View style={styles.card}>
 							<Text style={styles.sectionTitle}>1. Vehicle</Text>
 							<Text style={styles.hintText}>
-								Scan the vehicle QR, enter its UUID or RC number, or pick a vehicle
-								below.
+								Scan the vehicle QR or enter its UUID or RC number.
 							</Text>
 							<QrScannerField
 								label="Vehicle QR / RC number"
@@ -289,81 +264,10 @@ export function DispatchScreen() {
 								</View>
 							) : parsedVehicleIdentifier !== null && !vehiclesQuery.isLoading ? (
 								<Text style={styles.hintText} accessibilityLiveRegion="polite">
-									This vehicle is not in your eligible list. The server will
+									This vehicle is not in your loaded vehicle list. The server will
 									validate it when you dispatch.
 								</Text>
 							) : null}
-
-							<Text style={styles.label}>Pick an eligible vehicle (optional)</Text>
-							<TextInput
-								style={styles.input}
-								value={vehiclePickSearch}
-								onChangeText={setVehiclePickSearch}
-								placeholder="Filter by name, code, or registration…"
-								placeholderTextColor={colors.placeholder}
-								autoCapitalize="none"
-								autoCorrect={false}
-								editable={!isPending && !vehiclesQuery.isLoading}
-								accessibilityLabel="Filter eligible vehicles"
-							/>
-							{vehiclesQuery.isLoading ? (
-								<View
-									style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}
-								>
-									<ActivityIndicator size="small" color={colors.accent} />
-									<Text style={styles.hintText}>Loading vehicles…</Text>
-								</View>
-							) : vehiclesQuery.isError && vehiclesQuery.data === undefined ? (
-								<View style={styles.errorBanner} accessibilityRole="alert">
-									<Text style={styles.errorBannerText}>
-										{getVehicleListErrorMessage(vehiclesQuery.error)}
-									</Text>
-									<Pressable
-										onPress={() => {
-											vehiclesQuery.refetch().catch(() => undefined);
-										}}
-										accessibilityRole="button"
-										accessibilityLabel="Retry loading vehicles"
-										hitSlop={8}
-									>
-										<Text style={styles.bannerAction}>Retry</Text>
-									</Pressable>
-								</View>
-							) : pickedVehicles.length === 0 ? (
-								<Text style={styles.hintText}>
-									No eligible vehicles to pick from.
-								</Text>
-							) : (
-								pickedVehicles.map((vehicle) => {
-									const selected = vehicle.id === matchedVehicle?.id;
-									return (
-										<Pressable
-											key={vehicle.id}
-											onPress={() => {
-												setVehicleIdentifier(vehicle.id);
-												clearFieldError('vehicleIdentifier');
-											}}
-											disabled={isPending}
-											accessibilityRole="button"
-											accessibilityLabel={`Select vehicle ${getVehicleName(vehicle)}`}
-											accessibilityState={{ selected, disabled: isPending }}
-											style={({ pressed }) => [
-												styles.optionRow,
-												selected && styles.optionRowSelected,
-												pressed && !isPending && styles.pressed,
-											]}
-										>
-											<Text style={styles.optionTitle}>
-												{getVehicleName(vehicle)} ({vehicle.vehicleCode})
-											</Text>
-											<Text style={styles.optionSub}>
-												{vehicle.currentLocationName ?? 'At a location'} ·{' '}
-												{VEHICLE_STATUS_LABELS[vehicle.status]}
-											</Text>
-										</Pressable>
-									);
-								})
-							)}
 						</View>
 
 						<View style={styles.card}>
