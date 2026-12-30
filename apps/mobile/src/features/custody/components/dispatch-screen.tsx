@@ -13,7 +13,7 @@ import {
 	parseDispatchVehicleIdentifier,
 	VEHICLE_STATUS_LABELS,
 } from '@vcm/shared/contracts';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
 	ActivityIndicator,
 	KeyboardAvoidingView,
@@ -25,23 +25,16 @@ import {
 	View,
 } from 'react-native';
 import { useAuthSession } from '@/features/auth/hooks/use-auth-session';
-import { useEmployees } from '@/features/employees/hooks/use-employees';
 import { useLocations } from '@/features/locations/hooks/use-locations';
 import { getLocationsErrorMessage } from '@/features/locations/services/location.service';
 import { useVehicles } from '@/features/vehicles/hooks/use-vehicles';
 import { useTheme } from '@/theme/theme-provider';
 import { useCreateHandover } from '../hooks/use-custody';
 import { getDispatchErrorMessage, isCustodyExpiryError } from '../services/custody.service';
-import {
-	ExpiryCountdown,
-	formatDateTime,
-	formatLocationType,
-	useCustodyStyles,
-} from './custody-ui';
+import { ExpiryCountdown, formatDateTime, useCustodyStyles } from './custody-ui';
+import { LocationPickerField } from './location-picker-field';
 import { QrScannerField } from './qr-scanner-field';
-
-const SEARCH_DEBOUNCE_MS = 300;
-const PICKER_ROW_LIMIT = 12;
+import { RunnerPickerField } from './runner-picker-field';
 
 function getVehicleName(vehicle: {
 	brand: string;
@@ -98,7 +91,7 @@ export function DispatchScreen() {
 		() => getEligibleDestinations(locations, sourceLocationId),
 		[locations, sourceLocationId],
 	);
-	const selectedDestination = locations.find((location) => location.id === destinationId);
+	const selectedDestination = destinations.find((location) => location.id === destinationId);
 	const sourceLocationName = sourceLocationId
 		? (locations.find((location) => location.id === sourceLocationId)?.name ?? sourceLocationId)
 		: undefined;
@@ -302,35 +295,17 @@ export function DispatchScreen() {
 							) : destinations.length === 0 ? (
 								<Text style={styles.hintText}>No eligible destinations.</Text>
 							) : (
-								destinations.map((location) => {
-									const selected = location.id === destinationId;
-									return (
-										<Pressable
-											key={location.id}
-											onPress={() => {
-												setDestinationId(location.id);
-												clearFieldError('destinationLocationId');
-											}}
-											disabled={isPending}
-											accessibilityRole="button"
-											accessibilityLabel={`Select destination ${location.name}`}
-											accessibilityState={{ selected, disabled: isPending }}
-											style={({ pressed }) => [
-												styles.optionRow,
-												selected && styles.optionRowSelected,
-												pressed && !isPending && styles.pressed,
-											]}
-										>
-											<Text style={styles.optionTitle}>
-												{location.name} ({location.code})
-											</Text>
-											<Text style={styles.optionSub}>
-												{formatLocationType(location.type)}
-												{selected ? ' · Selected' : ''}
-											</Text>
-										</Pressable>
-									);
-								})
+								<LocationPickerField
+									value={selectedDestination}
+									locations={destinations}
+									onSelect={(location) => {
+										setDestinationId(location.id);
+										clearFieldError('destinationLocationId');
+									}}
+									placeholder="Choose destination"
+									disabled={isPending}
+									accessibilityLabel="Choose destination location"
+								/>
 							)}
 							{errors.destinationLocationId ? (
 								<Text style={styles.inlineError} accessibilityRole="alert">
@@ -391,13 +366,15 @@ export function DispatchScreen() {
 							{medium === 'RUNNER' ? (
 								<>
 									{canPickRunner && (
-										<RunnerDirectoryPicker
+										<RunnerPickerField
 											value={runnerId}
+											selectedLabel={runnerLabel}
 											onSelect={(id, label) => {
 												setRunnerId(id);
 												setRunnerLabel(label);
 												clearFieldError('runnerId');
 											}}
+											disabled={isPending}
 										/>
 									)}
 									<QrScannerField
@@ -411,7 +388,7 @@ export function DispatchScreen() {
 										error={errors.runnerId}
 										hint={
 											canPickRunner
-												? 'Scan the runner QR, or pick a runner from the directory above.'
+												? 'Scan the runner QR, or choose a runner from the directory.'
 												: 'Scan the runner QR badge or paste the runner ID. The employee directory is not available for your role.'
 										}
 										placeholder="Runner ID (UUID)"
@@ -593,84 +570,4 @@ export function DispatchScreen() {
 			</View>
 		);
 	}
-}
-
-/**
- * Directory runner picker for ADMIN/OM sessions only. It is mounted
- * conditionally so location-employee sessions never call GET /employees.
- */
-function RunnerDirectoryPicker({
-	value,
-	onSelect,
-}: {
-	value: string;
-	onSelect: (id: string, label: string) => void;
-}) {
-	const { colors } = useTheme();
-	const styles = useCustodyStyles();
-	const [searchInput, setSearchInput] = useState('');
-	const [debouncedSearch, setDebouncedSearch] = useState('');
-
-	useEffect(() => {
-		const timer = setTimeout(() => setDebouncedSearch(searchInput.trim()), SEARCH_DEBOUNCE_MS);
-		return () => clearTimeout(timer);
-	}, [searchInput]);
-
-	const employeesQuery = useEmployees(debouncedSearch ? { search: debouncedSearch } : {});
-	const runners = (employeesQuery.data?.employees ?? [])
-		.filter((item) => item.role === 'RUNNER' && item.isActive)
-		.slice(0, PICKER_ROW_LIMIT);
-
-	return (
-		<View style={{ gap: 8 }}>
-			<Text style={styles.label}>Choose a runner (optional)</Text>
-			<TextInput
-				style={styles.input}
-				value={searchInput}
-				onChangeText={setSearchInput}
-				placeholder="Search runners by name or email…"
-				placeholderTextColor={colors.placeholder}
-				autoCapitalize="none"
-				autoCorrect={false}
-				accessibilityLabel="Search runners"
-			/>
-			{employeesQuery.isLoading ? (
-				<View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-					<ActivityIndicator size="small" color={colors.accent} />
-					<Text style={styles.hintText}>Loading runners…</Text>
-				</View>
-			) : employeesQuery.isError && employeesQuery.data === undefined ? (
-				<Text style={styles.inlineError} accessibilityRole="alert">
-					Runner directory unavailable. Scan the runner QR instead.
-				</Text>
-			) : runners.length === 0 ? (
-				<Text style={styles.hintText}>No active runners found.</Text>
-			) : (
-				runners.map((runner) => {
-					const selected = runner.id === value;
-					return (
-						<Pressable
-							key={runner.id}
-							onPress={() =>
-								onSelect(runner.id, `${runner.name} (${runner.employeeCode})`)
-							}
-							accessibilityRole="button"
-							accessibilityLabel={`Select runner ${runner.name}`}
-							accessibilityState={{ selected }}
-							style={({ pressed }) => [
-								styles.optionRow,
-								selected && styles.optionRowSelected,
-								pressed && styles.pressed,
-							]}
-						>
-							<Text style={styles.optionTitle}>{runner.name}</Text>
-							<Text style={styles.optionSub}>
-								{runner.employeeCode} · {runner.email}
-							</Text>
-						</Pressable>
-					);
-				})
-			)}
-		</View>
-	);
 }

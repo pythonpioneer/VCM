@@ -26,12 +26,8 @@ import { getVehicleListErrorMessage } from '@/features/vehicles/services/vehicle
 import { useTheme } from '@/theme/theme-provider';
 import { useDropoffHandover } from '../hooks/use-custody';
 import { getDropoffErrorMessage } from '../services/custody.service';
-import {
-	ExpiryCountdown,
-	formatDateTime,
-	formatLocationType,
-	useCustodyStyles,
-} from './custody-ui';
+import { ExpiryCountdown, formatDateTime, useCustodyStyles } from './custody-ui';
+import { LocationPickerField } from './location-picker-field';
 import { QrScannerField } from './qr-scanner-field';
 
 function getVehicleName(vehicle: {
@@ -275,35 +271,18 @@ export function DropoffScreen() {
 					) : destinations.length === 0 ? (
 						<Text style={styles.hintText}>No eligible destinations.</Text>
 					) : (
-						destinations.map((location) => {
-							const selected = location.id === scannedLocationId;
-							return (
-								<Pressable
-									key={location.id}
-									onPress={() => {
-										setLocationId(location.id);
-										setFieldError(undefined);
-									}}
-									disabled={isPending}
-									accessibilityRole="button"
-									accessibilityLabel={`Select destination ${location.name}`}
-									accessibilityState={{ selected, disabled: isPending }}
-									style={({ pressed }) => [
-										styles.optionRow,
-										selected && styles.optionRowSelected,
-										pressed && !isPending && styles.pressed,
-									]}
-								>
-									<Text style={styles.optionTitle}>
-										{location.name} ({location.code})
-									</Text>
-									<Text style={styles.optionSub}>
-										{formatLocationType(location.type)}
-										{selected ? ' · Selected' : ''}
-									</Text>
-								</Pressable>
-							);
-						})
+						<LocationPickerField
+							value={selectedDestination}
+							locations={destinations}
+							onSelect={(location) => {
+								setLocationId(location.id);
+								setFieldError(undefined);
+								setSubmitError(undefined);
+							}}
+							placeholder="Choose destination"
+							disabled={isPending}
+							accessibilityLabel="Choose destination location"
+						/>
 					)}
 
 					{selectedDestination ? (
