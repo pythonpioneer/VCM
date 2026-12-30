@@ -154,7 +154,6 @@ describe('refresh route', () => {
 				(args: RefreshTokenFindUniqueArgs) => Promise<unknown>
 			>(async () => {
 				if (scenario === 'unknown') {
-					// biome-ignore lint/nursery/noNull: repository returns null for unknown hashes.
 					return null;
 				}
 				return createStoredRefreshToken({

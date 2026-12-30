@@ -43,7 +43,6 @@ describe('resolveRemoteDownloadUrl', () => {
 			'not-a-url',
 			'http://downloads.vcm.example/app.apk',
 			'ftp://downloads.vcm.example/app.apk',
-			// biome-ignore lint/security/noSecrets: invalid URL input used to verify credential rejection.
 			'https://user:pass@downloads.vcm.example/app.apk',
 		]) {
 			expect(resolveRemoteDownloadUrl(value)).toBeUndefined();

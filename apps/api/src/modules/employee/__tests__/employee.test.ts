@@ -29,10 +29,8 @@ const employeeRow = {
 	name: 'Rajesh Menon',
 	email: 'admin@vcm.test',
 	passwordHash: 'test-password-hash-must-not-leak',
-	// biome-ignore lint/nursery/noNull: optional employee phone is stored as SQL NULL.
 	phone: null,
 	role: EmployeeRole.ADMIN,
-	// biome-ignore lint/nursery/noNull: global-role employees have no assigned location.
 	locationId: null,
 	isActive: true,
 	createdAt: new Date('2026-12-25T00:00:00.000Z'),
@@ -44,12 +42,9 @@ const publicEmployee = {
 	employeeCode: employeeRow.employeeCode,
 	name: employeeRow.name,
 	email: employeeRow.email,
-	// biome-ignore lint/nursery/noNull: expected response preserves nullable phone.
 	phone: null,
 	role: EmployeeRole.ADMIN,
-	// biome-ignore lint/nursery/noNull: expected response preserves nullable locationId.
 	locationId: null,
-	// biome-ignore lint/nursery/noNull: expected response preserves nullable location name.
 	locationName: null,
 	isActive: true,
 	createdAt: '2026-12-25T00:00:00.000Z',
@@ -512,7 +507,6 @@ describe('employee routes', () => {
 describe('create employee route', () => {
 	const locationId = '44444444-4444-4444-8444-444444444444';
 	const password = 'test-password-123';
-	// biome-ignore lint/security/noSecrets: fictional test phone number.
 	const phone = '+919876543211';
 	const createdEmployee = {
 		id: '33333333-3333-4333-8333-333333333333',

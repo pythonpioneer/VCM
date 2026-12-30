@@ -30,7 +30,6 @@ export interface AuthResult extends AuthTokens {
 // Valid Argon2id hash used only to equalize verification cost for unknown or
 // inactive accounts, preventing account enumeration via response timing.
 const DUMMY_PASSWORD_HASH =
-	// biome-ignore lint/security/noSecrets: fixed non-secret timing-equalization hash.
 	'$argon2id$v=19$m=19456,t=2,p=1$tjQKfRIUoB4GfrXQLhpF0A$VNG9yADJWc3qBkx5pnmyc87wgz0KVGWlgRY8_afaCo4';
 
 function toAuthEmployeeProfile(employee: AuthEmployeeProfile): AuthEmployeeProfile {

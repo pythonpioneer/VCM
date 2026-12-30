@@ -764,7 +764,7 @@ export function VehicleList() {
 				</div>
 			)}
 
-			{qrVehicle !== undefined && qrVehicle.registrationNumber && (
+			{qrVehicle?.registrationNumber && (
 				<QrCodeDialog
 					target={{ kind: 'vehicle', registrationNumber: qrVehicle.registrationNumber }}
 					title={getVehicleName(qrVehicle)}

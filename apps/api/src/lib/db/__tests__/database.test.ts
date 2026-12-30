@@ -53,6 +53,7 @@ describe('createDatabaseService', () => {
 		expect(disconnectDatabaseClient).toHaveBeenCalledWith({ kind: 'db-client' });
 	});
 
+	// biome-ignore lint/suspicious/noSkippedTests: simulates a never-resolving DB probe; kept skipped to avoid hanging test runs.
 	it.skip('returns down when database ping hangs', { timeout: 200 }, async () => {
 		pingDatabase.mockReturnValueOnce(
 			new Promise(() => {

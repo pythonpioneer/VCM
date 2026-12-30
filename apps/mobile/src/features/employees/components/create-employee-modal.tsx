@@ -130,12 +130,12 @@ export function CreateEmployeeModal({
 				return { ...next, locationId: '' };
 			}
 			if (current.locationId !== '') {
-				const selectedLocation = locations.find(
+				const assignedLocation = locations.find(
 					(location) => location.id === current.locationId,
 				);
 				if (
-					selectedLocation === undefined ||
-					!canAssignLocationTypeToRole(nextRole, selectedLocation.type)
+					assignedLocation === undefined ||
+					!canAssignLocationTypeToRole(nextRole, assignedLocation.type)
 				) {
 					return { ...next, locationId: '' };
 				}
