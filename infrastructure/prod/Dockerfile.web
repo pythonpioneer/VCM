@@ -1,8 +1,17 @@
+# Build context is the repository root (.dockerignore excludes env files and
+# build artifacts). CI builds this image and pushes it to
+# ghcr.io/pythonpioneer/vcm-web:<git-sha>; the production host only pulls it.
+
 FROM node:24-alpine AS builder
 WORKDIR /app
 
+# Skip Git hook installation during dependency installation.
+ENV HUSKY=0
+
+# Match the pnpm version pinned in the root package.json.
 RUN corepack enable && corepack prepare pnpm@10.34.9 --activate
 
+# Copy workspace manifests only so the dependency layer caches across source changes.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json ./apps/web/package.json
 COPY packages/config/package.json ./packages/config/package.json
@@ -14,18 +23,18 @@ COPY packages/config ./packages/config
 COPY packages/shared ./packages/shared
 COPY apps/web ./apps/web
 
-# Vite inlines VITE_* variables at build time; apps/web reads VITE_API_URL.
-ARG VITE_API_URL
+# Vite inlines VITE_* variables at build time. /api keeps browser requests
+# same-origin through nginx so auth cookies remain first-party.
+ARG VITE_API_URL=/api
 ENV VITE_API_URL=$VITE_API_URL
 
 RUN pnpm --filter @vcm/web build
 
-# Nginx setup
 FROM nginx:1.27-alpine AS runner
+
 COPY --from=builder /app/apps/web/dist /usr/share/nginx/html
-# Mounted at /etc/nginx/templates so the nginx entrypoint can substitute the
-# APP_DOMAIN/API_DOMAIN values at container start.
+# Mounted at /etc/nginx/templates so the nginx entrypoint substitutes
+# APP_DOMAIN and API_DOMAIN at container start.
 COPY infrastructure/prod/nginx.conf /etc/nginx/templates/default.conf.template
 
 EXPOSE 80 443
-CMD ["nginx", "-g", "daemon off;"]

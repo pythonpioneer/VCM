@@ -1,4 +1,20 @@
+# Production deployment stack for a single EC2 host.
+#
+# Images are built and pushed to GHCR by .github/workflows/cd.yml on merges to
+# the production branch. This host only pulls and runs immutable image tags.
+#
+# Always invoke Compose with the single production env file:
+#   docker compose --env-file .env.production -f docker-compose.prod.yml pull
+#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d
+# Changing .env.production requires recreating the affected containers.
 name: vcm-prod
+
+# Keep container logs bounded so a noisy service cannot fill the host disk.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
   postgres:
@@ -13,6 +29,7 @@ services:
       - vcm_postgres_data:/var/lib/postgresql/data
     networks:
       - internal
+    logging: *default-logging
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
       interval: 10s
@@ -23,11 +40,14 @@ services:
     image: redis:8-alpine
     container_name: vcm-prod-redis
     restart: unless-stopped
+    # AOF keeps the vehicle cache warm across restarts; Redis data is
+    # reconstructible from PostgreSQL if the volume is ever lost.
     command: [ "redis-server", "--appendonly", "yes" ]
     volumes:
       - vcm_redis_data:/data
     networks:
       - internal
+    logging: *default-logging
     healthcheck:
       test: [ "CMD", "redis-cli", "ping" ]
       interval: 10s
@@ -35,13 +55,10 @@ services:
       retries: 5
 
   # One-off service that applies committed Prisma migrations before the API
-  # starts; exits after the migrations complete.
+  # starts; exits after migrations complete. Uses the same image as the API so
+  # schema and application code always come from the same commit.
   migrate:
-    image: vcm-api:prod
-    pull_policy: never
-    build:
-      context: ../..
-      dockerfile: infrastructure/prod/Dockerfile.api
+    image: ghcr.io/pythonpioneer/vcm-api:${IMAGE_TAG:?IMAGE_TAG is required in .env.production}
     restart: "no"
     env_file:
       - .env.production
@@ -50,14 +67,11 @@ services:
         condition: service_healthy
     networks:
       - internal
+    logging: *default-logging
     command: [ "pnpm", "--filter", "@vcm/database", "db:migrate:deploy" ]
 
   api:
-    image: vcm-api:prod
-    pull_policy: never
-    build:
-      context: ../..
-      dockerfile: infrastructure/prod/Dockerfile.api
+    image: ghcr.io/pythonpioneer/vcm-api:${IMAGE_TAG:?IMAGE_TAG is required in .env.production}
     container_name: vcm-prod-api
     restart: unless-stopped
     env_file:
@@ -71,6 +85,7 @@ services:
         condition: service_completed_successfully
     networks:
       - internal
+    logging: *default-logging
     stop_grace_period: 15s
     healthcheck:
       # Readiness endpoint checks both PostgreSQL and Redis connectivity.
@@ -86,14 +101,13 @@ services:
       retries: 5
       start_period: 20s
 
+  # The web image bundles the built React SPA, nginx template, and nginx
+  # configuration (see Dockerfile.web), so deployments stay immutable and the
+  # host does not need a checked-out repository. nginx is the only service
+  # publishing ports to the host and proxies /api/ to the API service over the
+  # internal Compose network.
   nginx:
-    image: vcm-web:prod
-    pull_policy: never
-    build:
-      context: ../..
-      dockerfile: infrastructure/prod/Dockerfile.web
-      args:
-        VITE_API_URL: ${VITE_API_URL:-/api}
+    image: ghcr.io/pythonpioneer/vcm-web:${IMAGE_TAG:?IMAGE_TAG is required in .env.production}
     container_name: vcm-prod-nginx
     restart: unless-stopped
     environment:
@@ -106,7 +120,6 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./nginx.conf:/etc/nginx/templates/default.conf.template:ro
       - certbot_www:/var/www/certbot:ro
       - certbot_conf:/etc/letsencrypt:ro
     depends_on:
@@ -114,16 +127,18 @@ services:
         condition: service_healthy
     networks:
       - internal
+    logging: *default-logging
 
-  # Manual helper for issuing/renewing certificates; never started by `up`.
+  # Helper for issuing/renewing certificates; never started by `up`.
   # Example:
-  # docker compose -f docker-compose.prod.yml --profile certbot run --rm certbot certonly --webroot -w /var/www/certbot -d $APP_DOMAIN -d $API_DOMAIN
+  # docker compose --env-file .env.production -f docker-compose.prod.yml run --rm certbot certonly --webroot -w /var/www/certbot -d $APP_DOMAIN -d $API_DOMAIN
   certbot:
     image: certbot/certbot:latest
     container_name: vcm-prod-certbot
     volumes:
       - certbot_www:/var/www/certbot
       - certbot_conf:/etc/letsencrypt
+    logging: *default-logging
     profiles: [ "certbot" ]
 
 volumes:
