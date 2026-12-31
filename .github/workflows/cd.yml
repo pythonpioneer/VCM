@@ -18,8 +18,10 @@ name: CD
 #   GHCR pull access: public packages, or `docker login ghcr.io` once on the host
 #   x86_64 host (images are built for linux/amd64)
 on:
+  pull_request:
+    branches: [ production ]
   push:
-    branches: [production]
+    branches: [ production ]
 
 permissions:
   contents: read
