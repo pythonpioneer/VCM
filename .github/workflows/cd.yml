@@ -1,22 +1,5 @@
 name: CD
 
-# Deploys the production branch to the single EC2 Docker host.
-#
-# Flow:
-#   verify -> build & push immutable GHCR images (tag = git SHA) -> deploy
-#
-# Required GitHub Environment ("production") secrets:
-#   EC2_HOST            Public IP/DNS of the EC2 host
-#   EC2_USER            SSH user that can run docker compose (e.g. ubuntu)
-#   EC2_SSH_KEY         Private key for EC2_USER (no passphrase)
-#   EC2_SSH_KNOWN_HOSTS Output of ssh-keyscan for the host (prevents MITM)
-#
-# Host prerequisites (created by the EC2 bootstrap step):
-#   /opt/vcm/.env.production  Runtime env file (chmod 600)
-#   /opt/vcm writable by EC2_USER
-#   docker compose plugin available to EC2_USER
-#   GHCR pull access: public packages, or `docker login ghcr.io` once on the host
-#   x86_64 host (images are built for linux/amd64)
 on:
   pull_request:
     branches: [ production ]
@@ -26,8 +9,6 @@ on:
 permissions:
   contents: read
 
-# Never run two production deploys at once; queue the newer one instead of
-# cancelling an in-flight deployment.
 concurrency:
   group: production-deploy
   cancel-in-progress: false
@@ -71,6 +52,9 @@ jobs:
 
   build-and-push:
     name: Build & push (${{ matrix.name }})
+    # Pull requests only run verification; only a push to production may
+    # publish images or touch the production host.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/production'
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -118,6 +102,9 @@ jobs:
 
   deploy:
     name: Deploy to EC2
+    # Never deploy unmerged PR code; production deployments happen only on
+    # pushes to the production branch.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/production'
     needs: build-and-push
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -218,18 +205,17 @@ jobs:
           # deliberately upgraded.
           "${compose[@]}" pull migrate api nginx
 
-          # Ensure data stores are healthy before running schema migrations.
           "${compose[@]}" up -d --wait --wait-timeout 120 postgres redis
 
-          # Run migrations once with the new image before replacing the API.
-          "${compose[@]}" run --rm --no-deps migrate
+          # -T and </dev/null stop `compose run` from inheriting stdin, which is
+          # the SSH heredoc still being read by `bash -s`; otherwise it consumes
+          # the rest of the deploy script and the job exits 0 before API/nginx.
+          "${compose[@]}" run --rm --no-deps -T migrate < /dev/null
 
-          # Replace API first and wait for its healthcheck, then nginx.
           "${compose[@]}" up -d --no-deps --wait --wait-timeout 180 api
           "${compose[@]}" up -d --remove-orphans --no-deps --wait --wait-timeout 60 nginx
           "${compose[@]}" ps
 
-          # Verify TLS and the app through nginx's local HTTPS listener.
           APP_DOMAIN="$(sed -n 's/^APP_DOMAIN=//p' .env.production | head -n 1)"
           API_DOMAIN="$(sed -n 's/^API_DOMAIN=//p' .env.production | head -n 1)"
           if command -v curl >/dev/null 2>&1; then
