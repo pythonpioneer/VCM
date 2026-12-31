@@ -1,0 +1,242 @@
+name: CD
+
+# Deploys the production branch to the single EC2 Docker host.
+#
+# Flow:
+#   verify -> build & push immutable GHCR images (tag = git SHA) -> deploy
+#
+# Required GitHub Environment ("production") secrets:
+#   EC2_HOST            Public IP/DNS of the EC2 host
+#   EC2_USER            SSH user that can run docker compose (e.g. ubuntu)
+#   EC2_SSH_KEY         Private key for EC2_USER (no passphrase)
+#   EC2_SSH_KNOWN_HOSTS Output of ssh-keyscan for the host (prevents MITM)
+#
+# Host prerequisites (created by the EC2 bootstrap step):
+#   /opt/vcm/.env.production  Runtime env file (chmod 600)
+#   /opt/vcm writable by EC2_USER
+#   docker compose plugin available to EC2_USER
+#   GHCR pull access: public packages, or `docker login ghcr.io` once on the host
+#   x86_64 host (images are built for linux/amd64)
+on:
+  push:
+    branches: [production]
+
+permissions:
+  contents: read
+
+# Never run two production deploys at once; queue the newer one instead of
+# cancelling an in-flight deployment.
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HUSKY: "0"
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm --filter @vcm/database db:generate
+
+      - name: Lint & Format (Biome)
+        run: pnpm run quality:check
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Run tests
+        run: pnpm run test:ci
+
+  build-and-push:
+    name: Build & push (${{ matrix.name }})
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: api
+            image: ghcr.io/pythonpioneer/vcm-api
+            dockerfile: infrastructure/prod/Dockerfile.api
+            build_args: ""
+          - name: web
+            image: ghcr.io/pythonpioneer/vcm-web
+            dockerfile: infrastructure/prod/Dockerfile.web
+            build_args: VITE_API_URL=/api
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ${{ matrix.name }} image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          # Matches the x86_64 EC2 host. Build for arm64 instead if using Graviton.
+          platforms: linux/amd64
+          push: true
+          tags: ${{ matrix.image }}:${{ github.sha }}
+          build-args: ${{ matrix.build_args }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  deploy:
+    name: Deploy to EC2
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    env:
+      DEPLOY_PATH: /opt/vcm
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Validate required secrets
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_SSH_KNOWN_HOSTS: ${{ secrets.EC2_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          for name in EC2_HOST EC2_USER EC2_SSH_KEY EC2_SSH_KNOWN_HOSTS; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing production environment secret: ${name}"
+              exit 1
+            fi
+          done
+
+      - name: Configure SSH
+        env:
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_SSH_KNOWN_HOSTS: ${{ secrets.EC2_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$EC2_SSH_KEY" > "$HOME/.ssh/vcm_deploy_key"
+          chmod 600 "$HOME/.ssh/vcm_deploy_key"
+          printf '%s\n' "$EC2_SSH_KNOWN_HOSTS" > "$HOME/.ssh/vcm_known_hosts"
+          chmod 600 "$HOME/.ssh/vcm_known_hosts"
+
+      - name: Upload production Compose file
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        run: |
+          set -euo pipefail
+          scp \
+            -i "$HOME/.ssh/vcm_deploy_key" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/vcm_known_hosts" \
+            -o ConnectTimeout=15 \
+            infrastructure/prod/docker-compose.prod.yml \
+            "${EC2_USER}@${EC2_HOST}:${DEPLOY_PATH}/docker-compose.prod.yml.tmp"
+
+      - name: Pull images, migrate, and restart services
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        run: |
+          set -euo pipefail
+          ssh \
+            -i "$HOME/.ssh/vcm_deploy_key" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/vcm_known_hosts" \
+            -o ConnectTimeout=15 \
+            "${EC2_USER}@${EC2_HOST}" \
+            "env IMAGE_TAG=${GITHUB_SHA} DEPLOY_PATH=${DEPLOY_PATH} bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd "$DEPLOY_PATH"
+
+          : "${IMAGE_TAG:?IMAGE_TAG is required}"
+          if [[ ! "$IMAGE_TAG" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Invalid IMAGE_TAG: expected a 40-character lowercase git SHA" >&2
+            exit 1
+          fi
+
+          if [[ ! -f .env.production ]]; then
+            echo "Missing ${DEPLOY_PATH}/.env.production; provision it before deploying" >&2
+            exit 1
+          fi
+
+          mv docker-compose.prod.yml.tmp docker-compose.prod.yml
+
+          # Record the deployed tag so manual compose commands and rollbacks use
+          # the same immutable image set. Never print the env file contents.
+          chmod 600 .env.production
+          if grep -q '^IMAGE_TAG=' .env.production; then
+            sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=${IMAGE_TAG}/" .env.production
+          else
+            printf '\nIMAGE_TAG=%s\n' "$IMAGE_TAG" >> .env.production
+          fi
+
+          compose=(docker compose --env-file .env.production -f docker-compose.prod.yml)
+          "${compose[@]}" config --quiet
+
+          # Pull only app images here; stateful base images stay pinned until
+          # deliberately upgraded.
+          "${compose[@]}" pull migrate api nginx
+
+          # Ensure data stores are healthy before running schema migrations.
+          "${compose[@]}" up -d --wait --wait-timeout 120 postgres redis
+
+          # Run migrations once with the new image before replacing the API.
+          "${compose[@]}" run --rm --no-deps migrate
+
+          # Replace API first and wait for its healthcheck, then nginx.
+          "${compose[@]}" up -d --no-deps --wait --wait-timeout 180 api
+          "${compose[@]}" up -d --remove-orphans --no-deps --wait --wait-timeout 60 nginx
+          "${compose[@]}" ps
+
+          # Verify TLS and the app through nginx's local HTTPS listener.
+          APP_DOMAIN="$(sed -n 's/^APP_DOMAIN=//p' .env.production | head -n 1)"
+          API_DOMAIN="$(sed -n 's/^API_DOMAIN=//p' .env.production | head -n 1)"
+          if command -v curl >/dev/null 2>&1; then
+            curl -fsS --max-time 10 --retry 5 --retry-delay 3 --retry-connrefused \
+              --resolve "${API_DOMAIN}:443:127.0.0.1" "https://${API_DOMAIN}/health" >/dev/null
+            curl -fsS --max-time 10 --retry 5 --retry-delay 3 --retry-connrefused \
+              --resolve "${APP_DOMAIN}:443:127.0.0.1" "https://${APP_DOMAIN}/" >/dev/null
+            echo "Smoke checks passed for ${APP_DOMAIN} and ${API_DOMAIN}"
+          else
+            echo "curl not installed on host; skipped HTTPS smoke checks" >&2
+          fi
+          REMOTE
