@@ -1,8 +1,6 @@
 name: CD
 
 on:
-  pull_request:
-    branches: [ production ]
   push:
     branches: [ production ]
 
@@ -52,9 +50,6 @@ jobs:
 
   build-and-push:
     name: Build & push (${{ matrix.name }})
-    # Pull requests only run verification; only a push to production may
-    # publish images or touch the production host.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/production'
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -102,9 +97,6 @@ jobs:
 
   deploy:
     name: Deploy to EC2
-    # Never deploy unmerged PR code; production deployments happen only on
-    # pushes to the production branch.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/production'
     needs: build-and-push
     runs-on: ubuntu-latest
     timeout-minutes: 20
