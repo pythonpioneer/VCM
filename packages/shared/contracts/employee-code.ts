@@ -49,10 +49,7 @@ export function getExpectedEmployeeCodePrefix(employeeCode: string): string | nu
 	return employeeCode.slice(0, separatorIndex).toUpperCase();
 }
 
-export function isEmployeeCodePrefixAllowedForRole(
-	prefix: string,
-	role: EmployeeRole,
-): boolean {
+export function isEmployeeCodePrefixAllowedForRole(prefix: string, role: EmployeeRole): boolean {
 	return prefix.toUpperCase() === EMPLOYEE_CODE_PREFIX_BY_ROLE[role];
 }
 

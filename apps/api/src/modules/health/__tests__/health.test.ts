@@ -153,6 +153,7 @@ describe('health routes', () => {
 		}
 	});
 
+	// biome-ignore lint/suspicious/noSkippedTests: simulates a never-resolving DB probe; kept skipped to avoid hanging test runs.
 	it.skip('should return service unavailable when database health check hangs', {
 		timeout: 200,
 	}, async () => {

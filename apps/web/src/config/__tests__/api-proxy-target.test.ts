@@ -16,7 +16,6 @@ describe('resolveApiProxyTarget', () => {
 		for (const invalid of [
 			'not-a-url',
 			'ftp://api.vcm.test',
-			// biome-ignore lint/security/noSecrets: invalid URL input used to verify credential rejection.
 			'https://user:pass@api.vcm.test',
 		]) {
 			expect(() => resolveApiProxyTarget(invalid)).toThrow('Invalid API_PROXY_TARGET');

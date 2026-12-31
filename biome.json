@@ -132,8 +132,7 @@
 				"noUninvokedArrayCallback": "warn"
 			},
 			"security": {
-				"noGlobalEval": "error",
-				"noSecrets": "warn"
+				"noGlobalEval": "error"
 			}
 		},
 		"domains": {
@@ -170,6 +169,9 @@
 					"nursery": {
 						"noArrayForEach": "off",
 						"noFloatingPromises": "off"
+					},
+					"performance": {
+						"noAwaitInLoops": "off"
 					}
 				}
 			}

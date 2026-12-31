@@ -8,10 +8,12 @@
 			(() => {
 				try {
 					const stored = localStorage.getItem('vcm-theme');
-					const dark = stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+					const dark = stored ? stored === 'dark' : globalThis.matchMedia('(prefers-color-scheme: dark)').matches;
 					document.documentElement.classList.toggle('dark', dark);
 					document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-				} catch {}
+				} catch {
+					// Storage may be unavailable (private mode, blocked cookies); keep the default theme.
+				}
 			})();
 		</script>
 	</head>

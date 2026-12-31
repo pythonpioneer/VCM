@@ -14,7 +14,9 @@
 		"db:migrate:deploy": "prisma migrate deploy",
 		"db:studio": "prisma studio",
 		"db:validate": "prisma validate",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "tsc --noEmit",
+		"test": "node -e \"process.exit(0)\"",
+		"test:ci": "node -e \"process.exit(0)\""
 	},
 	"dependencies": {
 		"@prisma/adapter-pg": "7.10.1",

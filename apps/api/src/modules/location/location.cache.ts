@@ -78,14 +78,20 @@ export async function readLocationListCache(
 		try {
 			parsed = JSON.parse(cached);
 		} catch {
-			logger.warn({ cacheKey: LOCATION_LIST_CACHE_KEY }, 'Discarding malformed location list cache entry');
+			logger.warn(
+				{ cacheKey: LOCATION_LIST_CACHE_KEY },
+				'Discarding malformed location list cache entry',
+			);
 			await redis.client.del(LOCATION_LIST_CACHE_KEY);
 			return null;
 		}
 
 		const result = parseLocationListResult(parsed);
 		if (result === null) {
-			logger.warn({ cacheKey: LOCATION_LIST_CACHE_KEY }, 'Discarding malformed location list cache entry');
+			logger.warn(
+				{ cacheKey: LOCATION_LIST_CACHE_KEY },
+				'Discarding malformed location list cache entry',
+			);
 			await redis.client.del(LOCATION_LIST_CACHE_KEY);
 			return null;
 		}

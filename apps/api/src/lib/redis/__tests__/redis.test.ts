@@ -143,10 +143,14 @@ describe('createRedisService', () => {
 		vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
 		try {
 			client.connect.mockRejectedValueOnce(new Error('connection refused'));
-			const service = createRedisService('redis://localhost:6379', { unavailableCooldownMs: 5000 });
+			const service = createRedisService('redis://localhost:6379', {
+				unavailableCooldownMs: 5000,
+			});
 
 			await expect(service.ensureConnected()).rejects.toThrow('connection refused');
-			await expect(service.ensureConnected()).rejects.toThrow('Redis is temporarily unavailable');
+			await expect(service.ensureConnected()).rejects.toThrow(
+				'Redis is temporarily unavailable',
+			);
 			expect(client.connect).toHaveBeenCalledTimes(1);
 
 			await expect(service.checkHealth()).resolves.toEqual({ status: ServiceStatus.UP });
@@ -197,10 +201,14 @@ describe('createRedisService', () => {
 		vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
 		try {
 			client.connect.mockRejectedValueOnce(new Error('connection refused'));
-			const service = createRedisService('redis://localhost:6379', { unavailableCooldownMs: 5000 });
+			const service = createRedisService('redis://localhost:6379', {
+				unavailableCooldownMs: 5000,
+			});
 
 			await expect(service.ensureConnected()).rejects.toThrow('connection refused');
-			await expect(service.ensureConnected()).rejects.toThrow('Redis is temporarily unavailable');
+			await expect(service.ensureConnected()).rejects.toThrow(
+				'Redis is temporarily unavailable',
+			);
 
 			expect(client.connect).toHaveBeenCalledTimes(1);
 
@@ -218,7 +226,9 @@ describe('createRedisService', () => {
 		vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
 		try {
 			client.connect.mockRejectedValueOnce(new Error('connection refused'));
-			const service = createRedisService('redis://localhost:6379', { unavailableCooldownMs: 5000 });
+			const service = createRedisService('redis://localhost:6379', {
+				unavailableCooldownMs: 5000,
+			});
 
 			await expect(service.ensureConnected()).rejects.toThrow('connection refused');
 			await expect(service.checkHealth()).resolves.toEqual({ status: ServiceStatus.UP });

@@ -171,12 +171,8 @@ export function CreateEmployeeDialog({
 			return next;
 		});
 		setSubmitError(undefined);
-		setErrors((current) => {
-			const next = { ...current };
-			delete next.role;
-			delete next.locationId;
-			return next;
-		});
+		// Role and location validation errors no longer apply after a role change.
+		setErrors((current) => ({ ...current, role: undefined, locationId: undefined }));
 	}
 
 	function handleSubmit(event: FormEvent<HTMLFormElement>) {

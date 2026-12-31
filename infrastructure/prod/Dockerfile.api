@@ -1,10 +1,17 @@
+# Build context is the repository root (.dockerignore excludes env files and
+# build artifacts). CI builds this image and pushes it to
+# ghcr.io/pythonpioneer/vcm-api:<git-sha>; the production host only pulls it.
+
 FROM node:24-alpine AS deps
 WORKDIR /app
 
-# Match pinned pnpm version from root package.json
+# Skip Git hook installation during dependency installation.
+ENV HUSKY=0
+
+# Match the pnpm version pinned in the root package.json.
 RUN corepack enable && corepack prepare pnpm@10.34.9 --activate
 
-# Copy Required info
+# Copy workspace manifests only so the dependency layer caches across source changes.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json ./apps/api/package.json
 COPY packages/config/package.json ./packages/config/package.json
@@ -13,37 +20,36 @@ COPY packages/shared/package.json ./packages/shared/package.json
 
 RUN pnpm install --frozen-lockfile
 
-# Production runner
 FROM node:24-alpine AS runner
 WORKDIR /app
+
 ENV NODE_ENV=production
+# Keep corepack's prepared pnpm cache under a root-owned readable path so the
+# non-root runtime user (migrate command) never downloads pnpm at container start.
+ENV COREPACK_HOME=/usr/local/share/corepack
 
 RUN apk add --no-cache openssl \
 	&& corepack enable \
 	&& corepack prepare pnpm@10.34.9 --activate
 
-# Copy dependencies and workspace links installed in the deps stage
+# Copy the installed workspace dependencies and their pnpm links.
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=deps /app/packages/database/node_modules ./packages/database/node_modules
 COPY --from=deps /app/packages/shared/node_modules ./packages/shared/node_modules
 
-# Copy source code needed by @vcm/api at runtime
+# Copy only workspace packages required by the API at runtime and migration time.
 COPY package.json pnpm-workspace.yaml ./
 COPY packages/config ./packages/config
 COPY packages/shared ./packages/shared
 COPY packages/database ./packages/database
 COPY apps/api ./apps/api
 
-# Prisma config resolves DATABASE_URL at CLI time; generate does not connect to
-# the database, so a placeholder satisfies config validation during the build.
-ARG DATABASE_URL=postgresql://build:build@localhost:5432/build
-ENV DATABASE_URL=$DATABASE_URL
+# Prisma config requires DATABASE_URL even for generate, which does not connect
+# to a database. Pass a placeholder only to this step so none survives in runtime env.
+RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @vcm/database db:generate
 
-# Generate Prisma client
-RUN pnpm --filter @vcm/database db:generate
-
-# Run as non-root user for security
+# Run as the unprivileged user baked into the official Node image.
 USER node
 
 WORKDIR /app/apps/api

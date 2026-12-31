@@ -15,7 +15,9 @@ describe('RBAC role permissions', () => {
 
 	it('allows only ADMIN to create employees', () => {
 		for (const role of Object.values(EmployeeRole)) {
-			expect(hasPermission(role, Permission.EMPLOYEE_CREATE)).toBe(role === EmployeeRole.ADMIN);
+			expect(hasPermission(role, Permission.EMPLOYEE_CREATE)).toBe(
+				role === EmployeeRole.ADMIN,
+			);
 		}
 	});
 });

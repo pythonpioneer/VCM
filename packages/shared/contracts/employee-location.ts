@@ -36,6 +36,9 @@ export function getAllowedLocationTypesForRole(role: EmployeeRole): readonly Loc
 	return ALLOWED_LOCATION_TYPES_BY_ROLE[role];
 }
 
-export function canAssignLocationTypeToRole(role: EmployeeRole, locationType: LocationType): boolean {
+export function canAssignLocationTypeToRole(
+	role: EmployeeRole,
+	locationType: LocationType,
+): boolean {
 	return (ALLOWED_LOCATION_TYPES_BY_ROLE[role] as readonly LocationType[]).includes(locationType);
 }

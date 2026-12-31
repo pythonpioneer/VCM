@@ -33,4 +33,3 @@ export function useVehicleHistoryByRegistration(registrationNumber: string | und
 		staleTime: 30_000,
 	});
 }
-

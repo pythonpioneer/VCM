@@ -261,7 +261,10 @@ export function parseCreateEmployeeForm(
 	) {
 		errors.employeeCodeSuffix = 'Enter a numeric employee code (numbers only).';
 	} else if (isAssignableEmployeeRole(values.role)) {
-		const composed = composeEmployeeCode(getAssignableEmployeeCodePrefix(values.role), employeeCodeSuffix);
+		const composed = composeEmployeeCode(
+			getAssignableEmployeeCodePrefix(values.role),
+			employeeCodeSuffix,
+		);
 		if (composed.length > EMPLOYEE_CODE_MAX_LENGTH) {
 			errors.employeeCodeSuffix = `Employee code must be at most ${EMPLOYEE_CODE_MAX_LENGTH} characters.`;
 		}
@@ -313,7 +316,10 @@ export function parseCreateEmployeeForm(
 		employeeCodeSuffix,
 	);
 	if (!isEmployeeCodeAllowedForRole(employeeCode, values.role)) {
-		return { ok: false, errors: { ...errors, employeeCodeSuffix: 'Enter a valid employee code.' } };
+		return {
+			ok: false,
+			errors: { ...errors, employeeCodeSuffix: 'Enter a valid employee code.' },
+		};
 	}
 
 	return {
