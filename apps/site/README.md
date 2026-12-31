@@ -26,12 +26,17 @@ All public URLs come exclusively from `apps/site/.env`; there are no hardcoded U
 
 The Android download resolves in this order: `MOBILE_APP_DOWNLOAD_URL` (HTTPS only, no credentials) then `public/downloads/vcm-mobile.apk` (non-empty file). If neither exists, the page shows an availability notice. Static hosting platforms may reject very large files; prefer a remote APK URL in that case.
 
-## Cloudflare Pages
+## Cloudflare Workers (static assets)
 
+The site deploys as a Workers Builds project with static assets; no Worker script or server runtime is used.
+
+- Worker name: must match `name` in `apps/site/wrangler.jsonc` (`vcm-site`).
 - Build command: `pnpm --filter @vcm/site build`
-- Output directory: `apps/site/out`
-- Set `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_WEB_APP_URL`, `NEXT_PUBLIC_API_DOCS_URL`, and optionally `MOBILE_APP_DOWNLOAD_URL` in the Pages project environment.
-- `public/_headers` is copied to `out/_headers` and applies security and cache headers on Cloudflare Pages.
+- Deploy command: `cd apps/site && npx wrangler deploy`
+- Set `NODE_VERSION=24`, `PNPM_VERSION=10.34.9`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_WEB_APP_URL`, `NEXT_PUBLIC_API_DOCS_URL`, and optionally `MOBILE_APP_DOWNLOAD_URL` in the Worker build environment (Production and Preview).
+- `apps/site/wrangler.jsonc` uploads `apps/site/out` and serves `404.html` for unknown paths.
+- `public/_headers` is copied to `out/_headers` and applies security and cache headers on Workers static assets.
+- Attach the custom domain under the Worker's **Settings → Domains & Routes**.
 
 ## Structure
 
