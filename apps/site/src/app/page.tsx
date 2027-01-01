@@ -6,6 +6,7 @@ import {
 	ArrowRightIcon,
 	CheckIcon,
 	CodeIcon,
+	GitHubIcon,
 	MapPinIcon,
 	QrIcon,
 	RouteIcon,
@@ -16,7 +17,7 @@ import { decisions, faqs, pillars, transportModes, workflowSteps } from '@/conte
 import { formatDate } from '@/lib/format-date';
 import { serializeJsonLd } from '@/lib/json-ld';
 import { buildPageMetadata } from '@/lib/metadata';
-import { siteConfig, siteDescription, siteName, siteTitle } from '@/lib/site-config';
+import { githubUrl, siteConfig, siteDescription, siteName, siteTitle } from '@/lib/site-config';
 
 export const metadata: Metadata = buildPageMetadata({
 	title: siteTitle,
@@ -455,6 +456,10 @@ export default function HomePage() {
 							<ExternalLink href={siteConfig.apiDocsUrl} className="btn-outline">
 								<CodeIcon className="h-4 w-4" />
 								Browse API docs
+							</ExternalLink>
+							<ExternalLink href={githubUrl} className="btn-outline" showIcon={false}>
+								<GitHubIcon className="h-4 w-4" />
+								View source on GitHub
 							</ExternalLink>
 						</div>
 					</div>

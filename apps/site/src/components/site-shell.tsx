@@ -2,9 +2,9 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { ExternalLink } from '@/components/external-link';
-import { DownloadIcon } from '@/components/icons';
+import { DownloadIcon, GitHubIcon } from '@/components/icons';
 import { SiteNav } from '@/components/site-nav';
-import { siteConfig } from '@/lib/site-config';
+import { githubUrl, siteConfig } from '@/lib/site-config';
 
 const footerLinks = [
 	{ href: '/architecture', label: 'Architecture' },
@@ -123,6 +123,16 @@ export function SiteShell({ children }: { children: ReactNode }) {
 										>
 											Android app
 										</Link>
+									</li>
+									<li>
+										<ExternalLink
+											href={githubUrl}
+											showIcon={false}
+											className="inline-flex items-center gap-1.5 text-ink-light transition-colors hover:text-brand-text focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+										>
+											<GitHubIcon className="h-4 w-4" />
+											GitHub
+										</ExternalLink>
 									</li>
 								</ul>
 							</nav>
