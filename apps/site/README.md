@@ -26,29 +26,35 @@ All public URLs come exclusively from `apps/site/.env`; there are no hardcoded U
 
 The Android download resolves in this order: `MOBILE_APP_DOWNLOAD_URL` (HTTPS only, no credentials) then `public/downloads/vcm-mobile.apk` (non-empty file). If neither exists, the page shows an availability notice. Static hosting platforms may reject very large files; prefer a remote APK URL in that case.
 
-## Cloudflare Pages (Direct Upload)
+## Cloudflare Pages
 
-The site deploys as a Pages project using Direct Upload (not Git integration), built locally or in CI. `apps/site/wrangler.jsonc` sets the Pages project name (`vcm-site`) and output directory (`./out`).
+The site deploys as a Cloudflare Pages project. `apps/site/wrangler.jsonc` sets the Pages project name (`vcm-artnhrk`) and output directory (`./out`).
+
+### GitHub Pages build
+
+Connect the repository with the Cloudflare Workers and Pages GitHub app and configure the Pages project:
+
+- Root directory: `/`
+- Build command: `pnpm --filter @vcm/site build`
+- Build output directory: `apps/site/out`
+- Production branch: `production`
+- Build variables: all `NEXT_PUBLIC_*` values from the production `.env` (they are inlined at build time), plus `NODE_VERSION=24`
+
+### Manual Direct Upload
 
 ```bash
-# Public URLs are inlined at build time, so build with production values.
-NEXT_PUBLIC_SITE_URL=https://vcm.artnhrk.dev \
-NEXT_PUBLIC_WEB_APP_URL=https://app.vcm.artnhrk.dev \
-NEXT_PUBLIC_API_DOCS_URL=https://api.vcm.artnhrk.dev/docs \
+# Build with production values, then deploy from apps/site so Wrangler reads wrangler.jsonc.
 pnpm --filter @vcm/site build
-
-# First time only: authenticate and create the project.
-npx wrangler login
-npx wrangler pages project create vcm-site --production-branch production
-
-# Deploy from apps/site so Wrangler reads wrangler.jsonc.
 cd apps/site
-npx wrangler pages deploy --branch production
+npx wrangler login   # first time only
+npx wrangler pages deploy out --project-name=vcm-artnhrk --branch production
+npx wrangler pages deployment list --project-name=vcm-artnhrk
 ```
 
 - `public/_headers` is copied to `out/_headers` and applies security and cache headers on Pages.
-- Attach `vcm.artnhrk.dev` under the Pages project's **Custom domains** settings first, then create a `CNAME` at Spaceship for `vcm` pointing to `vcm-site.pages.dev`. No Cloudflare nameserver change is needed for a subdomain.
-- Deployments are manual or CI-driven; Direct Upload projects cannot be converted to Git integration later.
+- Attach `vcm.artnhrk.dev` under the Pages project's **Custom domains** settings, then point the Spaceship `CNAME` record for `vcm` to the project's `pages.dev` hostname.
+- Local builds read `apps/site/.env.production` automatically. Cloudflare builds need the same values configured in the Pages project's **Variables and Secrets** settings.
+- Pages Direct Upload projects cannot be converted to Git integration; create a new Pages project if the existing project has no Git repository connected.
 
 ## Structure
 
