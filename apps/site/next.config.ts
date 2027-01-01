@@ -3,7 +3,7 @@ import type { NextConfig } from 'next';
 const nextConfig: NextConfig = {
 	poweredByHeader: false,
 	reactStrictMode: true,
-	// Cloudflare Workers static assets serves the exported files from `out/`.
+	// Cloudflare Pages serves the exported static files from `out/`.
 	output: 'export',
 	// Static export has no Next.js image optimizer; the site ships no raster images.
 	images: {

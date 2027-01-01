@@ -26,17 +26,29 @@ All public URLs come exclusively from `apps/site/.env`; there are no hardcoded U
 
 The Android download resolves in this order: `MOBILE_APP_DOWNLOAD_URL` (HTTPS only, no credentials) then `public/downloads/vcm-mobile.apk` (non-empty file). If neither exists, the page shows an availability notice. Static hosting platforms may reject very large files; prefer a remote APK URL in that case.
 
-## Cloudflare Workers (static assets)
+## Cloudflare Pages (Direct Upload)
 
-The site deploys as a Workers Builds project with static assets; no Worker script or server runtime is used.
+The site deploys as a Pages project using Direct Upload (not Git integration), built locally or in CI. `apps/site/wrangler.jsonc` sets the Pages project name (`vcm-site`) and output directory (`./out`).
 
-- Worker name: must match `name` in `apps/site/wrangler.jsonc` (`vcm-site`).
-- Build command: `pnpm --filter @vcm/site build`
-- Deploy command: `cd apps/site && npx wrangler deploy`
-- Set `NODE_VERSION=24`, `PNPM_VERSION=10.34.9`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_WEB_APP_URL`, `NEXT_PUBLIC_API_DOCS_URL`, and optionally `MOBILE_APP_DOWNLOAD_URL` in the Worker build environment (Production and Preview).
-- `apps/site/wrangler.jsonc` uploads `apps/site/out` and serves `404.html` for unknown paths.
-- `public/_headers` is copied to `out/_headers` and applies security and cache headers on Workers static assets.
-- Attach the custom domain under the Worker's **Settings → Domains & Routes**.
+```bash
+# Public URLs are inlined at build time, so build with production values.
+NEXT_PUBLIC_SITE_URL=https://app.vcm.artnhrk.dev \
+NEXT_PUBLIC_WEB_APP_URL=https://... \
+NEXT_PUBLIC_API_DOCS_URL=https://.../docs \
+pnpm --filter @vcm/site build
+
+# First time only: authenticate and create the project.
+npx wrangler login
+npx wrangler pages project create vcm-site --production-branch production
+
+# Deploy from apps/site so Wrangler reads wrangler.jsonc.
+cd apps/site
+npx wrangler pages deploy --branch production
+```
+
+- `public/_headers` is copied to `out/_headers` and applies security and cache headers on Pages.
+- Attach `app.vcm.artnhrk.dev` under the Pages project's **Custom domains** settings first, then create a `CNAME` at Spaceship for `app.vcm` pointing to `<project>.pages.dev`. No Cloudflare nameserver change is needed for a subdomain.
+- Deployments are manual or CI-driven; Direct Upload projects cannot be converted to Git integration later.
 
 ## Structure
 
