@@ -4,15 +4,14 @@ import Link from 'next/link';
 import { ArrowRightIcon } from '@/components/icons';
 import { getArticles } from '@/content/articles';
 import { formatDate } from '@/lib/format-date';
+import { buildPageMetadata } from '@/lib/metadata';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
 	title: 'Engineering notes',
 	description:
-		'First-person notes on server-side vehicle custody, database invariants, QR security, append-only history, and transfer expiry.',
-	alternates: {
-		canonical: '/articles',
-	},
-};
+		'First-person notes on server-side vehicle custody, transactional invariants, QR security, append-only history, and transfer expiry.',
+	path: '/articles',
+});
 
 export default function ArticlesPage() {
 	const articles = getArticles();
@@ -35,7 +34,7 @@ export default function ArticlesPage() {
 				{articles.map((article) => (
 					<article key={article.slug} className="card flex flex-col p-8">
 						<div className="flex flex-wrap items-center gap-3 text-xs text-muted">
-							<span className="rounded-full bg-brand-tint px-3 py-1 font-semibold text-brand">
+							<span className="rounded-full bg-brand-tint px-3 py-1 font-semibold text-brand-text">
 								{article.section}
 							</span>
 							<time dateTime={article.publishedAt}>

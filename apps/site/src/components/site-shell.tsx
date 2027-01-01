@@ -2,11 +2,12 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { ExternalLink } from '@/components/external-link';
-import { DownloadIcon } from '@/components/icons';
+import { DownloadIcon, GitHubIcon } from '@/components/icons';
 import { SiteNav } from '@/components/site-nav';
-import { siteConfig } from '@/lib/site-config';
+import { githubUrl, siteConfig } from '@/lib/site-config';
 
 const footerLinks = [
+	{ href: '/architecture', label: 'Architecture' },
 	{ href: '/articles', label: 'Engineering notes' },
 	{ href: '/download', label: 'Get the app' },
 ] as const;
@@ -85,7 +86,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
 										<li key={link.href}>
 											<Link
 												href={link.href}
-												className="text-ink-light transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+												className="text-ink-light transition-colors hover:text-brand-text focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
 											>
 												{link.label}
 											</Link>
@@ -102,7 +103,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
 									<li>
 										<ExternalLink
 											href={siteConfig.webAppUrl}
-											className="inline-flex items-center gap-1.5 text-ink-light transition-colors hover:text-brand"
+											className="inline-flex items-center gap-1.5 text-ink-light transition-colors hover:text-brand-text"
 										>
 											Web app
 										</ExternalLink>
@@ -110,7 +111,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
 									<li>
 										<ExternalLink
 											href={siteConfig.apiDocsUrl}
-											className="inline-flex items-center gap-1.5 text-ink-light transition-colors hover:text-brand"
+											className="inline-flex items-center gap-1.5 text-ink-light transition-colors hover:text-brand-text"
 										>
 											API docs
 										</ExternalLink>
@@ -118,10 +119,20 @@ export function SiteShell({ children }: { children: ReactNode }) {
 									<li>
 										<Link
 											href="/download"
-											className="text-ink-light transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+											className="text-ink-light transition-colors hover:text-brand-text focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
 										>
 											Android app
 										</Link>
+									</li>
+									<li>
+										<ExternalLink
+											href={githubUrl}
+											showIcon={false}
+											className="inline-flex items-center gap-1.5 text-ink-light transition-colors hover:text-brand-text focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+										>
+											<GitHubIcon className="h-4 w-4" />
+											GitHub
+										</ExternalLink>
 									</li>
 								</ul>
 							</nav>

@@ -52,9 +52,15 @@ npx wrangler pages deploy --branch production
 
 ## Structure
 
-- `src/app/page.tsx` — landing page and project overview
-- `src/app/articles/` — engineering notes list and static article pages
-- `src/app/download/page.tsx` — web app, APK, and API docs entry points
-- `src/content/articles.ts` — article content
-- `src/lib/site-config.ts` — validated public link configuration
-- `src/lib/downloads.ts` — Android APK resolution
+- `src/app/page.tsx` - landing page composition backed by typed content in `src/content/home.ts`
+- `src/app/architecture/` - static architecture overview and detail routes (`domain`, `workflows`, `security`, `operations`)
+- `src/app/articles/` - engineering notes list and statically generated article pages
+- `src/app/download/page.tsx` - web app, APK, and API docs entry points
+- `src/content/document.ts` - shared typed block model for paragraphs, lists, steps, tables, callouts, code, diagrams, and internal links
+- `src/content/architecture.ts`, `src/content/articles.ts` - structured content rendered by server components
+- `src/components/document-blocks.tsx`, `src/components/architecture-diagram.tsx` - rich-block renderer and accessible SVG diagrams
+- `src/components/site-nav.tsx`, `src/components/site-shell.tsx`, `src/components/theme-toggle.tsx` - responsive navigation, keyboard-safe mobile drawer, and theme controls
+- `src/lib/site-config.ts` - validated public link configuration
+- `src/lib/metadata.ts`, `src/lib/json-ld.ts` - canonical, Open Graph, Twitter, and safe JSON-LD builders
+- `src/lib/theme.ts` - system-aware, cross-tab theme store with guarded storage access
+- `src/lib/downloads.ts` - Android APK resolution

@@ -5,6 +5,8 @@
 @theme {
 	--color-brand: #d23657;
 	--color-brand-strong: #b52a48;
+	/* Accessible small-text accents. The fill brand is too dark for dark surfaces and too light on tinted surfaces. */
+	--color-brand-text: var(--brand-text);
 	--color-brand-tint: var(--brand-tint);
 	--color-ink: var(--ink);
 	--color-ink-light: var(--ink-light);
@@ -15,7 +17,9 @@
 	--color-surface-soft: var(--surface-soft);
 	--color-surface-tint: var(--surface-tint);
 	--color-tertiary: var(--tertiary);
-	--color-link: #5b93ff;
+	--color-link: var(--link);
+	/* Fixed dark surface for the closing call to action so it stays legible in both themes. */
+	--color-cta: #1b1b20;
 	--color-success: #52c41a;
 	--color-error: #f23a3a;
 	--color-mint: var(--mint);
@@ -39,7 +43,7 @@
 		color-scheme: light;
 		--ink: #1b1b20;
 		--ink-light: #484852;
-		--muted: #73737f;
+		--muted: #696975;
 		--line: #ece3e6;
 		--line-soft: #f5edef;
 		--surface: #ffffff;
@@ -47,6 +51,8 @@
 		--surface-tint: #fff2f5;
 		--tertiary: #f9e9ed;
 		--brand-tint: #d2365714;
+		--brand-text: #b52a48;
+		--link: #1a57bd;
 		--mint: #c6f0df;
 		--warning-bg: #fff7e6;
 		--warning-border: #ffe1a8;
@@ -66,6 +72,8 @@
 		--surface-tint: #21181b;
 		--tertiary: #2a2023;
 		--brand-tint: #d2365726;
+		--brand-text: #ff9db4;
+		--link: #8fb8ff;
 		--mint: #1f3a32;
 		--warning-bg: #2a2114;
 		--warning-border: #5a4320;
@@ -129,14 +137,31 @@
 	}
 
 	.btn-link {
-		@apply inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-link transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand;
+		@apply inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-link transition-colors hover:text-brand-text focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand;
 	}
 
 	.eyebrow {
-		@apply text-xs font-semibold uppercase tracking-[0.18em] text-brand;
+		@apply text-xs font-semibold uppercase tracking-[0.18em] text-brand-text;
 	}
 
 	.card {
 		@apply rounded-[20px] border border-line bg-surface shadow-card;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+
+	*,
+	*::before,
+	*::after {
+		/* biome-ignore lint/complexity/noImportantStyles: reduced-motion overrides must beat utility transition classes */
+		animation-duration: 0.01ms !important;
+		/* biome-ignore lint/complexity/noImportantStyles: reduced-motion overrides must beat utility transition classes */
+		animation-iteration-count: 1 !important;
+		/* biome-ignore lint/complexity/noImportantStyles: reduced-motion overrides must beat utility transition classes */
+		transition-duration: 0.01ms !important;
 	}
 }

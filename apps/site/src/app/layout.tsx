@@ -3,6 +3,7 @@ import { Inter, Poppins } from 'next/font/google';
 import type { ReactNode } from 'react';
 
 import { SiteShell } from '@/components/site-shell';
+import { UmamiAnalytics } from '@/components/umami-analytics';
 import { siteConfig, siteDescription, siteName, siteTitle } from '@/lib/site-config';
 import './globals.css';
 
@@ -12,9 +13,10 @@ const inter = Inter({
 	display: 'swap',
 });
 
+// Display headings and the wordmark only use semibold and bold; loading intermediate weights wastes font bytes.
 const poppins = Poppins({
 	subsets: ['latin'],
-	weight: ['400', '500', '600', '700'],
+	weight: ['600', '700'],
 	variable: '--font-poppins',
 	display: 'swap',
 });
@@ -31,15 +33,11 @@ export const metadata: Metadata = {
 		'vehicle custody management',
 		'vehicle lifecycle tracking',
 		'QR vehicle tracking',
-		'fleet custody',
-		'inventory custody',
+		'vehicle handover system',
+		'vehicle custody architecture',
 	],
-	alternates: {
-		canonical: '/',
-	},
 	openGraph: {
 		type: 'website',
-		url: '/',
 		siteName,
 		title: siteTitle,
 		description: siteDescription,
@@ -68,8 +66,8 @@ export const viewport: Viewport = {
 	themeColor: '#d23657',
 };
 
-// Applies the stored theme before hydration so a dark-mode visitor never sees a light flash.
-const themeScript = `(() => { try { const stored = localStorage.getItem('vcm-theme'); const dark = stored === 'dark'; document.documentElement.classList.toggle('dark', dark); document.documentElement.style.colorScheme = dark ? 'dark' : 'light'; } catch {} })();`;
+// Applies the stored or system theme before hydration so dark-mode visitors never see a light flash.
+const themeScript = `(() => { let dark = false; try { const stored = localStorage.getItem('vcm-theme'); dark = stored === 'dark' || (stored !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches); } catch {} document.documentElement.classList.toggle('dark', dark); document.documentElement.style.colorScheme = dark ? 'dark' : 'light'; })();`;
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
 	return (
@@ -82,6 +80,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
 				{/* biome-ignore lint/security/noDangerouslySetInnerHtml: static theme bootstrap prevents flash before hydration */}
 				<script dangerouslySetInnerHTML={{ __html: themeScript }} />
 				<SiteShell>{children}</SiteShell>
+				<UmamiAnalytics />
 			</body>
 		</html>
 	);

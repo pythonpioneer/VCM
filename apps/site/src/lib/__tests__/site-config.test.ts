@@ -94,4 +94,10 @@ describe('siteConfig', () => {
 			apiDocsUrl: 'https://api.test/docs',
 		});
 	});
+
+	it('exposes the repository link', async () => {
+		const { githubUrl } = await loadSiteConfigModule();
+
+		expect(githubUrl).toBe('https://github.com/pythonpioneer/VCM');
+	});
 });

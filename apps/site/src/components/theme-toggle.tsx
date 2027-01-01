@@ -1,39 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
-type Theme = 'light' | 'dark';
-
-const STORAGE_KEY = 'vcm-theme';
-
-function getPreferredTheme(): Theme {
-	if (typeof globalThis.window === 'undefined') return 'light';
-	const stored = globalThis.localStorage.getItem(STORAGE_KEY);
-	return stored === 'dark' ? 'dark' : 'light';
-}
-
-function applyTheme(theme: Theme) {
-	const root = document.documentElement;
-	root.classList.toggle('dark', theme === 'dark');
-	root.style.colorScheme = theme;
-}
+import { getThemeServerSnapshot, getThemeSnapshot, setTheme, subscribeTheme } from '@/lib/theme';
 
 export function ThemeToggle({ variant }: { variant: 'desktop' | 'mobile' }) {
-	const [theme, setTheme] = useState<Theme>('light');
-	const [mounted, setMounted] = useState(false);
-
-	useEffect(() => {
-		const current = getPreferredTheme();
-		setTheme(current);
-		applyTheme(current);
-		setMounted(true);
-	}, []);
-
-	function updateTheme(next: Theme) {
-		setTheme(next);
-		globalThis.localStorage.setItem(STORAGE_KEY, next);
-		applyTheme(next);
-	}
+	// Both toggle instances subscribe to one store, so breakpoint changes and
+	// cross-tab updates can never leave them showing different themes.
+	const theme = useSyncExternalStore(subscribeTheme, getThemeSnapshot, getThemeServerSnapshot);
 
 	const isDark = theme === 'dark';
 
@@ -41,44 +15,51 @@ export function ThemeToggle({ variant }: { variant: 'desktop' | 'mobile' }) {
 		return (
 			<button
 				type="button"
-				onClick={() => updateTheme(isDark ? 'light' : 'dark')}
+				onClick={() => setTheme(isDark ? 'light' : 'dark')}
 				aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-				aria-pressed={isDark}
 				className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-ink-light transition-colors hover:bg-tertiary hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
 			>
 				<span className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-ink">
-					{mounted && isDark ? <SunIcon /> : <MoonIcon />}
+					{isDark ? <SunIcon /> : <MoonIcon />}
 				</span>
-				<span>{mounted && isDark ? 'Light mode' : 'Dark mode'}</span>
+				<span>{isDark ? 'Light mode' : 'Dark mode'}</span>
 			</button>
 		);
 	}
 
 	return (
-		<div className="hidden items-center rounded-full border border-line bg-surface p-1 md:inline-flex">
+		<fieldset
+			aria-label="Color theme"
+			className="m-0 hidden min-w-0 items-center rounded-full border border-line bg-surface p-1 lg:inline-flex"
+		>
+			<legend className="sr-only">Color theme</legend>
 			<button
 				type="button"
-				onClick={() => updateTheme('light')}
-				aria-label="Switch to light mode"
+				onClick={() => setTheme('light')}
+				aria-label="Light theme"
 				aria-pressed={!isDark}
 				className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-					!isDark ? 'bg-surface-soft text-brand shadow-sm' : 'text-muted hover:text-ink'
+					!isDark
+						? 'bg-surface-soft text-brand-text shadow-sm'
+						: 'text-muted hover:text-ink'
 				}`}
 			>
 				<SunIcon />
 			</button>
 			<button
 				type="button"
-				onClick={() => updateTheme('dark')}
-				aria-label="Switch to dark mode"
+				onClick={() => setTheme('dark')}
+				aria-label="Dark theme"
 				aria-pressed={isDark}
 				className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-					isDark ? 'bg-surface-soft text-brand shadow-sm' : 'text-muted hover:text-ink'
+					isDark
+						? 'bg-surface-soft text-brand-text shadow-sm'
+						: 'text-muted hover:text-ink'
 				}`}
 			>
 				<MoonIcon />
 			</button>
-		</div>
+		</fieldset>
 	);
 }
 
