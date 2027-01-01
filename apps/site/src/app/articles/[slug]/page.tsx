@@ -2,10 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
+import { DocumentBlocks } from '@/components/document-blocks';
 import { ExternalLink } from '@/components/external-link';
 import { ArrowRightIcon, CheckIcon } from '@/components/icons';
 import { getArticleBySlug, getArticles } from '@/content/articles';
+import { toHeadingId } from '@/lib/content';
 import { formatDate } from '@/lib/format-date';
+import { serializeJsonLd } from '@/lib/json-ld';
+import { buildPageMetadata } from '@/lib/metadata';
 import { siteConfig } from '@/lib/site-config';
 
 interface ArticlePageProps {
@@ -24,20 +28,14 @@ export async function generateMetadata({ params }: ArticlePageProps): Promise<Me
 	if (!article) {
 		return { title: 'Article not found' };
 	}
-	return {
+	return buildPageMetadata({
 		title: article.title,
 		description: article.summary,
-		alternates: {
-			canonical: `/articles/${article.slug}`,
-		},
-		openGraph: {
-			type: 'article',
-			title: article.title,
-			description: article.summary,
-			url: `/articles/${article.slug}`,
-			publishedTime: article.publishedAt,
-		},
-	};
+		path: `/articles/${article.slug}`,
+		type: 'article',
+		publishedTime: article.publishedAt,
+		section: article.section,
+	});
 }
 
 export default async function ArticlePage({ params }: ArticlePageProps) {
@@ -54,6 +52,8 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 		description: article.summary,
 		datePublished: article.publishedAt,
 		dateModified: article.publishedAt,
+		inLanguage: 'en',
+		image: [`${siteConfig.siteUrl}/og-image.png`],
 		mainEntityOfPage: `${siteConfig.siteUrl}/articles/${article.slug}`,
 		publisher: {
 			'@type': 'Organization',
@@ -67,12 +67,12 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 				<script
 					type="application/ld+json"
 					// biome-ignore lint/security/noDangerouslySetInnerHtml: static JSON-LD generated from trusted content
-					dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+					dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
 				/>
 
 				<header>
 					<div className="flex flex-wrap items-center gap-3 text-xs text-muted">
-						<span className="rounded-full bg-brand-tint px-3 py-1 font-semibold text-brand">
+						<span className="rounded-full bg-brand-tint px-3 py-1 font-semibold text-brand-text">
 							{article.section}
 						</span>
 						<time dateTime={article.publishedAt}>
@@ -87,7 +87,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 				</header>
 
 				<aside className="mt-10 rounded-[20px] border border-line bg-surface-soft p-6 sm:p-7">
-					<p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand">
+					<p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-text">
 						Key takeaways
 					</p>
 					<ul className="mt-4 space-y-3">
@@ -106,18 +106,22 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 				</aside>
 
 				<div className="mt-14 space-y-12">
-					{article.sections.map((section) => (
-						<section key={section.heading}>
-							<h2 className="font-display text-2xl font-semibold tracking-tight text-ink">
-								{section.heading}
-							</h2>
-							<div className="mt-4 space-y-4 text-base leading-8 text-ink-light">
-								{section.paragraphs.map((paragraph) => (
-									<p key={paragraph}>{paragraph}</p>
-								))}
-							</div>
-						</section>
-					))}
+					{article.sections.map((section) => {
+						const headingId = toHeadingId(section.heading);
+						return (
+							<section key={section.heading} aria-labelledby={headingId}>
+								<h2
+									id={headingId}
+									className="scroll-mt-28 font-display text-2xl font-semibold tracking-tight text-ink"
+								>
+									{section.heading}
+								</h2>
+								<div className="mt-4 space-y-6">
+									<DocumentBlocks blocks={section.blocks} />
+								</div>
+							</section>
+						);
+					})}
 				</div>
 
 				<footer className="mt-16 border-t border-line pt-8">

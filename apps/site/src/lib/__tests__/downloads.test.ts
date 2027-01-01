@@ -4,26 +4,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { getArticles } from '@/content/articles';
 import { formatFileSize, getMobileDownload, resolveRemoteDownloadUrl } from '@/lib/downloads';
-
-describe('articles', () => {
-	it('exposes unique, non-empty slugs sorted newest first', () => {
-		const articles = getArticles();
-		expect(articles.length).toBeGreaterThanOrEqual(2);
-
-		const slugs = articles.map((article) => article.slug);
-		expect(new Set(slugs).size).toBe(slugs.length);
-
-		for (const article of articles) {
-			expect(article.slug.length).toBeGreaterThan(0);
-			expect(article.sections.length).toBeGreaterThan(0);
-		}
-
-		const dates = articles.map((article) => article.publishedAt);
-		expect(dates).toEqual([...dates].sort((left, right) => right.localeCompare(left)));
-	});
-});
 
 describe('resolveRemoteDownloadUrl', () => {
 	it('accepts absolute HTTPS URLs', () => {

@@ -1,7 +1,4 @@
-export interface ArticleSection {
-	heading: string;
-	paragraphs: readonly string[];
-}
+import type { DocumentSection } from '@/content/document';
 
 export interface Article {
 	slug: string;
@@ -11,7 +8,7 @@ export interface Article {
 	publishedAt: string;
 	readingMinutes: number;
 	takeaways: readonly string[];
-	sections: readonly ArticleSection[];
+	sections: readonly DocumentSection[];
 }
 
 const articles: readonly Article[] = [
@@ -26,79 +23,213 @@ const articles: readonly Article[] = [
 		takeaways: [
 			'Clients request transitions; only the backend decides whether a transition is valid.',
 			'Current custodian, location, and status change exclusively through an accepted handover.',
-			'Business rules live in services and hard invariants live in PostgreSQL constraints.',
+			'Business rules live in server services and state changes commit inside PostgreSQL transactions.',
 		],
 		sections: [
 			{
 				heading: 'Custody is a state machine, not a message',
-				paragraphs: [
-					'In a manual vehicle operation, the answer to "where is this bike?" is spread across a register, a phone call, and whoever remembers the last handoff. Two people can believe they are responsible for the same vehicle, and nobody notices until it goes missing.',
-					'I wanted the opposite property: a vehicle has exactly one recorded custodian and one operational location, and those fields change only when a complete handoff succeeds. That is a state machine, so I put the state machine on the server.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'In a manual vehicle operation, the answer to "where is this bike?" is spread across a register, a phone call, and whoever remembers the last handoff. Two people can believe they are responsible for the same vehicle, and nobody notices until it goes missing.',
+							'I wanted the opposite property: a vehicle has exactly one recorded custodian and one operational location, and those fields change only when a complete handoff succeeds. That is a state machine, so I put the state machine on the server.',
+						],
+					},
 				],
 			},
 			{
 				heading: 'Every scan is a request, not an edit',
-				paragraphs: [
-					'The mobile and web clients never write custody fields directly. A scan becomes an API call such as "accept this handover for this vehicle", and the backend resolves the current vehicle, checks the signed-in employee, verifies the request is still alive, and then updates state.',
-					'This is the decision that makes the rest of the system simple. Both clients share the same endpoints and see the same state, and a bug in one screen cannot corrupt custody because the screen has no authority to set it.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'The mobile and web clients never write custody fields directly. A scan becomes an API call such as "accept this handover for this vehicle", and the backend resolves the current vehicle, checks the signed-in employee, verifies the request is still alive, and then updates state.',
+							'This is the decision that makes the rest of the system simple. Both clients share the same endpoints and see the same state, and a bug in one screen cannot corrupt custody because the screen has no authority to set it.',
+						],
+					},
 				],
 			},
 			{
 				heading: 'The database is the source of truth',
-				paragraphs: [
-					'PostgreSQL stores vehicles, handovers, immutable movements, and status history. A vehicle handover is the only path that updates currentLocationId, currentCustodianId, and status. The service validates roles, locations, and workflow steps before writing, and a transaction makes the state change and its history inseparable.',
-					'I also added database guards for the invariants that must survive application bugs: a vehicle cannot point at both a location and an employee custodian, a handover must have one valid source and one valid destination, a vehicle can have only one pending handover, and a runner can hold only one vehicle at a time.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'PostgreSQL stores vehicles, handovers, immutable movements, and status history. A vehicle handover is the only path that updates currentLocationId, currentCustodianId, and status. The service validates roles, locations, and workflow steps before writing, and a transaction makes the state change and its history inseparable.',
+							'Conditional updates in the data access layer make concurrent acceptance deterministic instead of last-write-wins. The handover claim matches only a row that is still pending, and the vehicle update matches the expected source custody, so a race ends in a conflict rather than two custodians.',
+						],
+					},
+					{
+						kind: 'callout',
+						tone: 'warning',
+						title: 'Database constraints are a next step, not a current claim',
+						paragraphs: [
+							'The current migrations define unique identifiers and relations, but not PostgreSQL CHECK constraints for custody shape or partial unique indexes for pending handovers. Services enforce those invariants today; promoting them into database constraints would add defence in depth.',
+						],
+					},
 				],
 			},
 			{
 				heading: 'What server-side tracking actually buys',
-				paragraphs: [
-					'Inventory views can query the current state directly instead of reconciling ten conflicting updates. History endpoints can reconstruct how a vehicle reached a location. Unknown states return explicit conflicts instead of silently overwriting the last known location.',
-					'It also made offline support an honest non-goal for this MVP. If connectivity is missing, the scan waits. I would rather reject a request than accept a custody change the server cannot validate.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'Inventory views can query the current state directly instead of reconciling ten conflicting updates. History endpoints can reconstruct how a vehicle reached a location. Unknown states return explicit conflicts instead of silently overwriting the last known location.',
+							'It also made offline support an honest non-goal for this MVP. If connectivity is missing, the scan waits. I would rather reject a request than accept a custody change the server cannot validate.',
+						],
+					},
+					{
+						kind: 'links',
+						title: 'Architecture reference',
+						items: [
+							{
+								href: '/architecture',
+								label: 'Architecture overview',
+								description: 'Containers, request flow, and design principles.',
+							},
+							{
+								href: '/architecture/domain',
+								label: 'Domain model and invariants',
+								description:
+									'How current custody and immutable history fit together.',
+							},
+							{
+								href: '/architecture/workflows',
+								label: 'Custody handover workflows',
+								description: 'Runner and logistics paths, expiry, and concurrency.',
+							},
+						],
+					},
 				],
 			},
 		],
 	},
 	{
 		slug: 'one-vehicle-one-custodian',
-		title: 'One vehicle, one custodian: enforcing custody in PostgreSQL',
+		title: 'One vehicle, one custodian: enforcing custody in the handover transaction',
 		summary:
-			'Application checks are not enough when two phones scan the same code at the same moment. Here is how constraints, conditional updates, and transactions protect custody.',
+			'Application checks are not enough when two phones scan the same code at the same moment. Conditional updates and transactions keep custody deterministic.',
 		section: 'Engineering',
 		publishedAt: '2026-12-21',
 		readingMinutes: 6,
 		takeaways: [
-			'Database constraints back up service-level validation for custody invariants.',
+			'Custody shape and runner availability are validated by the service inside one database transaction.',
 			'Conditional updates make concurrent accepts deterministic instead of last-write-wins.',
 			'Custody updates, movements, and status history commit in one transaction or not at all.',
 		],
 		sections: [
 			{
 				heading: 'Two custodians is worse than no custodian',
-				paragraphs: [
-					'The failure mode I worried about most is a double acceptance: a runner and a location employee, or two employees, both believing a vehicle was handed to them. With spreadsheets that is a typo. In a live operations system it is an operational dispute.',
-					'I treat custody as an at-most-one invariant. A vehicle is held by a location or by an employee, never both. While a runner is caring for a vehicle, currentCustodianId is set and currentLocationId is empty. When a location has accepted it, the reverse is true.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'The failure mode I worried about most is a double acceptance: a runner and a location employee, or two employees, both believing a vehicle was handed to them. With spreadsheets that is a typo. In a live operations system it is an operational dispute.',
+							'I treat custody as an at-most-one invariant. A vehicle is held by a location or by an employee, never both. While a runner is caring for a vehicle, currentCustodianId is set and currentLocationId is empty. When a location has accepted it, the reverse is true.',
+						],
+					},
 				],
 			},
 			{
-				heading: 'Constraints, not conventions',
-				paragraphs: [
-					'PostgreSQL checks the single-custody rule on every write. Separate checks guarantee that a handover has a valid source and destination shape, and that a logistics handover always carries a non-empty vehicle number while a runner handover never does.',
-					'Two partial unique indexes cover the flows that are easy to duplicate: only one pending handover may exist per vehicle, and only one vehicle may have a given employee as custodian at any moment. That last index is why a runner cannot accidentally pick up a second bike before finishing the first delivery.',
+				heading: 'Guards where races actually happen',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'The schema has unique indexes for vehicle identifiers, employee identifiers, and one movement per handover. The custody rules themselves are enforced in the service and data access layer inside a transaction:',
+						],
+					},
+					{
+						kind: 'table',
+						columns: ['Race or mistake', 'Guard'],
+						rows: [
+							[
+								'Two people accept the same handover',
+								'The acceptance transaction updates only a row that is still `PENDING` and unexpired. One caller claims it; the other matches zero rows and receives `409 Conflict`.',
+							],
+							[
+								'Custody changes after dispatch',
+								'The vehicle update matches the expected source location or employee custodian in its `WHERE` clause, so a stale write aborts the transaction.',
+							],
+							[
+								'A runner tries to hold two vehicles',
+								'Dispatch and acceptance check existing runner custody inside the transaction and reject the second vehicle.',
+							],
+							[
+								'Two live pending handovers for one vehicle',
+								'Dispatch expires stale requests for the vehicle and rejects creating another while a live pending row exists. A partial unique index is not yet in the current migrations.',
+							],
+						],
+					},
+					{
+						kind: 'callout',
+						tone: 'warning',
+						title: 'Not every rule is a database constraint yet',
+						paragraphs: [
+							'The current migrations do not include PostgreSQL CHECK constraints for custody shape or partial unique indexes for pending handovers and runner custody. Those rules rely on the service transaction plus conditional updates today; adding database constraints is a sensible hardening step.',
+						],
+					},
 				],
 			},
 			{
 				heading: 'Conditional updates beat read-then-write',
-				paragraphs: [
-					'Inside the acceptance transaction, I do not read a pending handover and then blindly update it. I claim it with a conditional update that only matches while its status is still PENDING. If two requests race, one update affects a row and the other affects zero rows, so the second caller receives a conflict.',
-					'The same pattern protects the vehicle row. The update includes the expected current location or custodian in its WHERE clause. If custody changed between the earlier read and the write, the update matches nothing, the transaction aborts, and no movement record is written.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'Inside the acceptance transaction, I do not read a pending handover and then blindly update it. I claim it with a conditional update that only matches while its status is still PENDING. If two requests race, one update affects a row and the other affects zero rows, so the second caller receives a conflict.',
+							'The same pattern protects the vehicle row. The update includes the expected current location or custodian in its WHERE clause. If custody changed between the earlier read and the write, the update matches nothing, the transaction aborts, and no movement record is written.',
+						],
+					},
+					{
+						kind: 'code',
+						language: 'typescript',
+						code: `// Simplified from the acceptance transaction: only one caller can claim the row.
+const claimed = await tx.vehicleHandover.updateMany({
+  where: { id: pending.id, status: HandoverStatus.PENDING },
+  data: {
+    status: HandoverStatus.ACCEPTED,
+    respondedById: auth.employeeId,
+    respondedAt: now,
+  },
+});
+if (claimed.count !== 1) {
+  throw new HttpError(StatusCode.CONFLICT, 'Handover is no longer pending');
+}`,
+						caption:
+							'Prisma updateMany compiles to a single conditional UPDATE; a count of zero means another request won or the state changed.',
+					},
 				],
 			},
 			{
 				heading: 'One transaction, one complete story',
-				paragraphs: [
-					'The custody update, the immutable movement snapshot, the status transition entry, and the handover response are written in the same database transaction. There is no window where a vehicle moved but history says otherwise, or where history was recorded for a change that rolled back.',
-					'When a write fails, Prisma constraint errors are translated into meaningful HTTP errors such as 409 Conflict. Callers get an actionable answer without any partial state left behind.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'The custody update, the immutable movement snapshot, the status transition entry, and the handover response are written in the same database transaction. There is no window where a vehicle moved but history says otherwise, or where history was recorded for a change that rolled back.',
+							'When a write fails, Prisma constraint errors are translated into meaningful HTTP errors such as 409 Conflict. Callers get an actionable answer without any partial state left behind.',
+						],
+					},
+					{
+						kind: 'links',
+						title: 'Related architecture',
+						items: [
+							{
+								href: '/architecture/domain',
+								label: 'Domain model and invariants',
+								description:
+									'Custody representation and the guards behind each rule.',
+							},
+							{
+								href: '/architecture/workflows',
+								label: 'Custody handover workflows',
+								description: 'Acceptance, expiry, and failure semantics.',
+							},
+						],
+					},
 				],
 			},
 		],
@@ -119,23 +250,62 @@ const articles: readonly Article[] = [
 		sections: [
 			{
 				heading: 'What the QR actually contains',
-				paragraphs: [
-					'I kept the payload deliberately boring: a UUID for the vehicle, employee, or location. There is no registration number, no employee name, and no signed token embedded in the square. If someone photographs a label, they learn an identifier, not a secret and not a permission.',
-					'That also made the codes stable. The database does not need a separate QR column, and rotating or regenerating a code is just reprinting the same identifier. For printed vehicle labels, admins and operations managers generate the code from the registration number through a permission-gated endpoint, while the encoded value remains the vehicle UUID that custody scans already understand.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'I kept the payload deliberately boring: a UUID for the vehicle, employee, or location. There is no registration number, no employee name, and no signed token embedded in the square. If someone photographs a label, they learn an identifier, not a secret and not a permission.',
+							'That also made the codes stable. The database does not need a separate QR column, and rotating or regenerating a code is just reprinting the same identifier. For printed vehicle labels, admins and operations managers generate the code from the registration number through a permission-gated endpoint, while the encoded value remains the vehicle UUID that custody scans already understand.',
+						],
+					},
+					{
+						kind: 'list',
+						items: [
+							'Included: one opaque entity UUID for a vehicle, employee, or location.',
+							'Not included: names, phone numbers, registration numbers, signed tokens, or permissions.',
+							'Resolved server-side: scanning is only a lookup step before authentication, authorization, and state checks.',
+						],
+					},
 				],
 			},
 			{
 				heading: 'Possession is not authorization',
-				paragraphs: [
-					'Scanning a code produces a request. The request still needs a valid signed-in employee, and the backend evaluates permissions for that employee role before doing anything. A warehouse employee can dispatch a vehicle only from the location assigned to them. Only the runner named on a pickup request can accept it, and the admin cannot impersonate a runner to bypass that.',
-					'Location recipients work the same way: staff can accept a delivery only for their assigned location, while operations managers may act across locations. These checks live behind reusable authentication and authorization hooks so routes stay thin and no handler forgets them.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'Scanning a code produces a request. The request still needs a valid signed-in employee, and the backend evaluates permissions for that employee role before doing anything. A warehouse employee can dispatch a vehicle only from the location assigned to them. Only the runner named on a pickup request can accept it, and the admin cannot impersonate a runner to bypass that.',
+							'Location recipients work the same way: staff can accept a delivery only for their assigned location, while operations managers may act across locations. These checks live behind reusable authentication and authorization hooks so routes stay thin and no handler forgets them.',
+						],
+					},
 				],
 			},
 			{
 				heading: 'The code marks who was there',
-				paragraphs: [
-					'Each scan contributes evidence to the handoff record: which employee initiated it, which runner was selected, which location QR the runner scanned on arrival, and which employee accepted the vehicle. Combined with server timestamps, that gives the history real accountability.',
-					'Because the server resolves identifiers and validates transitions, a shared screenshot of a QR code is useless without an authorized session and a vehicle that is actually in the right state.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'Each scan contributes evidence to the handoff record: which employee initiated it, which runner was selected, which location QR the runner scanned on arrival, and which employee accepted the vehicle. Combined with server timestamps, that gives the history real accountability.',
+							'Because the server resolves identifiers and validates transitions, a shared screenshot of a QR code is useless without an authorized session and a vehicle that is actually in the right state.',
+						],
+					},
+					{
+						kind: 'links',
+						title: 'Security reference',
+						items: [
+							{
+								href: '/architecture/security',
+								label: 'Security and access control',
+								description: 'Sessions, RBAC, resource scoping, and QR rules.',
+							},
+							{
+								href: '/architecture/workflows',
+								label: 'Custody handover workflows',
+								description: 'Where recipient and destination checks run.',
+							},
+						],
+					},
 				],
 			},
 		],
@@ -156,30 +326,92 @@ const articles: readonly Article[] = [
 		sections: [
 			{
 				heading: 'Current state and history answer different questions',
-				paragraphs: [
-					'The vehicle table answers "who has this bike right now?". It is intentionally small and mutable: location, custodian, status. If history only lived there, every handoff would erase the previous one.',
-					'So I added separate tables. VehicleMovement is a snapshot written when custody actually changes. VehicleStatusHistory records each lifecycle transition. VehicleHandover keeps the request itself, including attempts that never completed. Nothing in those tables is updated in place.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'The vehicle table answers "who has this bike right now?". It is intentionally small and mutable: location, custodian, status. If history only lived there, every handoff would erase the previous one.',
+							'So I added separate tables. VehicleMovement is a snapshot written when custody actually changes. VehicleStatusHistory records each lifecycle transition. VehicleHandover keeps the request itself, including attempts that never completed. Nothing in those tables is updated in place.',
+						],
+					},
+					{
+						kind: 'table',
+						columns: ['Record', 'What it stores', 'Mutability'],
+						rows: [
+							[
+								'`Vehicle`',
+								'Current status, location, and custodian',
+								'Updated by accepted handovers and lifecycle changes',
+							],
+							[
+								'`VehicleHandover`',
+								'Dispatch and dropoff requests, including expired attempts',
+								'Status moves from `PENDING` to `ACCEPTED` or `EXPIRED`',
+							],
+							[
+								'`VehicleMovement`',
+								'Immutable snapshot of an accepted custody change',
+								'Append-only; one row per accepted handover',
+							],
+							[
+								'`VehicleStatusHistory`',
+								'Lifecycle status before and after a transition',
+								'Append-only',
+							],
+						],
+					},
 				],
 			},
 			{
 				heading: 'Handovers keep attempts, not just successes',
-				paragraphs: [
-					'A dispatch that expires should be visible, because it explains why a vehicle stayed where it was. A pending request is stored with its source, target, medium, initiator, and expiry. If the recipient accepts, the handover is marked accepted and a movement is created from it.',
-					'The unique index on pending handovers only covers rows whose status is PENDING, so historical accepted or expired rows never block future transfers. Expired requests are marked as such during acceptance or when a new dispatch cleans up stale requests for the same vehicle.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'A dispatch that expires should be visible, because it explains why a vehicle stayed where it was. A pending request is stored with its source, target, medium, initiator, and expiry. If the recipient accepts, the handover is marked accepted and a movement is created from it.',
+							'Each accepted handover produces exactly one movement because `VehicleMovement.handoverId` is unique. The service also prevents a vehicle from having more than one live pending handover, so accepted or expired rows in history never block future transfers. Expired requests are marked as such during acceptance or when a later dispatch or dropoff cleans up stale requests for the same vehicle.',
+						],
+					},
 				],
 			},
 			{
 				heading: 'History commits with the change',
-				paragraphs: [
-					'History is only trustworthy if it cannot drift from state. The acceptance transaction writes the vehicle custody update, the movement row, the status row, and the handover update together. If any step fails because the state changed concurrently, the whole transaction rolls back.',
-					'A movement stores who initiated the handoff, who accepted it, the transport medium, the logistics vehicle number when relevant, and the source and destination custody. That snapshot stays accurate even if an employee later changes roles or a location is renamed.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'History is only trustworthy if it cannot drift from state. The acceptance transaction writes the vehicle custody update, the movement row, the status row, and the handover update together. If any step fails because the state changed concurrently, the whole transaction rolls back.',
+							'A movement stores who initiated the handoff, who accepted it, the transport medium, the logistics vehicle number when relevant, and the source and destination custody. That snapshot stays accurate even if an employee later changes roles or a location is renamed.',
+						],
+					},
 				],
 			},
 			{
 				heading: 'Reading the trail',
-				paragraphs: [
-					'Operations managers and admins can request a vehicle history by vehicle id or registration number. The response includes the vehicle summary, all movements, status changes, and handover attempts ordered newest first. They are the roles with the VEHICLE_READ_HISTORY permission; other employees only see inventory scoped to their location.',
-					'I chose a read-only history endpoint on purpose. If corrections are ever needed, they should append a new record with context, not rewrite what the system recorded at the time.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'Operations managers and admins can request a vehicle history by vehicle id or registration number. The response includes the vehicle summary, all movements, status changes, and handover attempts ordered newest first. They are the roles with the VEHICLE_READ_HISTORY permission; other employees only see inventory scoped to their location.',
+							'I chose a read-only history endpoint on purpose. If corrections are ever needed, they should append a new record with context, not rewrite what the system recorded at the time.',
+						],
+					},
+					{
+						kind: 'links',
+						title: 'Related architecture',
+						items: [
+							{
+								href: '/architecture/domain',
+								label: 'Domain model and invariants',
+								description: 'Entities, lifecycle states, and append-only history.',
+							},
+							{
+								href: '/architecture/workflows',
+								label: 'Custody handover workflows',
+								description: 'Where movement snapshots are written.',
+							},
+						],
+					},
 				],
 			},
 		],
@@ -200,29 +432,99 @@ const articles: readonly Article[] = [
 		sections: [
 			{
 				heading: 'A pending handoff is a reservation, not a transfer',
-				paragraphs: [
-					'Dispatching a vehicle creates a pending handover with a ten-minute expiry for runner flows. The vehicle does not move at dispatch time. Its custodian and location remain untouched until the recipient scans the vehicle QR and the server accepts the handover.',
-					'While pending, the request blocks duplicate work: the database allows only one pending handover per vehicle, and a runner cannot have overlapping pending requests or hold two vehicles at once. The window keeps that reservation from lasting forever.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'Dispatching a vehicle creates a pending handover with a ten-minute expiry for runner flows. The vehicle does not move at dispatch time. Its custodian and location remain untouched until the recipient scans the vehicle QR and the server accepts the handover.',
+							'While pending, the handover service prevents duplicate work: it rejects another live request for the same vehicle and blocks a runner from holding two vehicles or receiving overlapping live requests. The ten-minute window keeps that reservation from lasting forever.',
+						],
+					},
 				],
 			},
 			{
 				heading: 'Expiry is server-side and deterministic',
-				paragraphs: [
-					'I used a single constant for the runner acceptance window. When an acceptance request arrives, the server first authorizes the caller and then checks the expiry timestamp against the current time. If the request has timed out, the transaction marks it EXPIRED and persists that outcome before responding with 410 Gone.',
-					'Authorization runs before timeout handling on purpose, so an unrelated employee cannot probe whether a vehicle has a pending request. Stale pending rows are also expired when a new dispatch is initiated for the same vehicle, and pending list endpoints hide requests that are already past their deadline.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'I used a single constant for the runner acceptance window. When an acceptance request arrives, the server first authorizes the caller and then checks the expiry timestamp against the current time. If the request has timed out, the transaction marks it EXPIRED and persists that outcome before responding with 410 Gone.',
+							'Authorization runs before timeout handling on purpose, so an unrelated employee cannot probe whether a vehicle has a pending request. Stale pending rows are also expired when a new dispatch or runner dropoff is initiated for the same vehicle, and pending list endpoints hide requests that are already past their deadline.',
+						],
+					},
+					{
+						kind: 'steps',
+						items: [
+							{
+								title: 'Authorize the caller',
+								description:
+									'Route permissions and recipient checks run first, so unrelated employees cannot probe pending handovers.',
+							},
+							{
+								title: 'Check the expiry timestamp',
+								description:
+									'If `expiresAt` is at or before the current time, mark the request `EXPIRED` and commit that outcome.',
+							},
+							{
+								title: 'Return 410 Gone',
+								description:
+									'The initiator must start again and custody is untouched. The expired attempt remains in handover history.',
+							},
+							{
+								title: 'Otherwise claim and complete',
+								description:
+									'Conditional updates claim the handover, update custody, and write movement and status history in one transaction.',
+							},
+						],
+					},
 				],
 			},
 			{
 				heading: 'Why not let the client decide',
-				paragraphs: [
-					'Client-side countdowns are useful for operators, and both the web and mobile custody screens show them. But a phone clock can be wrong, a tab can stay open, and a request can arrive just after the countdown reaches zero. Only the server decides whether a handover is still acceptable.',
-					'Making expiry explicit also keeps the audit trail honest. An expired request remains in history with its original timestamps, so anyone reviewing the vehicle can see that a transfer was attempted and lapsed rather than assuming nothing happened.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'Client-side countdowns are useful for operators, and both the web and mobile custody screens show them. But a phone clock can be wrong, a tab can stay open, and a request can arrive just after the countdown reaches zero. Only the server decides whether a handover is still acceptable.',
+							'Making expiry explicit also keeps the audit trail honest. An expired request remains in history with its original timestamps, so anyone reviewing the vehicle can see that a transfer was attempted and lapsed rather than assuming nothing happened.',
+						],
+					},
 				],
 			},
 			{
 				heading: 'The exception: logistics partners',
-				paragraphs: [
-					'External logistics moves do not have a recipient scanning within a few minutes, so forcing an expiry would create false failures. Logistics handovers store a null expiry, immediately mark the vehicle as in transit with a status-history entry, and wait for destination staff to accept by scanning the vehicle QR.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'External logistics moves do not have a recipient scanning within a few minutes, so forcing an expiry would create false failures. Logistics handovers store a null expiry, immediately mark the vehicle as in transit with a status-history entry, and wait for destination staff to accept by scanning the vehicle QR.',
+						],
+					},
+					{
+						kind: 'callout',
+						tone: 'note',
+						title: 'Expiry cleanup is lazy',
+						paragraphs: [
+							'There is no background expiry worker. A stale `PENDING` row becomes `EXPIRED` when a recipient tries to accept it or when a later dispatch or dropoff cleans up stale requests for the same vehicle. The server always compares the timestamp before accepting, so a stale row can never authorize a transfer.',
+						],
+					},
+					{
+						kind: 'links',
+						title: 'Related architecture',
+						items: [
+							{
+								href: '/architecture/workflows',
+								label: 'Custody handover workflows',
+								description:
+									'Expiry, concurrency, and failure semantics in detail.',
+							},
+							{
+								href: '/architecture/operations',
+								label: 'Delivery and operations',
+								description: 'Runtime boundaries and health checks.',
+							},
+						],
+					},
 				],
 			},
 		],
@@ -243,30 +545,92 @@ const articles: readonly Article[] = [
 		sections: [
 			{
 				heading: 'One workflow does not fit every move',
-				paragraphs: [
-					'When an in-house runner moves a bike between a warehouse and a store, custody passes through that person in two scans. When a third-party logistics vehicle picks it up, there is no in-app runner to accept. I needed both flows without inventing a second custody system.',
-					'I added a medium to the handover: RUNNER or LOGISTIC_SERVICE. Every other part of the flow, including permissions, destination checks, status mapping, movement snapshots, and history reads, stays shared.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'When an in-house runner moves a bike between a warehouse and a store, custody passes through that person in two scans. When a third-party logistics vehicle picks it up, there is no in-app runner to accept. I needed both flows without inventing a second custody system.',
+							'I added a medium to the handover: RUNNER or LOGISTIC_SERVICE. Every other part of the flow, including permissions, destination checks, status mapping, movement snapshots, and history reads, stays shared.',
+						],
+					},
+					{
+						kind: 'table',
+						columns: ['Step', 'Runner', 'Logistics service'],
+						rows: [
+							[
+								'Dispatch',
+								'`PENDING` request with a 10-minute expiry; vehicle state is unchanged',
+								'`PENDING` request with no expiry; vehicle immediately becomes `IN_TRANSIT` at the source location',
+							],
+							[
+								'Pickup',
+								'Assigned runner scans the vehicle QR and takes employee custody',
+								'No pickup scan',
+							],
+							[
+								'Arrival / dropoff',
+								'Runner scans the assigned destination QR; destination staff accept with a vehicle scan',
+								'Destination staff scan the vehicle QR to accept',
+							],
+							[
+								'Movement snapshot',
+								'Recorded on acceptance with medium `RUNNER`',
+								'Recorded on acceptance with medium `LOGISTIC_SERVICE` and the vehicle number',
+							],
+						],
+					},
 				],
 			},
 			{
 				heading: 'The runner path',
-				paragraphs: [
-					'The location handler scans the vehicle and selects a runner and destination. The runner then scans the vehicle QR within ten minutes to accept; at that moment custody moves to the runner, the vehicle becomes IN_TRANSIT, and a movement is recorded.',
-					'On arrival, the runner scans the destination location QR. The server verifies it matches the destination chosen at dispatch and creates a pending dropoff. Destination staff scan the vehicle QR to accept, which moves custody to the location and derives the new lifecycle status from the location type: inventory at a yard, warehouse, or store, under repair at a workshop, and procured at a procurement point.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'The location handler scans the vehicle and selects a runner and destination. The runner then scans the vehicle QR within ten minutes to accept; at that moment custody moves to the runner, the vehicle becomes IN_TRANSIT, and a movement is recorded.',
+							'On arrival, the runner scans the destination location QR. The server verifies it matches the destination chosen at dispatch and creates a pending dropoff. Destination staff scan the vehicle QR to accept, which moves custody to the location and derives the new lifecycle status from the location type: inventory at a yard, warehouse, or store, under repair at a workshop, and procured at a procurement point.',
+						],
+					},
 				],
 			},
 			{
 				heading: 'The logistics-service path',
-				paragraphs: [
-					'The handler chooses logistics service instead of a runner and records the external vehicle number. There is no pickup scan and no expiry. Creating the handover immediately moves the vehicle to IN_TRANSIT and writes a status-history row, while the pending handover stays targeted at the destination location.',
-					'When the vehicle arrives, destination staff scan its QR. The acceptance transaction closes the handover, assigns custody to the location, writes the movement with the logistics vehicle number, and records the new status.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'The handler chooses logistics service instead of a runner and records the external vehicle number. There is no pickup scan and no expiry. Creating the handover immediately moves the vehicle to IN_TRANSIT and writes a status-history row, while the pending handover stays targeted at the destination location.',
+							'When the vehicle arrives, destination staff scan its QR. The acceptance transaction closes the handover, assigns custody to the location, writes the movement with the logistics vehicle number, and records the new status.',
+						],
+					},
 				],
 			},
 			{
 				heading: 'Why one model wins',
-				paragraphs: [
-					'Two tables would have duplicated destination validation, status mapping, concurrency guards, and history queries. With one model, the movement timeline looks the same for both transport modes, and the medium plus external vehicle number are preserved as immutable facts.',
-					'Database checks keep the distinction clean: only logistics rows may carry a vehicle number, and they must carry a non-empty one. Customer handoffs are intentionally rejected by the shared status mapping because sales are outside this MVP.',
+				blocks: [
+					{
+						kind: 'paragraphs',
+						paragraphs: [
+							'Two tables would have duplicated destination validation, status mapping, concurrency guards, and history queries. With one model, the movement timeline looks the same for both transport modes, and the medium plus external vehicle number are preserved as immutable facts.',
+							'The service keeps the distinction clean: logistics dispatch requires a non-empty vehicle number, runner handovers never record one, and shared status mapping rejects customer destinations because sales are outside this MVP.',
+						],
+					},
+					{
+						kind: 'links',
+						title: 'Related architecture',
+						items: [
+							{
+								href: '/architecture/workflows',
+								label: 'Custody handover workflows',
+								description: 'Both transport modes end to end.',
+							},
+							{
+								href: '/architecture/domain',
+								label: 'Domain model and invariants',
+								description: 'One handover entity and its history records.',
+							},
+						],
+					},
 				],
 			},
 		],

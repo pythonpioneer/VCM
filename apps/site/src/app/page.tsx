@@ -5,152 +5,24 @@ import { ExternalLink } from '@/components/external-link';
 import {
 	ArrowRightIcon,
 	CheckIcon,
-	ClockIcon,
 	CodeIcon,
-	DatabaseIcon,
-	HistoryIcon,
 	MapPinIcon,
 	QrIcon,
 	RouteIcon,
 	ScanIcon,
-	ServerIcon,
-	ShieldIcon,
 } from '@/components/icons';
 import { getArticles } from '@/content/articles';
+import { decisions, faqs, pillars, transportModes, workflowSteps } from '@/content/home';
 import { formatDate } from '@/lib/format-date';
-import { siteConfig, siteDescription, siteName } from '@/lib/site-config';
+import { serializeJsonLd } from '@/lib/json-ld';
+import { buildPageMetadata } from '@/lib/metadata';
+import { siteConfig, siteDescription, siteName, siteTitle } from '@/lib/site-config';
 
-export const metadata: Metadata = {
-	alternates: {
-		canonical: '/',
-	},
-};
-
-const pillars = [
-	{
-		icon: ServerIcon,
-		title: 'The server is the authority',
-		description:
-			'Every scan becomes an authenticated API request. The backend resolves the vehicle, checks the employee and current state, and only then allows a transition.',
-	},
-	{
-		icon: DatabaseIcon,
-		title: 'Custody changes in one transaction',
-		description:
-			'Custodian, location, lifecycle status, and history commit together. A failure rolls all of them back, so the record never drifts from reality.',
-	},
-	{
-		icon: HistoryIcon,
-		title: 'Nothing is overwritten',
-		description:
-			'Completed movements, status changes, and handover attempts are append-only. You can always reconstruct how a vehicle reached its current state.',
-	},
-] as const;
-
-const workflowSteps = [
-	{
-		step: '01',
-		title: 'Dispatch outward',
-		description:
-			'A handler at the current location scans the vehicle QR, picks a destination, and chooses either an in-house runner or a logistics service.',
-	},
-	{
-		step: '02',
-		title: 'Take custody',
-		description:
-			'The runner scans the vehicle QR within 10 minutes to pick it up. A logistics-service move skips the pickup and marks the vehicle in transit immediately.',
-	},
-	{
-		step: '03',
-		title: 'Deliver',
-		description:
-			'The runner scans the assigned destination QR on arrival. For logistics, the destination staff scan the vehicle QR directly.',
-	},
-	{
-		step: '04',
-		title: 'Accept receipt',
-		description:
-			'Destination staff scan the vehicle QR to accept. Custody, location, status, and the movement timeline update in a single transaction.',
-	},
-] as const;
-
-const transportModes = [
-	{
-		name: 'Runner',
-		tag: 'Employee custody',
-		description: 'Custody passes to a named runner and travels with them to the destination.',
-		points: [
-			'Dispatch waits for the runner to scan the vehicle QR within 10 minutes.',
-			'A runner can hold only one vehicle and one live pending handover at a time.',
-			'The runner must scan the exact destination chosen at dispatch.',
-		],
-	},
-	{
-		name: 'Logistics service',
-		tag: 'Location to location',
-		description:
-			'An external logistics vehicle moves the bike while the system tracks it in transit.',
-		points: [
-			'Records the logistics vehicle number on the handover and movement history.',
-			'Marks the vehicle in transit at dispatch with no acceptance timer.',
-			'Destination staff close the handover by scanning the vehicle QR on arrival.',
-		],
-	},
-] as const;
-
-const decisions = [
-	{
-		icon: ShieldIcon,
-		title: 'Custody as a database invariant',
-		description:
-			'Check constraints and partial unique indexes back up service validation, so one vehicle never has two custodians or two pending handovers.',
-		slug: 'one-vehicle-one-custodian',
-		linkLabel: 'Read the custody invariant note',
-	},
-	{
-		icon: QrIcon,
-		title: 'QR proves participation, not permission',
-		description:
-			'Codes carry opaque entity UUIDs only. Authentication, role permissions, and location scope are always enforced by the API.',
-		slug: 'qr-proves-participation-not-permission',
-		linkLabel: 'Read the QR security note',
-	},
-	{
-		icon: HistoryIcon,
-		title: 'Append-only movement history',
-		description:
-			'Current state and history live in separate tables. Movements and status changes are immutable snapshots written with the state change.',
-		slug: 'append-only-movement-history',
-		linkLabel: 'Read the history design note',
-	},
-	{
-		icon: ClockIcon,
-		title: 'Short-lived transfer reservations',
-		description:
-			'Pending runner handovers expire after 10 minutes on the server. Logistics handovers stay open until the destination accepts.',
-		slug: 'ten-minute-acceptance-window',
-		linkLabel: 'Read the expiry window note',
-	},
-] as const;
-
-const faqs = [
-	{
-		question: 'Is VCM an official Vutto or Fitstok product?',
-		answer: 'No. VCM is an independent MVP prototype built for demonstration. Every employee, location, registration number, and operational record shown is fictional.',
-	},
-	{
-		question: 'Does possessing a QR code grant access?',
-		answer: 'No. QR codes contain opaque identifiers only. The backend checks the signed-in employee, role permissions, location scope, and the vehicle state before any action is allowed.',
-	},
-	{
-		question: 'What happens when a runner does not scan in time?',
-		answer: 'The pending request is marked expired on the server and custody does not change. The attempt stays in handover history so the vehicle timeline remains complete.',
-	},
-	{
-		question: 'Does the app work offline?',
-		answer: 'No. Offline synchronisation is intentionally out of scope. Every custody change requires server-side validation against the current vehicle state.',
-	},
-] as const;
+export const metadata: Metadata = buildPageMetadata({
+	title: siteTitle,
+	description: siteDescription,
+	path: '/',
+});
 
 const jsonLd = {
 	'@context': 'https://schema.org',
@@ -168,7 +40,7 @@ export default function HomePage() {
 			<script
 				type="application/ld+json"
 				// biome-ignore lint/security/noDangerouslySetInnerHtml: static JSON-LD generated from build-time constants
-				dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+				dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
 			/>
 
 			<section className="relative overflow-hidden border-b border-line">
@@ -182,13 +54,13 @@ export default function HomePage() {
 				/>
 				<div className="page-container relative grid items-center gap-14 py-16 sm:py-24 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-20">
 					<div>
-						<p className="inline-flex items-center gap-2 rounded-full border border-brand/15 bg-surface px-3.5 py-1.5 text-xs font-semibold text-brand shadow-card">
+						<p className="inline-flex items-center gap-2 rounded-full border border-brand/15 bg-surface px-3.5 py-1.5 text-xs font-semibold text-brand-text shadow-card">
 							<ScanIcon className="h-4 w-4" />
 							QR-verified vehicle custody
 						</p>
 						<h1 className="mt-6 font-display text-4xl font-semibold leading-[1.08] tracking-tight text-ink sm:text-5xl lg:text-6xl">
 							Every vehicle handoff,{' '}
-							<span className="text-brand">accounted for.</span>
+							<span className="text-brand-text">accounted for.</span>
 						</h1>
 						<p className="mt-6 max-w-xl text-base leading-8 text-muted sm:text-lg">
 							VCM keeps vehicle custody, location, and lifecycle status on the server.
@@ -218,15 +90,15 @@ export default function HomePage() {
 						</div>
 						<ul className="mt-10 flex flex-wrap gap-x-7 gap-y-3 text-sm text-ink-light">
 							<li className="flex items-center gap-2">
-								<CheckIcon className="h-4 w-4 text-brand" />
+								<CheckIcon className="h-4 w-4 text-brand-text" />
 								Server-side custody
 							</li>
 							<li className="flex items-center gap-2">
-								<CheckIcon className="h-4 w-4 text-brand" />
+								<CheckIcon className="h-4 w-4 text-brand-text" />
 								Transactional transfers
 							</li>
 							<li className="flex items-center gap-2">
-								<CheckIcon className="h-4 w-4 text-brand" />
+								<CheckIcon className="h-4 w-4 text-brand-text" />
 								Role-based access
 							</li>
 						</ul>
@@ -240,7 +112,7 @@ export default function HomePage() {
 						<div className="card p-6 sm:p-7">
 							<div className="flex items-start justify-between gap-4">
 								<div className="flex items-center gap-3">
-									<span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-tint text-brand">
+									<span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-tint text-brand-text">
 										<QrIcon className="h-5 w-5" />
 									</span>
 									<div>
@@ -266,8 +138,8 @@ export default function HomePage() {
 								<div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-ink-light">
 									<span>DL 01 AB 1234</span>
 									<span className="inline-flex items-center gap-1.5">
-										<MapPinIcon className="h-4 w-4 text-brand" />
-										Warehouse – Gurugram
+										<MapPinIcon className="h-4 w-4 text-brand-text" />
+										Warehouse, Gurugram
 									</span>
 								</div>
 							</div>
@@ -284,7 +156,7 @@ export default function HomePage() {
 												Custody accepted by destination
 											</p>
 											<p className="mt-0.5 text-xs text-muted">
-												Warehouse – Gurugram · 10:42 AM
+												Warehouse, Gurugram, 10:42 AM
 											</p>
 										</div>
 									</li>
@@ -295,7 +167,7 @@ export default function HomePage() {
 												Custody accepted by runner
 											</p>
 											<p className="mt-0.5 text-xs text-muted">
-												Rohit S. · 10:18 AM · within 10 min
+												Rohit S., 10:18 AM, within 10 min
 											</p>
 										</div>
 									</li>
@@ -306,14 +178,14 @@ export default function HomePage() {
 												Outward scan at yard
 											</p>
 											<p className="mt-0.5 text-xs text-muted">
-												Yard – Manesar · 10:05 AM
+												Yard, Manesar, 10:05 AM
 											</p>
 										</div>
 									</li>
 								</ol>
 							</div>
 
-							<div className="mt-6 flex items-start gap-2.5 rounded-xl bg-brand-tint px-4 py-3 text-sm font-medium text-brand">
+							<div className="mt-6 flex items-start gap-2.5 rounded-xl bg-brand-tint px-4 py-3 text-sm font-medium text-brand-text">
 								<RouteIcon className="mt-0.5 h-4 w-4 shrink-0" />
 								The record updates only after the scan is validated on the server.
 							</div>
@@ -351,7 +223,7 @@ export default function HomePage() {
 							const PillarIcon = pillar.icon;
 							return (
 								<article key={pillar.title} className="card p-8">
-									<span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-tint text-brand">
+									<span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-tint text-brand-text">
 										<PillarIcon className="h-5 w-5" />
 									</span>
 									<h3 className="mt-6 font-display text-lg font-semibold text-ink">
@@ -387,7 +259,7 @@ export default function HomePage() {
 					<ol className="mt-14 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
 						{workflowSteps.map((item) => (
 							<li key={item.step} className="card p-7">
-								<p className="inline-flex rounded-full bg-brand-tint px-3 py-1 font-mono text-xs font-semibold text-brand">
+								<p className="inline-flex rounded-full bg-brand-tint px-3 py-1 font-mono text-xs font-semibold text-brand-text">
 									{item.step}
 								</p>
 								<h3 className="mt-5 font-display text-lg font-semibold text-ink">
@@ -410,7 +282,7 @@ export default function HomePage() {
 									<h3 className="font-display text-xl font-semibold text-ink">
 										{mode.name}
 									</h3>
-									<span className="rounded-full bg-surface px-3 py-1 text-xs font-semibold text-brand">
+									<span className="rounded-full bg-surface px-3 py-1 text-xs font-semibold text-brand-text">
 										{mode.tag}
 									</span>
 								</div>
@@ -467,7 +339,7 @@ export default function HomePage() {
 							const DecisionIcon = decision.icon;
 							return (
 								<article key={decision.title} className="card flex flex-col p-8">
-									<span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-tint text-brand">
+									<span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-tint text-brand-text">
 										<DecisionIcon className="h-5 w-5" />
 									</span>
 									<h3 className="mt-6 font-display text-lg font-semibold text-ink">
@@ -511,7 +383,7 @@ export default function HomePage() {
 						{latestArticles.map((article) => (
 							<article key={article.slug} className="card flex flex-col p-7">
 								<div className="flex flex-wrap items-center gap-3 text-xs text-muted">
-									<span className="rounded-full bg-brand-tint px-2.5 py-1 font-semibold text-brand">
+									<span className="rounded-full bg-brand-tint px-2.5 py-1 font-semibold text-brand-text">
 										{article.section}
 									</span>
 									<time dateTime={article.publishedAt}>
@@ -576,6 +448,10 @@ export default function HomePage() {
 							<ExternalLink href={siteConfig.webAppUrl} className="btn-secondary">
 								Open the web app
 							</ExternalLink>
+							<Link href="/architecture" className="btn-outline">
+								Architecture overview
+								<ArrowRightIcon className="h-4 w-4" />
+							</Link>
 							<ExternalLink href={siteConfig.apiDocsUrl} className="btn-outline">
 								<CodeIcon className="h-4 w-4" />
 								Browse API docs
@@ -605,7 +481,7 @@ export default function HomePage() {
 
 			<section aria-labelledby="cta-heading" className="bg-surface">
 				<div className="page-container section-pad">
-					<div className="relative overflow-hidden rounded-[28px] bg-ink px-8 py-14 sm:px-14 sm:py-20">
+					<div className="relative overflow-hidden rounded-[28px] bg-cta px-8 py-14 sm:px-14 sm:py-20">
 						<div
 							aria-hidden="true"
 							className="pointer-events-none absolute -top-28 -right-20 h-80 w-80 rounded-full bg-brand/35 blur-3xl"

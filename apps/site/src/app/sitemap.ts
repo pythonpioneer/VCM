@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 
+import { getArchitecturePages } from '@/content/architecture';
 import { getArticles } from '@/content/articles';
 import { siteConfig } from '@/lib/site-config';
 
@@ -24,6 +25,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
 		},
 	];
 
+	const architectureRoutes: MetadataRoute.Sitemap = getArchitecturePages().map((page) => ({
+		url: `${siteConfig.siteUrl}${page.path}`,
+		changeFrequency: 'monthly',
+		priority: page.slug === 'overview' ? 0.8 : 0.7,
+	}));
+
 	const articleRoutes: MetadataRoute.Sitemap = getArticles().map((article) => ({
 		url: `${siteConfig.siteUrl}/articles/${article.slug}`,
 		lastModified: article.publishedAt,
@@ -31,5 +38,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
 		priority: 0.6,
 	}));
 
-	return [...staticRoutes, ...articleRoutes];
+	return [...staticRoutes, ...architectureRoutes, ...articleRoutes];
 }

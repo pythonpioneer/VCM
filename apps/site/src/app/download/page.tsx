@@ -4,15 +4,14 @@ import Link from 'next/link';
 import { ExternalLink } from '@/components/external-link';
 import { CodeIcon, DownloadIcon } from '@/components/icons';
 import { formatFileSize, getMobileDownload } from '@/lib/downloads';
+import { buildPageMetadata } from '@/lib/metadata';
 import { siteConfig } from '@/lib/site-config';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
 	title: 'Get the app',
 	description: 'Open the VCM web app, download the Android build, or explore the API reference.',
-	alternates: {
-		canonical: '/download',
-	},
-};
+	path: '/download',
+});
 
 export default async function DownloadPage() {
 	const download = await getMobileDownload();

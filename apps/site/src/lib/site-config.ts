@@ -1,7 +1,7 @@
 const TRAILING_SLASH_PATTERN = /\/+$/;
 
 export const siteName = 'VCM';
-export const siteTitle = 'VCM — Vehicle Custody Management';
+export const siteTitle = 'VCM - Vehicle Custody Management';
 export const siteDescription =
 	'QR-verified vehicle custody, server-side location tracking, and an append-only movement history for vehicle operations teams.';
 
