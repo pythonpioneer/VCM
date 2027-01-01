@@ -65,6 +65,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 		<div className="page-container py-16 sm:py-24">
 			<article className="mx-auto max-w-3xl">
 				<script
+					type="application/ld+json"
 					// biome-ignore lint/security/noDangerouslySetInnerHtml: static JSON-LD generated from trusted content
 					dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
 				/>
