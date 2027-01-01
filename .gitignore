@@ -151,6 +151,9 @@ dist
 # turbo cache
 .turbo/
 
+# Wrangler local state
+.wrangler/
+
 # Prisma
 packages/database/generated/
 packages/database/.env

@@ -1,0 +1,56 @@
+name: Deploy site
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ production ]
+    paths:
+      - "apps/site/**"
+      - "packages/config/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "package.json"
+      - ".github/workflows/deploy-site.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy to Cloudflare Pages
+    # Push deploys are opt-in so they do not duplicate Cloudflare Git integration.
+    if: github.event_name == 'workflow_dispatch' || vars.CLOUDFLARE_SITE_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HUSKY: "0"
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://vcm.artnhrk.dev' }}
+      NEXT_PUBLIC_WEB_APP_URL: ${{ vars.NEXT_PUBLIC_WEB_APP_URL || 'https://app.vcm.artnhrk.dev' }}
+      NEXT_PUBLIC_API_DOCS_URL: ${{ vars.NEXT_PUBLIC_API_DOCS_URL || 'https://api.vcm.artnhrk.dev/docs' }}
+      NEXT_PUBLIC_UMAMI_WEBSITE_ID: ${{ vars.NEXT_PUBLIC_UMAMI_WEBSITE_ID || '8051f413-cf12-4636-9379-05bbababa3eb' }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and deploy
+        run: pnpm --filter @vcm/site run deploy
