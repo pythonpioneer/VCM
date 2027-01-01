@@ -32,9 +32,9 @@ The site deploys as a Pages project using Direct Upload (not Git integration), b
 
 ```bash
 # Public URLs are inlined at build time, so build with production values.
-NEXT_PUBLIC_SITE_URL=https://app.vcm.artnhrk.dev \
-NEXT_PUBLIC_WEB_APP_URL=https://... \
-NEXT_PUBLIC_API_DOCS_URL=https://.../docs \
+NEXT_PUBLIC_SITE_URL=https://vcm.artnhrk.dev \
+NEXT_PUBLIC_WEB_APP_URL=https://app.vcm.artnhrk.dev \
+NEXT_PUBLIC_API_DOCS_URL=https://api.vcm.artnhrk.dev/docs \
 pnpm --filter @vcm/site build
 
 # First time only: authenticate and create the project.
@@ -47,7 +47,7 @@ npx wrangler pages deploy --branch production
 ```
 
 - `public/_headers` is copied to `out/_headers` and applies security and cache headers on Pages.
-- Attach `app.vcm.artnhrk.dev` under the Pages project's **Custom domains** settings first, then create a `CNAME` at Spaceship for `app.vcm` pointing to `<project>.pages.dev`. No Cloudflare nameserver change is needed for a subdomain.
+- Attach `vcm.artnhrk.dev` under the Pages project's **Custom domains** settings first, then create a `CNAME` at Spaceship for `vcm` pointing to `vcm-site.pages.dev`. No Cloudflare nameserver change is needed for a subdomain.
 - Deployments are manual or CI-driven; Direct Upload projects cannot be converted to Git integration later.
 
 ## Structure
