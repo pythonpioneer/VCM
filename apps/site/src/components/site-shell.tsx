@@ -41,7 +41,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
 						</Link>
 
 						<div className="flex items-center gap-2">
-							<SiteNav variant="desktop" />
+							<SiteNav variant="desktop" apiDocsUrl={siteConfig.apiDocsUrl} />
 							<Link
 								href="/download"
 								className="btn-primary ml-1 hidden px-4 lg:inline-flex"
@@ -49,7 +49,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
 								<DownloadIcon className="h-4 w-4" />
 								Get the app
 							</Link>
-							<SiteNav variant="mobile" />
+							<SiteNav variant="mobile" apiDocsUrl={siteConfig.apiDocsUrl} />
 						</div>
 					</div>
 				</header>

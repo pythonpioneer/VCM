@@ -166,6 +166,7 @@ export default function HomePage() {
 	return (
 		<div>
 			<script
+				type="application/ld+json"
 				// biome-ignore lint/security/noDangerouslySetInnerHtml: static JSON-LD generated from build-time constants
 				dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
 			/>

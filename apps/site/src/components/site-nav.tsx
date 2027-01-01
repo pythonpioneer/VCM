@@ -14,21 +14,24 @@ import {
 	type IconProps,
 } from '@/components/icons';
 import { ThemeToggle } from '@/components/theme-toggle';
-import { siteConfig } from '@/lib/site-config';
 
 type IconComponent = ComponentType<IconProps>;
 
-const navigation: ReadonlyArray<{
+interface NavigationItem {
 	href: string;
 	label: string;
 	icon: IconComponent;
 	external?: boolean;
-}> = [
-	{ href: '/', label: 'Home', icon: HomeIcon },
-	{ href: '/articles', label: 'Articles', icon: ArticleIcon },
-	{ href: siteConfig.apiDocsUrl, label: 'API docs', icon: BookIcon, external: true },
-	{ href: '/download', label: 'Download', icon: DownloadIcon },
-];
+}
+
+function getNavigation(apiDocsUrl: string): ReadonlyArray<NavigationItem> {
+	return [
+		{ href: '/', label: 'Home', icon: HomeIcon },
+		{ href: '/articles', label: 'Articles', icon: ArticleIcon },
+		{ href: apiDocsUrl, label: 'API docs', icon: BookIcon, external: true },
+		{ href: '/download', label: 'Download', icon: DownloadIcon },
+	];
+}
 
 function isActive(pathname: string, href: string, external = false): boolean {
 	if (external) {
@@ -40,9 +43,16 @@ function isActive(pathname: string, href: string, external = false): boolean {
 	return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function SiteNav({ variant }: { variant: 'desktop' | 'mobile' }) {
+export function SiteNav({
+	variant,
+	apiDocsUrl,
+}: {
+	variant: 'desktop' | 'mobile';
+	apiDocsUrl: string;
+}) {
 	const pathname = usePathname();
 	const [open, setOpen] = useState(false);
+	const navigation = getNavigation(apiDocsUrl);
 
 	// Close the drawer when navigation happens outside the menu links, e.g. browser back.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the trigger for this side effect

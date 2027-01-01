@@ -53,10 +53,24 @@ export function resolveRequiredHttpUrl(name: SiteUrlEnvName, raw: string | undef
 }
 
 /**
+ * Reads public env values through static property accesses so Next can inline
+ * them into client bundles if this module is ever imported by a client component.
+ * Passing the whole `process.env` object prevents that replacement and crashes
+ * hydration because the browser has no env values.
+ */
+function readPublicSiteEnv(): SiteConfigEnv {
+	return {
+		NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+		NEXT_PUBLIC_WEB_APP_URL: process.env.NEXT_PUBLIC_WEB_APP_URL,
+		NEXT_PUBLIC_API_DOCS_URL: process.env.NEXT_PUBLIC_API_DOCS_URL,
+	};
+}
+
+/**
  * Reads all public site links from environment values so changing the server
  * URLs only requires updating .env and rebuilding the static export.
  */
-export function resolveSiteConfig(env: SiteConfigEnv = process.env): SiteConfig {
+export function resolveSiteConfig(env: SiteConfigEnv = readPublicSiteEnv()): SiteConfig {
 	return {
 		siteUrl: resolveRequiredHttpUrl('NEXT_PUBLIC_SITE_URL', env.NEXT_PUBLIC_SITE_URL),
 		webAppUrl: resolveRequiredHttpUrl('NEXT_PUBLIC_WEB_APP_URL', env.NEXT_PUBLIC_WEB_APP_URL),
