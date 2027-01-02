@@ -142,3 +142,17 @@ export const fields = {
 
 	timestamp: Type.String({ format: 'date-time' }),
 };
+
+// AJV validates `fields.email` format inside Fastify, but standalone scripts
+// (for example operator bootstrap CLIs) have no format registry, so share the
+// same practical email rule as a plain function.
+const EMAIL_ADDRESS_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_ADDRESS_MAX_LENGTH = 254;
+
+export function isValidEmailAddress(value: string): boolean {
+	return (
+		value.length > 0 &&
+		value.length <= EMAIL_ADDRESS_MAX_LENGTH &&
+		EMAIL_ADDRESS_PATTERN.test(value)
+	);
+}

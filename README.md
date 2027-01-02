@@ -343,6 +343,64 @@ docker compose -f docker-compose.prod.yml run --rm certbot certonly --webroot -w
 - `SEED_DUMMY_EMPLOYEES` is intentionally development-only in env validation. Leave it `false` in `.env.production`; use the local verification override below when you need demo data.
 - Never commit `infrastructure/prod/.env` or `.env.production`.
 
+### Bootstrapping the first admin (one-time)
+
+Production has no seeded employees, so the first `ADMIN` is created by an operator with a one-off command that ships in the API image. Run it from `/opt/vcm` on the EC2 host after a normal deploy has applied migrations and the stack is running. The script validates input with the shared contracts, hashes the password with the same Argon2id routine as login, refuses when any `ADMIN` already exists, and creates the initial location if its code is missing (`ADMIN` requires an operational location: `PROCUREMENT_POINT`, `YARD`, `WAREHOUSE`, `WORKSHOP`, or `STORE`).
+
+Run it interactively from `/opt/vcm`; the CLI prompts twice for the password with echo disabled and refuses if the entries do not match, so the secret never appears in shell history or `.env.production`:
+
+```bash
+cd /opt/vcm
+docker compose --env-file .env.production -f docker-compose.prod.yml \
+  run --rm --no-deps \
+  api node src/scripts/create-admin.ts \
+  --code ADM-001 \
+  --name 'Ops Admin' \
+  --email 'admin@yourdomain.com' \
+  --location-code 'WH-GGN' \
+  --location-name 'Warehouse Gurugram' \
+  --location-type WAREHOUSE
+# Prompts: Admin password: / Confirm password:
+```
+
+The same command works locally from the repository root after pointing `DATABASE_URL` at a migrated database:
+
+```bash
+DATABASE_URL=postgresql://vcm:vcm@localhost:5432/vcm \
+REDIS_URL=redis://localhost:6379 \
+pnpm --filter @vcm/api create:admin \
+  --code ADM-001 \
+  --name 'Ops Admin' \
+  --email 'admin@example.com' \
+  --location-code 'WH-GGN' \
+  --location-name 'Warehouse Gurugram' \
+  --location-type WAREHOUSE
+# Prompts: Admin password: / Confirm password:
+```
+
+- `--help` lists all flags. Non-secret inputs can also be supplied through the `ADMIN_*` environment variables (`ADMIN_EMPLOYEE_CODE`, `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE`, `ADMIN_LOCATION_CODE`, `ADMIN_LOCATION_NAME`, `ADMIN_LOCATION_TYPE`, `ADMIN_DRY_RUN`); flags take precedence.
+- Add `--dry-run` (or `-e ADMIN_DRY_RUN=true`) to validate and print what would be created without writing rows; the password prompt still appears.
+- `--location-name` and `--location-type` are used only when `--location-code` does not exist yet; on later runs with an existing location they can be omitted.
+- Optional `--phone` (or `ADMIN_PHONE`) is accepted. Output includes the target database host/name (never credentials) and the created employee/location summary.
+- On success the employee list cache is invalidated so the admin appears in `GET /employees` immediately; if Redis is unreachable the cache expires within 15 minutes.
+- Log in as that admin and create every other employee (non-admin roles) through the web/mobile UI or `POST /employees`. Multiple admins are out of scope, so the command refuses once an `ADMIN` exists.
+
+For automation or CI, pipe the password on stdin and disable TTY allocation with `-T`; the CLI reads one value without prompting:
+
+```bash
+read -rsp 'Admin password: ' ADMIN_PW; echo
+printf '%s' "$ADMIN_PW" | docker compose --env-file .env.production -f docker-compose.prod.yml \
+  run --rm --no-deps -T \
+  api node src/scripts/create-admin.ts \
+  --code ADM-001 \
+  --name 'Ops Admin' \
+  --email 'admin@yourdomain.com' \
+  --location-code 'WH-GGN'
+unset ADMIN_PW
+```
+
+Passwords are never accepted as command-line options (`--password` is rejected).
+
 To verify the full stack locally over plain HTTP without certificates or domains:
 
 ```bash
